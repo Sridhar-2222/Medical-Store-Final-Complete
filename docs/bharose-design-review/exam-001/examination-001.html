@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="te"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
+<title>Examination 001 Entry</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a product review board the owner forwards and approves
+   IDEA a design-review wall: each stage pins today's live screens beside the proposed ones
+   PICTURE real-size phone mockups (WhatsApp dark + app) built in HTML
+   COLOUR near-black ground, role colours (jobs blue, employers violet, business vermilion, health emerald, sanatani bronze, community pink, store cyan), no yellow
+   TYPE Noto Sans Telugu + Inter
+   LAYOUT stage header, then a sideways shelf of phones: existing | proposed; findings under */
+:root{color-scheme:dark;--bg:#0a0e13;--panel:#121820;--line:#243040;--ink:#e8edf3;--mute:#93a1b2;--jobs:#3b6ff5;--hire:#8b5cf6;--biz:#e4572e;--health:#10b981;--san:#c0712f;--com:#ec4899;--store:#06b6d4;--adm:#94a3b8;--live:#22c55e;--prop:#818cf8;--bad:#f43f5e}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans Telugu","Inter",system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1320px;margin:0 auto}
+h1{font-size:clamp(30px,4.4vw,48px);line-height:1.1;letter-spacing:-.02em;margin:0 0 8px}
+h1 small{display:block;font:600 17px/1.4 Inter,sans-serif;color:var(--mute);letter-spacing:0;margin-top:6px}
+.lede{max-width:70ch;color:#c9d3de;margin:10px 0 18px}
+.legend{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;font:600 13px/1 Inter,"Noto Sans Telugu",sans-serif;padding:6px 10px;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
+.chip.live{color:var(--live)}.chip.prop{color:var(--prop)}.chip.bad{color:var(--bad)}.chip.gap{color:#fb923c}
+nav.toc{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
+nav.toc a{color:var(--ink);text-decoration:none;font-size:14px;padding:6px 10px;border-radius:8px;background:var(--panel);border:1px solid var(--line)}
+nav.toc a:hover{border-color:var(--prop)}
+.stage{border-top:1px solid var(--line)}
+.sh{display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}
+.sh b{font:700 15px Inter;color:var(--mute)}
+.sh h2{font-size:clamp(21px,2.6vw,28px);line-height:1.2;margin:0}
+.sh span{color:var(--mute);font:400 15px Inter}
+.shelf{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;padding:16px 2px 12px}
+.grp{display:flex;gap:14px;padding:12px;border-radius:18px;flex:0 0 auto;scroll-snap-align:start}
+.grp.ex{background:#0f1a14;border:1px dashed #22c55e55}
+.grp.pr{background:#13142a;border:1px dashed #818cf855}
+.grp>.gl{writing-mode:vertical-rl;transform:rotate(180deg);font:700 13px Inter,"Noto Sans Telugu";letter-spacing:.02em}
+.grp.ex>.gl{color:var(--live)}.grp.pr>.gl{color:var(--prop)}
+.cell{width:232px;flex:0 0 232px;display:flex;flex-direction:column;gap:8px}
+.cap{font-size:13px;line-height:1.4;color:#c9d3de}
+.cap .chip{font-size:11px;padding:3px 7px;margin-right:4px}
+.phone{height:470px;border-radius:26px;background:#000;border:6px solid #1c232c;overflow:hidden;position:relative;display:flex;flex-direction:column;font-size:12.5px;line-height:1.45}
+.sb{display:flex;justify-content:space-between;padding:4px 14px 2px;font:600 10px Inter;color:#cfd6de;background:inherit}
+/* WhatsApp */
+.wa{background:#0b141a}
+.wa .hd{background:#1f2c34;display:flex;align-items:center;gap:8px;padding:6px 10px}
+.av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:0 0 28px}
+.wa .hd b{font:600 13px Inter,"Noto Sans Telugu";color:#e9edef;display:block}
+.wa .hd i{font-style:normal;font-size:10px;color:#8696a0}
+.chat{flex:1;padding:8px;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;overflow:hidden;background:#0b141a radial-gradient(#ffffff06 1px,transparent 1px) 0 0/14px 14px}
+.bub{max-width:88%;background:#202c33;color:#e9edef;border-radius:9px;padding:6px 8px 4px;align-self:flex-start;white-space:pre-line}
+.bub.me{background:#005c4b;align-self:flex-end}
+.bub .tm{display:block;text-align:right;font:10px Inter;color:#8696a0;margin-top:2px}
+.bub img,.bub .art{display:block;width:100%;border-radius:6px;margin-bottom:5px}
+.bub .fw{font-size:10px;color:#8696a0;font-style:italic}
+.bts{align-self:flex-start;width:88%;display:flex;flex-direction:column;gap:3px;margin-top:-3px}
+.bts div{background:#202c33;color:#53bdeb;text-align:center;border-radius:8px;padding:6px;font-weight:600}
+.bts div.go::before{content:"↗ "}
+.bts div.ls::before{content:"☰ "}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#1f2c34;border-radius:16px 16px 0 0;padding:10px 12px 12px;max-height:86%;overflow:hidden;box-shadow:0 -8px 24px #000a}
+.sheet h4{margin:0 0 6px;text-align:center;font:600 13px Inter,"Noto Sans Telugu";color:#e9edef}
+.sheet h5{margin:8px 0 2px;font:600 10.5px Inter,"Noto Sans Telugu";color:#00a884}
+.row{display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid #2a3942}
+.row p{margin:0;flex:1;color:#e9edef;font-size:12px;line-height:1.3}
+.row p small{display:block;color:#8696a0;font-size:10.5px}
+.row u{width:13px;height:13px;border:2px solid #8696a0;border-radius:50%}
+.inp{display:flex;gap:6px;padding:6px 8px;background:#0b141a}
+.inp div{flex:1;background:#202c33;border-radius:18px;padding:6px 10px;color:#8696a0}
+.inp span{width:30px;height:30px;border-radius:50%;background:#00a884;display:grid;place-items:center;color:#fff}
+/* App */
+.app{background:#0d1219;color:#e8edf3}
+.ab{display:flex;align-items:center;gap:8px;padding:8px 10px}
+.ab b{font:700 14px "Noto Sans Telugu",Inter;flex:1}
+.pill{font:600 10.5px Inter,"Noto Sans Telugu";padding:3px 8px;border-radius:99px;background:#ffffff1a;white-space:nowrap}
+.body{flex:1;padding:8px 10px;display:flex;flex-direction:column;gap:7px;overflow:hidden}
+.ph{height:74px;border-radius:12px;position:relative;overflow:hidden}
+.ph svg{position:absolute;inset:0;width:100%;height:100%}
+.tile{display:flex;align-items:center;gap:9px;background:#161e28;border:1px solid #243040;border-radius:12px;padding:8px}
+.tile .n{font:700 10px Inter;color:var(--mute);width:22px}
+.tile p{margin:0;flex:1;line-height:1.25;font-weight:600}
+.tile p small{display:block;font-weight:400;color:var(--mute);font-size:10.5px}
+.ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex:0 0 30px}
+.ic svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.btn{border-radius:12px;padding:10px;text-align:center;font-weight:700;color:#fff}
+.ghost{border:1px solid #2d3a4b;border-radius:12px;padding:8px;text-align:center;color:#c9d3de;font-size:12px}
+.sug{border:1px dashed #2d3a4b;border-radius:10px;padding:6px 8px;color:var(--mute);font-size:11px}
+.pinbar{background:#3b6ff522;color:#9db7ff;text-align:center;font:600 11px Inter,"Noto Sans Telugu";padding:3px}
+.big{font:900 42px/1 Inter;letter-spacing:.25em;text-align:center;margin:6px 0}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.keys div{background:#161e28;border-radius:10px;padding:8px;text-align:center;font:600 15px Inter}
+.center{flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px;text-align:center}
+.warn{background:#f43f5e1f;border:1px solid #f43f5e66;color:#fecdd3;border-radius:10px;padding:6px 8px;font-size:11px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.sq{background:#161e28;border:1px solid #243040;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:5px;font-weight:600;font-size:11.5px;line-height:1.25}
+.sq small{font-weight:400;color:var(--mute);font-size:10px}
+.findings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px;margin-top:6px}
+.findings div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.findings h3{margin:0 0 6px;font:700 14px Inter,"Noto Sans Telugu"}
+.findings ul{margin:0;padding-left:18px;font-size:14.5px}
+.findings li{margin:3px 0}
+.ex3{color:var(--live)}.pr3{color:var(--prop)}
+.scrollbtns{display:flex;gap:8px;justify-content:flex-end}
+.scrollbtns button{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:36px;padding:4px 12px;font:600 13px Inter;cursor:pointer}
+.scrollbtns button:hover{border-color:var(--prop)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 13px Inter;color:var(--mute)}
+.scroll{overflow-x:auto}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{border:0;padding:3px 0}.stack td::before{content:attr(data-l);display:block;font:600 12px Inter;color:var(--mute)}}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-job" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/></symbol>
+<symbol id="i-hire" viewBox="0 0 24 24"><path d="M4 21V5l8-3 8 3v16M9 21v-5h6v5M8 9h2M14 9h2M8 13h2M14 13h2"/></symbol>
+<symbol id="i-biz" viewBox="0 0 24 24"><path d="M3 9l2-5h14l2 5M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM5 13v8h14v-8M10 21v-5h4v5"/></symbol>
+<symbol id="i-health" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v8M8 12h8"/></symbol>
+<symbol id="i-san" viewBox="0 0 24 24"><path d="M12 2v3M7 21V11l5-5 5 5v10M4 21h16M10 21v-4a2 2 0 0 1 4 0v4M5 11h14"/></symbol>
+<symbol id="i-com" viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M2 20a6 6 0 0 1 12 0M10 20a6 6 0 0 1 12 0"/></symbol>
+<symbol id="i-store" viewBox="0 0 24 24"><path d="M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2"/></symbol>
+<symbol id="i-sos" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17v.5"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17v.5"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+<symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M6 2h8l4 4v16H6zM14 2v4h4M9 12h6M9 16h6"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-2.9-5.4 2.9 1.1-6L3.2 9.4l6.1-.8z"/></symbol>
+<symbol id="i-kid" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M5 21l2-7h10l2 7M9 14l-1-2M15 14l1-2"/></symbol>
+</svg>
+
+<section class="band">
+<div class="wrap">
+<h1>పరీక్ష 001 · అందరికీ ఒకే ద్వారం<small>Examination 001: universal entry, from a stranger's first Hi to a returning participant</small></h1>
+<p class="lede">పది దశలు. ప్రతి దశలో ఎడమవైపు ఈరోజు లైవ్‌లో ఉన్నది (బాట్ v103, యాప్ main, కోడ్ నుండి చదివినది), కుడివైపు ప్రతిపాదన. బొమ్మలు ముందు, వివరణ తర్వాత. Sample names and PINs are examples.</p>
+<div class="legend"><span class="chip live">● లైవ్ · live, read from code</span><span class="chip prop">◆ ప్రతిపాదన · proposed design</span><span class="chip bad">▲ సమస్య · conflict with an approved rule</span><span class="chip gap">○ లేదు · not built</span></div>
+<nav class="toc" id="toc"></nav>
+</div>
+</section>
+
+<main id="stages"></main>
+
+<section class="band stage" id="roles">
+<div class="wrap">
+<div class="sh"><b>+</b><h2>రిజిస్ట్రీలో లేని పాత్రలు</h2><span>Approved roles missing from docs/architecture/registry/roles.csv (35 roles listed)</span></div>
+<div class="scroll" style="margin-top:14px"><table class="stack"><thead><tr><th>పాత్ర · Role</th><th>Where it is approved or already in code</th><th>Why it needs its own entry</th></tr></thead><tbody id="missing"></tbody></table></div>
+</div>
+</section>
+
+<script>
+{
+const POSTER = "data:image/jpeg;base64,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RRRQAUUUUAFFFFABRRRQAUUUUAFFFFAFzS7n7NcjccI/yt/jXRVyNbmk3olQQSn94o+Un+IVMkfWcN5koP6rUe/w+vb/ACNKiiipPtAooooAKKKKACiiigAoorN1a+8pDBEf3jD5iP4R/jQcuMxdPCUXVqPRfi+xn6pc/aLk7TlE+Vff3qnRRWh+X4ivPEVZVZ7thRRRQYhRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUqkqQykgjkEdqSigE7ao3LDU1lAjuCFk6BuzVpVyNW7XUZ7fCg70/ut/SpaPrMt4kcEqeK18+vzOjoqhDq1vJ/rN0Z9xkfnVtJ4ZBlJUP0YVNj6mhjsNXV6c0/n+hJRRkdcj86jeeGP78qD6sKDolUhFXk0iSiqE2rW8Y/d7pD7DArLutRnucqTsT+6v9aaR5GMz7B4dNRlzS7L/AD2NG/1NYgY7chpO7dlrEYlmLMSSeSTSUVSVj4jH5jWx1TmqPRbLogooopnAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUBcKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAoopsjbFz37VUIOclGO7HGLk7IVmC9Tim+anrVckk5NFezDK4W95u53xwcbasseanrR5qetV6Kr+zKPdj+pw7sseanrR5qetV6KP7Mo92H1OHdljzU9aPNT1qvRR/ZlHuw+pw7sseanrR5qetV6KP7Mo92H1OHdljzU9aPNT1qvRR/ZlHuw+pw7sseanrR5qetV6KP7Mo92H1OHdljzU9acCCMg5qrSqxU5FZ1Msjy+49SZYNW91lqikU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OamuhVOXJJSKtFIyPGeRketJu9q92GYUGrt2PTjXg1e46im7vajd7VX1/D/zfgyvbQ7jqKbu9qN3tR9fw/8AN+DD20O46im7vajd7UfX8P8Azfgw9tDuOopu72o3e1H1/D/zfgw9tDuOopu72o3e1H1/D/zfgw9tDuOopu72o3e1H1/D/wA34MPbQ7jqSm7vapI4mkOWGFqKmY0Yx913ZMsRCKuiaD/Vg+tLMcKD2zzTwMDApGAYEHoa8P2kufn67nn060oVVUW6dyOio2EkXGNy9qTzv9n9a9WGNpNaux9XSzXDzjeTsyWiovO/2f1o87/Z/Wr+uUe/5mn9pYX+b8H/AJEtFRed/s/rR53+z+tL65R7/mH9pYX+b8H/AJEtFRed/s/rR53+z+tP65R7/mH9pYX+b8H/AJEtFRed/s/rR53+z+tH1yj3/MP7Swv834P/ACJaKi87/Z/Wjzv9n9aPrlHv+Yf2lhf5vwf+RLRUXnf7P60ed/s/rR9co9/zD+0sL/N+D/yJaKi87/Z/WlAkl4xtXvUSxtJLR3M6ua4eEbxd2TQnKk9s8U5m2YbsDz9KFAUADoKUjIwa8io/aNuXU+X+szWI9uvivcsAggEHINFUQ0tufk+ZPQ9qd9uPeP8AWvGng6ifu6o/RMLxNgqtNOq+WXVWb/IuUVT+3f8ATP8AWj7d/wBM/wBan6pW7fkdP+sGW/8APz8H/kXKKp/bv+mf60fbv+mf60fVK3b8g/1gy3/n5+D/AMi5RVP7d/0z/Wj7d/0z/Wj6pW7fkH+sGW/8/Pwf+Rcoqn9u/wCmf60fbv8Apn+tH1St2/IP9YMt/wCfn4P/ACLlFU/t3/TP9aPt3/TP9aPqlbt+Qf6wZb/z8/B/5Fyiqf27/pn+tH27/pn+tH1St2/IP9YMt/5+fg/8i5RVP7d/0z/Wkaaaf5VGxe5pxwdVvVWMa3EmX04OUZcz7Wf6krOHkbb91eKKRFCKFFLXrU4KEVFdD85xmJliq8q095MKKKKs5gooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigD//2Q==";
+const C = {jobs:"#3b6ff5",hire:"#8b5cf6",biz:"#e4572e",health:"#10b981",san:"#c0712f",com:"#ec4899",store:"#06b6d4",adm:"#64748b",sos:"#e11d48"};
+const ic = (k,c) => `<span class="ic" style="background:${C[c]||c}"><svg><use href="#i-${k}"/></svg></span>`;
+const tile = (n,k,c,t,s) => `<div class="tile"><span class="n">${n}</span>${ic(k,c)}<p>${t}${s?`<small>${s}</small>`:""}</p></div>`;
+const sq = (k,c,t,s) => `<div class="sq">${ic(k,c)}${t}${s?`<small>${s}</small>`:""}</div>`;
+const chip = s => ({live:'<span class="chip live">● లైవ్</span>',prop:'<span class="chip prop">◆ ప్రతిపాదన</span>',bad:'<span class="chip bad">▲ సమస్య</span>',gap:'<span class="chip gap">○ లేదు</span>'})[s];
+
+/* Bharose share-card art (vector, dark, no yellow) */
+const art = (hue, title, sub) => `<svg class="art" viewBox="0 0 240 130"><rect width="240" height="130" rx="8" fill="#101826"/>
+<circle cx="200" cy="18" r="48" fill="${C.jobs}" opacity=".85"/><circle cx="150" cy="112" r="34" fill="${C.health}" opacity=".85"/>
+<circle cx="226" cy="104" r="22" fill="${C.biz}"/><circle cx="112" cy="40" r="10" fill="${C.com}"/><circle cx="178" cy="66" r="13" fill="${C.san}"/>
+<rect x="12" y="12" width="66" height="18" rx="9" fill="#ffffff22"/><text x="20" y="25" font-size="10" font-weight="700" fill="#fff" font-family="Noto Sans Telugu">భరోసే</text>
+<text x="12" y="66" font-size="${hue?24:26}" font-weight="700" fill="#fff" font-family="Noto Sans Telugu">${title}</text>
+<text x="12" y="88" font-size="11" fill="#c9d3de" font-family="Noto Sans Telugu">${sub}</text></svg>`;
+const roleArt = (c,k,title,sub) => `<svg class="art" viewBox="0 0 240 110"><rect width="240" height="110" rx="8" fill="${C[c]}"/>
+<circle cx="205" cy="55" r="42" fill="#ffffff22"/><circle cx="205" cy="55" r="26" fill="#ffffff33"/>
+<g transform="translate(190 40) scale(1.25)" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-${k}"/></g>
+<text x="12" y="46" font-size="19" font-weight="700" fill="#fff" font-family="Noto Sans Telugu">${title}</text>
+<text x="12" y="70" font-size="11" fill="#ffffffd9" font-family="Noto Sans Telugu">${sub}</text></svg>`;
+const header = (c,k) => `<div class="ph" style="background:${C[c]}"><svg viewBox="0 0 220 74" preserveAspectRatio="xMidYMid slice"><circle cx="190" cy="10" r="46" fill="#ffffff1f"/><circle cx="150" cy="70" r="28" fill="#00000022"/><circle cx="30" cy="80" r="40" fill="#ffffff14"/><g transform="translate(182 26) scale(1)" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-${k}"/></g></svg></div>`;
+
+/* WhatsApp phone */
+function wa(o){
+  const msgs = (o.msgs||[]).map(m=>{
+    let h = `<div class="bub${m.me?" me":""}">${m.fw?'<span class="fw">↪ ఫార్వర్డ్ చేయబడింది</span>\n':""}${m.img==="poster"?`<img src="${POSTER}" alt="Live work-fest poster">`:m.img||""}${m.t}<span class="tm">${m.time||"10:41"}${m.me?" ✓✓":""}</span></div>`;
+    if (m.btns) h += `<div class="bts">${m.btns.map(b=>`<div class="${b[0]==="↗"?"go":b[0]==="☰"?"ls":""}">${b.replace(/^[↗☰] /,"")}</div>`).join("")}</div>`;
+    return h;
+  }).join("");
+  const sheet = o.sheet ? `<div class="sheet"><h4>${o.sheet.title}</h4>${o.sheet.sections.map(s=>(s.h?`<h5>${s.h}</h5>`:"")+s.rows.map(r=>`<div class="row"><p>${r[0]}<small>${r[1]}</small></p><u></u></div>`).join("")).join("")}</div>` : "";
+  return `<div class="phone wa"><div class="sb" style="background:#1f2c34"><span>10:41</span><span>4G ▮▮▮</span></div>
+<div class="hd"><span class="av" style="background:${o.avc||"#101826"}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fff" stroke-width="2"><use href="#i-${o.avi||"star"}"/></svg></span><span><b>${o.name||"భరోసే · Bharose"}</b><i>${o.sub||"వ్యాపార ఖాతా"}</i></span></div>
+<div class="chat">${msgs}</div><div class="inp"><div>సందేశం</div><span>🎙</span></div>${sheet}</div>`;
+}
+/* App phone */
+function app(o){
+  return `<div class="phone app"><div class="sb"><span>10:42</span><span>4G ▮▮▮</span></div>${o.pin?'<div class="pinbar">🔐 మీ PIN: •••• · చూపించు</div>':""}
+<div class="ab" style="${o.c?`border-bottom:2px solid ${C[o.c]}`:""}">${o.c?ic(o.k,o.c):""}<b>${o.title||""}</b>${o.chip?`<span class="pill">${o.chip}</span>`:""}</div>
+<div class="body">${o.body}</div></div>`;
+}
+
+const S = [
+{id:"s1",n:"1",q:"భరోసే గురించి ఎలా తెలుస్తుంది?",en:"How do I discover Bharose AI?",
+ex:[
+ {cap:["live","వాడుతున్న పోస్టర్ (work-fest.jpg) + wa.me లింక్ ఒక గ్రూప్‌లో"],ph:wa({name:"మా ఊరి గ్రూప్",sub:"రమేష్, సుధ, +43",avi:"com",avc:"#3a4a5a",msgs:[
+  {fw:1,img:"poster",t:"పని కావాలా? Hi పంపండి 👇\nwa.me/917842449808?text=Hi",time:"9:02"}]})},
+ {cap:["bad","వెబ్‌సైట్ మొదటి పేజీ పేరు 'Rx Fingertip — five apps': కెమిస్ట్, డిస్ట్రిబ్యూటర్, పేషెంట్, ఆసుపత్రి, డాక్టర్ మాత్రమే"],ph:app({title:"Rx Fingertip",chip:"తెలుగు",body:
+  `<div class="sug" style="text-align:center">మెడిసిన్స్, స్టాక్, కేర్ — మీ చేతిలో</div>${tile("","health","health","కెమిస్ట్","")}${tile("","biz","#475569","డిస్ట్రిబ్యూటర్","")}${tile("","com","#475569","పేషెంట్","")}${tile("","hire","#475569","ఆసుపత్రి","")}${tile("","health","#475569","డాక్టర్","")}<div class="warn">ఉద్యోగాలు, బిజినెస్, సనాతని AI, సర్కిల్స్ ఇక్కడ కనిపించవు</div>`})}
+],
+pr:[
+ {cap:["prop","ఉపయోగం పొందిన వ్యక్తే షేర్ చేస్తారు: ఒక కార్డు, ఒక బటన్, ఆ పాత్రతో Hi"],ph:wa({name:"మా ఊరి గ్రూప్",sub:"రమేష్, సుధ, +43",avi:"com",avc:"#3a4a5a",msgs:[
+  {fw:1,img:art(0,"ఒకే నంబర్","పని · బిజినెస్ · ఆరోగ్యం · గుడి · సర్కిల్స్"),t:"నాకు 3 రోజుల్లో పని దొరికింది. మీరూ చూడండి 👇",time:"9:02",btns:["↗ Hi భరోసే"]}]})},
+ {cap:["prop","పబ్లిక్ పేజీ: సైన్ ఇన్ లేదు. ప్రతి టైల్ ఆ పాత్ర పేరుతో WhatsApp తెరుస్తుంది"],ph:app({title:"భరోసే",chip:"English",body:
+  `${header("jobs","star")}<div style="font-weight:700">మీకు ఏం కావాలి?</div><div class="grid2">${sq("job","jobs","పని కావాలి","")}${sq("hire","hire","మనిషి కావాలి","")}${sq("biz","biz","సరుకు అమ్మాలి","")}${sq("health","health","నా కెమిస్ట్","")}${sq("san","san","గుడి · దర్శనం","")}${sq("com","com","సర్కిల్స్","")}</div><div class="btn" style="background:#00a884">WhatsApp లో Hi పంపండి</div>`})}
+],
+f:{ex:["ఒక్క పోస్టర్ (పని, ఉద్యోగాలు, బిజినెస్) మాత్రమే షేర్ అవుతోంది; ఆరోగ్యం, సనాతని, సర్కిల్స్‌కు ఈ దారి లేదు.","పోస్టర్‌లో పసుపు రంగు, లేత ఆకుపచ్చ నేపథ్యం: 7 Dec 'dark, no yellow' నియమానికి విరుద్ధం.","యాప్ మొదటి పేజీ ఇంకా 'Rx Fingertip — five apps' అంటోంది. Bharose పేరు, ఇతర విభాగాలు లేవు.","ఎవరు, ఏ లింక్ ద్వారా వచ్చారో కోడ్‌లో నమోదు లేదు, కాబట్టి ఏ దారి పనిచేస్తుందో కొలవలేము."],
+   pr:["ఉపయోగం పొందిన వ్యక్తి షేర్ చేసే కార్డు; బటన్ 'Hi <పాత్ర>' పంపుతుంది (v87 నుండే ఉన్న సౌకర్యం).","ఒక్కో పాత్రకు ఒక్కో లింక్: Hi Jobs, Hi Chemist AI, Hi Sanatana, Hi Circles. కొత్త కోడ్ అక్కర్లేదు, పోస్టర్లు మాత్రమే.","పబ్లిక్ పేజీ = భరోసే, 'Rx Fingertip' కాదు. మొదటి పేజీలో అన్ని విభాగాలు సమానంగా కనిపిస్తాయి."]}},
+
+{id:"s2",n:"2",q:"నేను Hi పంపాను. నా ఫోన్‌లో ఏం కనిపిస్తుంది?",en:"I send Hi. What exactly appears?",
+ex:[
+ {cap:["live","Hi → పని కార్డు (v101). ఎవరు పంపినా ఇదే"],ph:wa({msgs:[{me:1,t:"Hi",time:"10:40"},{img:"poster",t:"💼 భరోసే పని · Bharose Work\nమీకు ఏది? ఒకటి నొక్కండి.\n➕ ఇతర సేవలు: 0 పంపండి",btns:["ఉద్యోగాలు/పని కొరకు","ఉద్యోగాలు ఇచ్చేవారు","బిజినెస్"]}]})},
+ {cap:["gap","ఈ దశలో యాప్ తెరవదు. స్వాగతం, గోప్యత మాట కూడా లేదు"],ph:app({title:"",body:`<div class="center"><div style="color:var(--mute)">యాప్ ఇంకా తెరవలేదు</div><div class="sug">మొదటి Hi తోనే నంబర్ ఖాతా అవుతుంది. ఆ విషయం వ్యక్తికి చెప్పరు</div></div>`})}
+],
+pr:[
+ {cap:["prop","మొదటి Hi: స్వాగతం, గోప్యత ఒక్క లైన్, ఒక్క జాబితా బటన్"],ph:wa({msgs:[{me:1,t:"Hi",time:"10:40"},{img:art(0,"స్వాగతం 🙏","మీ నంబరే మీ గుర్తింపు. పాస్‌వర్డ్ లేదు."),t:"నమస్తే! భరోసే మీ పని, వ్యాపారం, ఆరోగ్యం, గుడి, సమాజం కోసం.\nమీ నంబర్ ఎవరికీ చూపించం.",btns:["☰ ఏం కావాలి? చూడండి","🎙️ మాటతో చెప్పండి","English"]}]})},
+ {cap:["prop","'మాటతో చెప్పండి': వాయిస్ నోట్ → సరైన పాత్రకు నేరుగా"],ph:wa({msgs:[{me:1,t:"🎙️ ▶︎ ━━━━━ 0:06\n\"నాకు డ్రైవర్ పని కావాలి\"",time:"10:41"},{img:roleArt("jobs","job","ఉద్యోగాలు / పని కొరకు","మీకు సరిపోయే పని"),t:"మీకు 'డ్రైవర్' పని కావాలి అని అర్థమైంది. కరీంనగర్‌లో 6 ఉన్నాయి.",btns:["↗ పనులు చూడండి","☰ వేరేది కావాలి"]}]})}
+],
+f:{ex:["Hi ఎప్పుడూ ఉద్యోగాల కార్డే చూపిస్తుంది (G3). కెమిస్ట్, సనాతని, యువత '0' వెనకాల దాగి ఉన్నాయి. ఇది 'Jobs is not the sole source' నియమానికి విరుద్ధం.","'0 పంపండి' అంటే టైప్ చేయాలి. బటన్ లేదు.","స్వాగతం, గోప్యత మాట లేదు. మొదటి సందేశంతోనే ఖాతా ఏర్పడుతుంది, కానీ ఆ విషయం వ్యక్తికి తెలియదు."],
+   pr:["మొదటిసారి: ఒకే జాబితా బటన్. అన్ని విభాగాలు సమానం. చివరిసారి వాడిన పాత్ర తర్వాతి సారి మొదట (G3 ప్రతిపాదన).","వాయిస్: బాట్‌లో ఇప్పటికే ఉన్న Gemini voice understanding వాడతాం. Medicine మాటలు వస్తే WhatsApp లో జవాబు ఇవ్వం (నియమం 00).","WhatsApp పరిమితి: ఒక సందేశానికి 3 బటన్లు, జాబితాలో 10 వరుసలు."]}},
+
+{id:"s3",n:"3",q:"ఏ ఎంపికలు ఉన్నాయి?",en:"Which options are available?",
+ex:[
+ {cap:["live","'0' → 7 వరుసల జాబితా (v101)"],ph:wa({msgs:[{me:1,t:"0",time:"10:42"},{t:"నమస్తే 🙏\nమీకు ఏది కావాలి? ఒకటి ఎంచుకోండి, దాని స్క్రీన్ తెరుస్తాం.",btns:["☰ పాత్ర ఎంచుకోండి"]}],sheet:{title:"పాత్ర ఎంచుకోండి",sections:[{rows:[["💊 కెమిస్ట్ AI","మీ షాప్ డెస్క్: యజమాని, ఉద్యోగులు"],["🛕 సనాతన AI","ఆలయాలు, ప్రార్థన, నిత్య కార్యక్రమాలు"],["🪔 పూజారి","గుడి సేవలు, ప్రకటనలు"],["💼 ఉద్యోగాలు / పని కొరకు","ఉద్యోగం వెతకండి"],["🏢 ఉద్యోగాలు ఇచ్చేవారు","ఉద్యోగం ఇవ్వండి"],["🏪 బిజినెస్","క్యాటలాగ్, కస్టమర్లు, ఖాతా"],["🎉 యువత","సర్కిల్స్, ఫోటోలు, ఛాలెంజ్"]]}]}})},
+ {cap:["bad","యువత వరుస /screens తెరుస్తుంది: సైన్ ఇన్ అయిన ఎవరికైనా అన్ని పాత్రల హోమ్‌లు (U6)"],ph:app({title:"అన్ని స్క్రీన్లు",chip:"టెస్టర్",body:`${tile("","health","health","కెమిస్ట్ హోమ్","")}${tile("","hire","hire","ఆసుపత్రి హోమ్","")}${tile("","job","jobs","జాబ్ జోన్","")}${tile("","san","san","గుడి","")}${tile("","com","com","సర్కిల్","")}<div class="warn">డెమో పేజీ, సాధారణ వ్యక్తి దారిలో ఉండకూడదు</div>`})}
+],
+pr:[
+ {cap:["prop","10 వరుసలు, 5 విభాగాలు. ప్రతి వరుసకు ఒక లాభం"],ph:wa({msgs:[{t:"ఏం కావాలి? ఒకటి నొక్కండి.",btns:["☰ ఎంచుకోండి"]}],sheet:{title:"ఎంచుకోండి",sections:[
+  {h:"పని · ఆదాయం",rows:[["💼 పని కొరకు","దగ్గర్లో పని, ఒక్క నొక్కుతో అప్లై"],["🏢 ఉద్యోగాలు ఇచ్చేవారు","మనిషి కావాలా? మాటతో పోస్ట్"],["🏪 బిజినెస్","నిలిచిన సరుకు అమ్మండి, అదనపు అమ్మకాలు"]]},
+  {h:"ఆరోగ్యం",rows:[["💊 నా కెమిస్ట్","వెళ్ళే ముందే అడగండి: ఉందా, ధర"],["🩺 కెమిస్ట్ AI","షాప్ కోసం: అమ్మకాలు, సరుకు, ఖాతా"]]},
+  {h:"సనాతని AI",rows:[["🛕 భక్తులు","ఆలయాలు, దర్శనం, భక్తుల వేదిక"],["🪔 పూజారి · ఆలయం","మీ గుడి పేజీ, ప్రకటనలు"]]},
+  {h:"సమాజం",rows:[["👥 సర్కిల్స్","యువత, పిల్లలు, పెద్దలు, గృహిణులు"],["🛍 భరోసే స్టోర్","మీ ప్రతిభ, వస్తువులు, సేవలు"]]},
+  {h:"అందరికీ",rows:[["🆘 అత్యవసరం · సహాయం","108, మనిషితో మాట్లాడండి"]]}]}})},
+ {cap:["prop","యాప్‌లో పూర్తి జాబితా: 10 వరుసల్లో పట్టనివి (ఆసుపత్రి, డాక్టర్, డిస్ట్రిబ్యూటర్, ప్రమోటర్…)"],ph:app({title:"అన్ని సేవలు",chip:"సైన్ ఇన్ లేదు",body:`<div class="grid2">${sq("job","jobs","పని","ఉద్యోగార్థి · యజమాని · రిఫరల్")}${sq("biz","biz","బిజినెస్","వ్యాపారి · ప్రమోటర్ · సమన్వయకర్త")}${sq("health","health","ఆరోగ్యం","కెమిస్ట్ · డిస్ట్రిబ్యూటర్ · ఆసుపత్రి · డాక్టర్ · డయాగ్నస్టిక్")}${sq("san","san","సనాతని AI","భక్తుడు · పూజారి · యాత్రికుడు · సంస్థ")}${sq("com","com","సమాజం","యువత · పిల్లలు · పెద్దలు · కళాకారులు")}${sq("store","store","భరోసే స్టోర్","చూపించండి · కనుగొనండి")}</div><div class="sug">✍️ మార్పు సూచించండి</div>`})}
+],
+f:{ex:["ప్రతి వరుసలో అర్థం చెప్పే లైన్ ఉంది. కానీ బిజినెస్ లైన్ 'క్యాటలాగ్, కస్టమర్లు, ఖాతా' అంటుంది. 7 Dec నిర్ణయం: బిజినెస్ = అదనపు అమ్మకాలు, ఖాతా కాదు.","ఆరోగ్యంలో 'కెమిస్ట్ AI' (షాప్ యజమాని) మాత్రమే ఉంది. పేషెంట్ కోసం 'నా కెమిస్ట్' (v103) జాబితాలో లేదు; పదం టైప్ చేస్తే మాత్రమే పనిచేస్తుంది.","పిల్లలు, గుడి, నా పేపర్లు, కుటుంబ భద్రత వరుసలు v69 లో తీసేశారు. అయినా పదాలు ఇంకా పనిచేస్తాయి (దశ 10 చూడండి)."],
+   pr:["ఐదు విభాగాలు, 10 వరుసలు (WhatsApp గరిష్టం). ప్రతి వరుస ఒక లాభం చెబుతుంది, పని పేరు కాదు.","మిగిలిన పాత్రలు యాప్ 'అన్ని సేవలు' పేజీలో, సైన్ ఇన్ లేకుండా చూడవచ్చు.","/screens డెమో పేజీ టెస్టర్లకు మాత్రమే (U6, ఇప్పటికే ఆమోదించిన దిశ)."]}},
+
+{id:"s4",n:"4",q:"ప్రతి ఎంపిక ప్రాముఖ్యత ఎలా అర్థమవుతుంది?",en:"How do I understand each option's significance?",
+ex:[
+ {cap:["live","వరుస నొక్కగానే నేరుగా లింక్. ముందు వివరణ లేదు"],ph:wa({msgs:[{me:1,t:"💼 ఉద్యోగాలు / పని కొరకు",time:"10:43"},{img:"poster",t:"ఉద్యోగాల స్క్రీన్ తెరవండి. అన్ని పనులు ఇక్కడే.",btns:["↗ ఉద్యోగాల స్క్రీన్"]}]})},
+ {cap:["gap","24 అక్షరాల పేరు, 72 అక్షరాల ఒక్క లైన్ మాత్రమే వివరణ"],ph:app({title:"",body:`<div class="center"><div class="sug">'ఇది నాకు ఏం ఇస్తుంది?' అని చూపే స్క్రీన్ ఏదీ లేదు</div></div>`})}
+],
+pr:[
+ {cap:["prop","పాత్ర కార్డు: మూడు లాభాలు, 30 సెకన్ల వాయిస్, తెరవండి"],ph:wa({msgs:[{me:1,t:"💼 పని కొరకు",time:"10:43"},{img:roleArt("jobs","job","పని కొరకు","దగ్గర్లో పని · మీ కోడ్‌తో · ఉచితం"),t:"మీకు లాభం:\n① మీ ఊరి దగ్గర పనులు రోజూ\n② ఒక్క నొక్కుతో అప్లై, ఫోన్ నంబర్ బయటకు వెళ్ళదు\n③ ఈరోజు పని, పార్ట్ టైమ్, రిఫరల్ ఆదాయం",btns:["↗ పనులు తెరవండి","🎧 30 సెకన్లు వినండి","☰ వేరేది"]}]})},
+ {cap:["prop","యాప్ మొదటి సందర్శన: అదే మూడు లాభాలు, ఒక బటన్"],ph:app({c:"jobs",k:"job",title:"పని కొరకు",chip:"A",body:`${header("jobs","job")}${tile("①","job","jobs","దగ్గర్లో పనులు","ఈరోజు 18 కొత్తవి")}${tile("②","lock","#334155","మీ నంబర్ దాగి ఉంటుంది","యజమానికి మీ కోడ్ మాత్రమే")}${tile("③","star","#334155","అదనపు ఆదాయం","పార్ట్ టైమ్ · రిఫరల్")}<div class="btn" style="background:var(--jobs)">పనులు చూడండి</div>`})}
+],
+f:{ex:["ఒక్క నొక్కుతో లింక్ రావడం వేగంగా ఉంది. కానీ కొత్త వ్యక్తికి 'ఎందుకు?' అనే జవాబు దొరకదు.","జాబితా వరుస 'ఉద్యోగాలు' పాత పేజీ /jobzone కి పంపుతుంది, అదీ సైన్ ఇన్ లేకుండా. పని కార్డు బటన్ మాత్రం /work/me కి సైన్ ఇన్‌తో పంపుతుంది. ఒకే పాత్రకు రెండు హోమ్‌లు: 'One Jobs home: /work/me' (7 Dec) నియమానికి విరుద్ధం."],
+   pr:["ప్రతి పాత్రకు ఒక రంగు, ఒక కార్డు, మూడు లాభాలు. Purpose sheet ప్రశ్నలకు అదే జవాబులు.","వాయిస్ వివరణ ఒకసారి రికార్డ్ చేసిన ఫైల్. కొత్త ఖర్చు లేదు (బాట్ ఆడియో TTS ఇంకా ఆన్ కాలేదు).","అన్ని దారులు ఒకే హోమ్‌కు: /work/me."]}},
+
+{id:"s5",n:"5–6",q:"నొక్కితే ఏం జరుగుతుంది? తర్వాత ఏ స్క్రీన్?",en:"What happens on each tap, and which screen opens next?",
+ex:[
+ {cap:["live","పని కార్డు బటన్ → 10 నిమిషాల సైన్ ఇన్ లింక్"],ph:wa({msgs:[{me:1,t:"ఉద్యోగాలు/పని కొరకు",time:"10:43"},{t:"🙋 మీ రెజ్యూమ్, ఉద్యోగాలు, అప్లై — అన్నీ ఒక్క స్క్రీన్‌లో.\n(లింక్ 10 నిమిషాలు పనిచేస్తుంది)",btns:["↗ ఉద్యోగాలు తెరవండి"]}]})},
+ {cap:["live","/go → 'ఇది మీ PIN'. డెలివరీ వ్యక్తికి కూడా ఇదే PIN చెప్పమంటుంది"],ph:app({title:"",body:`<div class="center"><div style="font-weight:700;font-size:18px">🔐 ఇది మీ PIN</div><div class="big">4719</div><div style="font-size:12px">గుర్తుంచుకోండి. యాప్ తెరవడానికి, సరుకు అందినప్పుడు డెలివరీ వ్యక్తికి చెప్పడానికి ఇదే వాడండి.</div><div class="btn" style="background:#1d4ed8">సరే</div><div class="warn">ఒకే PIN రెండు పనులకు: యాప్ తాళం + డెలివరీ రుజువు</div></div>`})},
+ {cap:["live","/work/me: సంఖ్యల చెట్టు (A1…A4), పైన PIN బార్"],ph:app({pin:1,c:"jobs",k:"job",title:"A · ఉద్యోగాలు",body:`${tile("A1","job","jobs","ఉద్యోగాల జాబితా","")}${tile("A2","lock","#334155","నా కోడ్","")}${tile("A3","star","#334155","సిద్ధం","రెజ్యూమ్, మాక్ ఇంటర్వ్యూ (పాక్షికం)")}${tile("A4","file","#334155","నా దరఖాస్తులు","")}<div class="sug">✍️ మార్పు సూచించండి</div>`})}
+],
+pr:[
+ {cap:["prop","ఒక్క బటన్. లింక్ ఆ ఫోన్‌లో 24 గంటలు పనిచేస్తుంది"],ph:wa({msgs:[{me:1,t:"↗ పనులు తెరవండి",time:"10:43"},{t:"✅ మీ పని పేజీ తెరుచుకుంటోంది.\nతర్వాత ఎప్పుడైనా: Hi పంపండి.",btns:["↗ పని పేజీ"]}]})},
+ {cap:["prop","నేరుగా హోమ్. PIN అడగదు; ప్రైవేట్ విషయం తెరిచినప్పుడు మాత్రమే"],ph:app({c:"jobs",k:"job",title:"నమస్తే రమేష్",chip:"నేను: పని కొరకు ▾",body:`${header("jobs","job")}${tile("A1","job","jobs","దగ్గర్లో పనులు","18 కొత్తవి · కరీంనగర్")}${tile("A2","star","#2563eb","ఈరోజు పని","ఇప్పుడే · 3")}${tile("A3","file","#334155","సిద్ధం","రెజ్యూమ్ 60%")}${tile("A4","lock","#334155","నా దరఖాస్తులు 🔒","PIN తో")}<div class="sug">✍️ మార్పు సూచించండి</div>`})},
+ {cap:["prop","ప్రతి స్క్రీన్‌లో ఒకే 'తర్వాత' దారి: వెనక్కి, WhatsApp, సహాయం"],ph:app({c:"jobs",k:"job",title:"A1 · దగ్గర్లో పనులు",body:`<div class="tile"><p>డ్రైవర్ · ₹16,000<small>JB-2214 · 3 కి.మీ. · ఈరోజు</small></p><span class="pill" style="background:var(--jobs)">అప్లై</span></div><div class="tile"><p>షాప్ హెల్పర్ · ₹11,000<small>JB-2190 · 1 కి.మీ.</small></p><span class="pill" style="background:var(--jobs)">అప్లై</span></div><div class="tile"><p>డెలివరీ · రోజు ₹600<small>JB-2231 · ఈరోజు పని</small></p><span class="pill" style="background:var(--jobs)">అప్లై</span></div><div class="grid2"><div class="ghost">← A</div><div class="ghost">💬 WhatsApp</div></div><div class="ghost">❔ సహాయం</div>`})}
+],
+f:{ex:["ఒక్క నొక్కుతో సైన్ ఇన్ అవుతుంది, పాస్‌వర్డ్ లేదు. ఇది మంచిది, అలాగే ఉంచాలి.","మొదటిసారే PIN స్క్రీన్ వస్తుంది. అదే PIN డెలివరీ రుజువుకూ వాడతారు, కాబట్టి డెలివరీ వ్యక్తికి యాప్ తాళం తెలుస్తుంది (భద్రత).","10 నిమిషాల లింక్: పొలంలో, బస్సులో ఉన్నవారికి తక్కువ సమయం. 'లింక్ పాతది' దోషం వస్తే మళ్ళీ మెనూ నుండి మొదలుపెట్టాలి."],
+   pr:["హోమ్ నేరుగా తెరుచుకుంటుంది. దరఖాస్తులు, రెజ్యూమ్, స్టోర్ పత్రాలు తెరిచినప్పుడు మాత్రమే PIN (APPROVED §3: 'no extra codes unless confidentiality needs them').","డెలివరీ రుజువుకు వేరే ఒకసారి కోడ్. యాప్ PIN ఎవరికీ చెప్పనక్కర్లేదు.","లింక్ గడువు 24 గంటలు, ఒక పరికరం: ఇది భద్రతా నిర్ణయం, మీ ఆమోదం అవసరం."]}},
+
+{id:"s7",n:"7",q:"ఎప్పుడు, ఎందుకు నమోదు చేయాలి?",en:"When and why do I need to register?",
+ex:[
+ {cap:["live","నమోదు ఫారం లేదు: మొదటి Hi తోనే నంబర్ = ఖాతా"],ph:wa({msgs:[{me:1,t:"Hi",time:"10:40"},{img:"poster",t:"💼 భరోసే పని · Bharose Work\nమీకు ఏది? ఒకటి నొక్కండి.",btns:["ఉద్యోగాలు/పని కొరకు","ఉద్యోగాలు ఇచ్చేవారు","బిజినెస్"]}]})},
+ {cap:["gap","బిజినెస్ నమోదు PR #714 లో డిజైన్ మాత్రమే. పేరు, ఊరు ఎప్పుడు అడుగుతారో ఒకే నియమం లేదు"],ph:app({c:"biz",k:"biz",title:"బిజినెస్ నమోదు",chip:"#714 డిజైన్",body:`<div class="sug">ప్రతి విభాగం తన నమోదు తానే చేస్తుంది: Jobs రెజ్యూమ్, బిజినెస్ నమోదు, గుడి సైన్ ఇన్ కీ (వేరుగా, G4)</div>${tile("","job","jobs","Jobs: రెజ్యూమ్","")}${tile("","biz","biz","బిజినెస్: నమోదు","")}${tile("","san","san","గుడి: సైన్ ఇన్ కీ","")}<div class="warn">ఒక వ్యక్తికి మూడు గుర్తింపులు</div>`})}
+],
+pr:[
+ {cap:["prop","చూడటానికి నమోదు అక్కర్లేదు. 'ఇవ్వడానికి' మొదటిసారి మాత్రమే"],ph:app({c:"jobs",k:"job",title:"అప్లై చేయడానికి",body:`<div style="font-weight:700">ఒక్కసారే: మీ పేరు, ఊరు</div><div class="tile"><p>పేరు<small>రమేష్</small></p>${ic("mic","jobs")}</div><div class="tile"><p>ఊరు<small>తిమ్మాపూర్</small></p>${ic("mic","jobs")}</div><div class="sug">ఎందుకు? యజమానికి మీ కోడ్ JB-4821 మాత్రమే కనిపిస్తుంది. మీరు 'అవును' అన్నాకే పేరు, నంబర్ వెళ్తాయి.</div><div class="btn" style="background:var(--jobs)">సేవ్ చేసి అప్లై</div>`})},
+ {cap:["prop","WhatsApp లో నిర్ధారణ. అదే పేరు అన్ని విభాగాల్లో"],ph:wa({msgs:[{t:"✅ నమోదు అయ్యింది, రమేష్.\nమీ కోడ్: JB-4821\nడ్రైవర్ పని (JB-2214) కి అప్లై చేశారు. జవాబు వస్తే ఇక్కడే చెప్తాం.",time:"10:47",btns:["↗ నా దరఖాస్తులు"]}]})}
+],
+f:{ex:["ఫారం లేకపోవడం ఆమోదించిన దిశకు సరిపోతుంది (number = identity).","కానీ పేరు, ఊరు ఎప్పుడు అడగాలో ఒకే నియమం లేదు. ప్రతి విభాగం వేరుగా అడుగుతుంది. గుడి సైన్ ఇన్ వేరు (G4)."],
+   pr:["నియమం: చూడటం ఉచితం, ఎవరూ అడగరు. 'ఇవ్వడం' (అప్లై, పోస్ట్, ఆఫర్, షోకేస్) మొదటిసారి: పేరు, ఊరు, మాటతో, ఒక స్క్రీన్.","ఒకసారి ఇచ్చిన పేరు అన్ని విభాగాలు వాడతాయి. కోడ్ మాత్రమే బయటకు కనిపిస్తుంది (APPROVED §4)."]}},
+
+{id:"s8",n:"8",q:"మళ్ళీ వస్తే నన్ను ఎలా గుర్తిస్తుంది?",en:"How does Bharose recognise me when I return?",
+ex:[
+ {cap:["live","రెండోసారి Hi: మళ్ళీ అదే పని కార్డు, పేరు లేదు"],ph:wa({msgs:[{me:1,t:"Hi",time:"8:15"},{img:"poster",t:"💼 భరోసే పని · Bharose Work\nమీకు ఏది? ఒకటి నొక్కండి.\n➕ ఇతర సేవలు: 0 పంపండి",btns:["ఉద్యోగాలు/పని కొరకు","ఉద్యోగాలు ఇచ్చేవారు","బిజినెస్"]}]})},
+ {cap:["bad","యాప్ మళ్ళీ తెరిస్తే PIN. మర్చిపోతే 'ఈమెయిల్ కోడ్' అంటుంది, కానీ WhatsApp వ్యక్తికి ఈమెయిల్ లేదు"],ph:app({title:"",body:`<div class="center"><div style="font-weight:700">మీ PIN టైప్ చేయండి</div><div class="big" style="font-size:30px">• • • •</div><div class="keys">${[1,2,3,4,5,6,7,8,9,"",0,"⌫"].map(k=>`<div>${k}</div>`).join("")}</div><div style="color:#9db7ff;font-size:11.5px;text-decoration:underline">PIN మర్చిపోయారా? ఈమెయిల్ కోడ్‌తో సైన్ ఇన్</div></div>`})}
+],
+pr:[
+ {cap:["prop","పేరుతో స్వాగతం, చివరి పాత్ర ముందు, కొత్త విషయం ఒక లైన్"],ph:wa({msgs:[{me:1,t:"Hi",time:"8:15"},{t:"మళ్ళీ స్వాగతం రమేష్ 🙏\n🔔 JB-2214 యజమాని మీ దరఖాస్తు చూశారు.",btns:["↗ పని కొరకు","⇄ పాత్ర మార్చు","☰ అన్ని సేవలు"]}]})},
+ {cap:["prop","PIN మర్చిపోతే: WhatsApp లో Hi → కొత్త లింక్. ఈమెయిల్ అక్కర్లేదు"],ph:app({title:"",body:`<div class="center"><div style="font-weight:700">మీ PIN టైప్ చేయండి</div><div class="big" style="font-size:30px">• • • •</div><div class="keys">${[1,2,3,4,5,6,7,8,9,"",0,"⌫"].map(k=>`<div>${k}</div>`).join("")}</div><div class="btn" style="background:#00a884">PIN మర్చిపోయారా? WhatsApp లో Hi</div></div>`})}
+],
+f:{ex:["బాట్ ఫోన్ నంబర్‌ను గుర్తిస్తుంది, కానీ ఆ విషయం బయటకు చూపదు. ప్రతి Hi కి కొత్తవారికి వచ్చే కార్డే వస్తుంది.","పాత్రను గుర్తుంచుకోవడం (wa_entry_prefs) ఆటో పాత్రకు మాత్రమే. ఆటో ఇప్పుడు ఆగిపోయింది.","PIN లాక్ సందేశం ఈమెయిల్ కోడ్ అడుగుతుంది. WhatsApp నుండి వచ్చినవారు బయటపడే దారి లేదు."],
+   pr:["Hi = స్వాగతం, పేరు, చివరి పాత్ర, ఒక కొత్త విషయం. బాట్ దగ్గర ఇప్పటికే ఉన్న పాత్ర రికార్డు (wa_roles) వాడతాం.","PIN మర్చిపోతే: WhatsApp Hi → కొత్త సైన్ ఇన్ లింక్. నంబరే రుజువు."]}},
+
+{id:"s9",n:"9",q:"ఇంకో పాత్రకు ఎలా వెళ్ళాలి?",en:"How do I access another role?",
+ex:[
+ {cap:["live","'మార్చు' (SWITCH): ఉద్యోగాలు, ఇతర సేవలు మాత్రమే"],ph:wa({msgs:[{me:1,t:"మార్చు",time:"8:20"},{t:"ఏ సేవ కావాలి?",btns:["💼 ఉద్యోగాలు","➕ ఇతర సేవలు"]}]})},
+ {cap:["gap","యాప్‌లో పాత్ర మార్చే చోటు లేదు. ప్రతి పాత్రకు కొత్త WhatsApp లింక్ తెచ్చుకోవాలి"],ph:app({pin:1,c:"jobs",k:"job",title:"A · ఉద్యోగాలు",body:`${tile("A1","job","jobs","ఉద్యోగాల జాబితా","")}${tile("A2","lock","#334155","నా కోడ్","")}<div class="sug">ఇక్కడి నుండి బిజినెస్‌కో, గుడికో వెళ్ళే బటన్ లేదు</div>`})}
+],
+pr:[
+ {cap:["prop","యాప్ పై భాగం: 'నేను: ▾' → నా పాత్రలు + కొత్త పాత్ర"],ph:app({c:"jobs",k:"job",title:"నమస్తే రమేష్",chip:"నేను: పని కొరకు ▾",body:`<div style="font-weight:700">నా పాత్రలు</div>${tile("✓","job","jobs","పని కొరకు","ఇప్పుడు")}${tile("","biz","biz","బిజినెస్ · శ్రీ లక్ష్మి ఫర్నిచర్","2 ఆఫర్లు లైవ్")}${tile("","san","san","భక్తుడు","వేములవాడ")}<div class="ghost">＋ కొత్త పాత్ర జోడించండి</div>`})},
+ {cap:["prop","WhatsApp 'మార్చు': మీ పాత్రలే బటన్లుగా"],ph:wa({msgs:[{me:1,t:"మార్చు",time:"8:20"},{t:"మీ పాత్రలు, రమేష్:",btns:["↗ బిజినెస్","↗ భక్తుడు","☰ అన్ని సేవలు"]}]})}
+],
+f:{ex:["'మార్చు' ఆగిపోయిన ఆటో కాలం నాటిది. ఇప్పుడు ఉద్యోగాలు, ఇతర సేవలు మాత్రమే చూపిస్తుంది.","ఒక వ్యక్తికి ఎన్ని పాత్రలైనా ఉండవచ్చు (wa_roles). కానీ ఏ స్క్రీన్‌లోనూ అవి కనిపించవు."],
+   pr:["ఒకే చోటు: యాప్‌లో 'నేను ▾', WhatsApp లో 'మార్చు'. రెండింటిలో అదే జాబితా.","కొత్త పాత్ర = ఆ పాత్ర లాభం కార్డు (దశ 4), తర్వాత హోమ్. మళ్ళీ నమోదు లేదు."]}},
+
+{id:"s10",n:"10",q:"నమోదు లేకుండా సాధారణ సౌకర్యాలు ఎలా?",en:"Common facilities without unnecessary registration",
+ex:[
+ {cap:["live","పదాలు ఇంకా పనిచేస్తాయి (KIDS, TEMPLE, MY PAPERS…), కానీ ఏ జాబితాలోనూ లేవు"],ph:wa({msgs:[{me:1,t:"KIDS",time:"5:30"},{t:"🧒 పిల్లల ఆటలు: కథలు, లెక్కలు, బొమ్మలు…",time:"5:30"},{me:1,t:"ఏం ఉన్నాయి ఇంకా?",time:"5:31"},{img:"poster",t:"💼 భరోసే పని · Bharose Work\nమీకు ఏది? ఒకటి నొక్కండి.",time:"5:31",btns:["ఉద్యోగాలు/పని కొరకు","ఉద్యోగాలు ఇచ్చేవారు","బిజినెస్"]}]})},
+ {cap:["bad","అత్యవసరం (108) Hi తర్వాతి దారిలో లేదు"],ph:app({title:"",body:`<div class="center"><div class="sug">కుటుంబ భద్రత (/family), నిత్య భక్తి, పిల్లల మూల ఉన్నాయి, కానీ Hi జాబితా నుండి v69 లో తీసేశారు</div><div class="warn">కొత్త వ్యక్తికి అత్యవసర దారి కనిపించదు</div></div>`})}
+],
+pr:[
+ {cap:["prop","'అందరికీ' కార్డు: నమోదు లేదు, సైన్ ఇన్ లేదు"],ph:wa({msgs:[{me:1,t:"🆘 అత్యవసరం · సహాయం",time:"5:31"},{img:roleArt("sos","sos","అందరికీ","నమోదు లేకుండా"),t:"🚑 అంబులెన్స్: 108\n👮 పోలీస్: 100 · 112\nమనిషితో మాట్లాడాలా? కింద నొక్కండి.",btns:["↗ అందరికీ పేజీ","🙋 మనిషితో మాట్లాడండి"]}]})},
+ {cap:["prop","పబ్లిక్ పేజీ: ఎవరైనా తెరవవచ్చు. ప్రైవేట్ విషయాలకు మాత్రమే 🔒"],ph:app({c:"sos",k:"sos",title:"అందరికీ",chip:"సైన్ ఇన్ లేదు",body:`<div class="grid2">${sq("sos","sos","అత్యవసరం","108 · 112")}${sq("biz","biz","ఈరోజు ఆఫర్లు","10 · దగ్గర్లో")}${sq("san","san","గుడి సమయాలు","దర్శనం · పూజ")}${sq("kid","com","పిల్లల మూల","కథలు, లెక్కలు")}${sq("help","adm","సహాయం","మనిషితో")}${sq("store","store","భరోసే స్టోర్ 🔒","నా పత్రాలు")}</div><div class="sug">✍️ మార్పు సూచించండి</div>`})}
+],
+f:{ex:["ఉచిత సౌకర్యాలు ఉన్నాయి, కానీ పదం తెలిసినవారికి మాత్రమే. 'ఇంకా ఏం ఉన్నాయి?' అని అడిగితే మళ్ళీ పని కార్డే వస్తుంది.","అత్యవసరం (C9) పాక్షికం. మొదటి దారిలో లేదు."],
+   pr:["'అందరికీ' విభాగం Hi జాబితాలో ఒక వరుస, యాప్‌లో ఒక పబ్లిక్ పేజీ: అత్యవసరం, ఈరోజు ఆఫర్లు, గుడి సమయాలు, పిల్లల మూల, సహాయం.","భరోసే స్టోర్ పత్రాలు, దరఖాస్తులు మాత్రమే 🔒 (PIN). ఆరోగ్య విషయం WhatsApp లో ఎప్పుడూ ఉండదు (నియమం 00).","'ఈరోజు ఆఫర్లు' BIZ-2: ఇంకా నిర్మించలేదు (G1). ఇక్కడ దాని చోటు మాత్రమే చూపించాం."]}}
+];
+
+const MISSING = [
+ ["AI ఎగ్జిక్యూటివ్ కస్టమర్ (హోటల్, రెస్టారెంట్, ఆసుపత్రికి ఫోన్/చాట్ చేసేవారు)","BX lane; /talk/&lt;word&gt;, bz_leads (AI-PLATFORM-2026-12-07)","AI Business Executive ఎవరితో మాట్లాడుతుందో ఆ వ్యక్తి ప్రవేశం, గోప్యత, ఫాలో-అప్ రికార్డ్ కాలేదు"],
+ ["బిజినెస్ సిబ్బంది / మానవ సహాయకుడు","bz_staff table; 'human assistance and follow-up' in the vision","AI జవాబు ఇవ్వలేనప్పుడు ఎవరు తీసుకుంటారో, వారి స్క్రీన్ ఏదో తెలియదు"],
+ ["ఆసుపత్రి ఉద్యోగి","APPROVED §6 Hospital AI: employee upload codes, emergency staff","Hospital Vault కి పత్రాలు పెట్టేది వీరే; పరిమిత అనుమతులు"],
+ ["ఆసుపత్రి పేషెంట్ (వాయిస్ నమోదు)","APPROVED §6; branch claude/bot-v101-reg","PH-4 కెమిస్ట్ కస్టమర్ వేరు; ఆసుపత్రి నమోదు దారి వేరు"],
+ ["ఆలయ ప్రతినిధి · స్పాన్సర్ / ప్రకటనదారు","migration temple_home_sponsors (delegates, sponsorship box); APPROVED సనాతని: advertisements and sponsorships","SAN-1 'స్పాన్సర్ బాక్స్' ఒక స్క్రీన్ మాత్రమే, పాత్ర కాదు"],
+ ["ఉద్యోగ రిఫరర్","APPROVED Jobs: referral jobs, genuine earning","BIZ-3 ప్రమోటర్ వ్యాపారాలకు మాత్రమే; ఉద్యోగ రిఫరల్ ఆదాయం ఎవరిదో లేదు"],
+ ["కుటుంబ సభ్యుడు / అత్యవసర సంప్రదింపు","/family live (Family Safety, consented family, SOS)","ఇంకొకరి SOS అందుకునే వ్యక్తికి ప్రవేశం, అనుమతి నియమాలు కావాలి"],
+ ["నైపుణ్య శిక్షకుడు","Vision: Employment → skill development; A3 Get ready","COM-5 మెంటర్ సమాజ విభాగంలో ఉంది; ఉద్యోగ శిక్షణ ఇచ్చేవారు లేరు"]
+];
+
+const toc = document.getElementById("toc");
+toc.innerHTML = S.map(s=>`<a href="#${s.id}">${s.n} · ${s.en.replace(/\?$/,"")}</a>`).join("") + `<a href="#roles">+ missing roles</a>`;
+const cell = (x) => `<div class="cell"><div class="cap">${chip(x.cap[0])}${x.cap[1]}</div>${x.ph}</div>`;
+document.getElementById("stages").innerHTML = S.map(s=>`<section class="band stage" id="${s.id}"><div class="wrap">
+<div class="sh"><b>${s.n}</b><h2>${s.q}</h2><span>${s.en}</span></div>
+<div class="shelf" id="sh-${s.id}" tabindex="0" aria-label="Screens for stage ${s.n}">
+<div class="grp ex"><span class="gl">ఇప్పుడు · LIVE</span>${s.ex.map(cell).join("")}</div>
+<div class="grp pr"><span class="gl">ప్రతిపాదన · PROPOSED</span>${s.pr.map(cell).join("")}</div></div>
+<div class="scrollbtns"><button data-t="sh-${s.id}" data-d="-1">← ముందు</button><button data-t="sh-${s.id}" data-d="1">తర్వాత →</button></div>
+<div class="findings"><div><h3 class="ex3">● ఇప్పుడు ఉన్నదానిలో గమనించినవి</h3><ul>${s.f.ex.map(x=>`<li>${x}</li>`).join("")}</ul></div>
+<div><h3 class="pr3">◆ ప్రతిపాదనలో మార్పు</h3><ul>${s.f.pr.map(x=>`<li>${x}</li>`).join("")}</ul></div></div>
+</div></section>`).join("");
+document.getElementById("missing").innerHTML = MISSING.map(r=>`<tr><td data-l="పాత్ర">${r[0]}</td><td data-l="Approved / code">${r[1]}</td><td data-l="Why">${r[2]}</td></tr>`).join("");
+document.addEventListener("click", e => {
+  const b = e.target.closest("button[data-t]"); if (!b) return;
+  const el = document.getElementById(b.dataset.t); el.scrollBy({left: Number(b.dataset.d) * 500, behavior: "smooth"});
+});
+document.addEventListener("keydown", e => {
+  const el = document.activeElement; if (!el || !el.classList.contains("shelf")) return;
+  if (e.key === "ArrowRight") el.scrollBy({left: 250, behavior: "smooth"});
+  if (e.key === "ArrowLeft") el.scrollBy({left: -250, behavior: "smooth"});
+});
+}
+</script>
+
+</body></html>
