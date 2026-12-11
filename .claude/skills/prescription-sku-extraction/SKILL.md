@@ -48,10 +48,21 @@ UI cards ─► pharmacist resolves every line ─► insert prescription_correc
 4. **Schema fields** (all required, nullable where shown):
    `raw_drug_name` string · `strength` string|null · `dosage_form` enum
    `Tab|Cap|Syp|Inj|Oint|Drops|Other` · `frequency` string|null · `daily_doses` number|null ·
-   `duration_days` integer|null · `calculated_units` integer|null · `ai_confidence` 0–1.
+   `duration_days` integer|null · `prescribed_quantity` integer|null ·
+   `calculated_units` integer|null · `ai_confidence` 0–1.
    Wrapped in `{ is_prescription: boolean, medicines: [...] }`.
 5. **Indian shorthand**: OD=1, BD=2, TDS=3, QID=4, HS=1, `1-0-1`=2, `1-1-1`=3, `0-0-1`=1,
-   `½-0-½`=1, SOS/STAT/PRN/weekly = null. BF/AF are meal timing, appended to `frequency`.
+   `½-0-½`=1, SOS/STAT/PRN/weekly/L/A = null. BF/BBF/AF are meal timing, appended to `frequency`.
+6. **Timeline notation** (Telangana/AP): a line = morning→night, a `0`/`o`/`1` on it = a dose
+   at that position. `0——0`→`1-0-1`, `0———`→`1-0-0`, `———0`→`0-0-1`, `——0——`→`0-1-0`.
+7. **Circled number = total quantity to dispense** → `prescribed_quantity` (tabs/caps for
+   Tab/Cap, packs for everything else). null if overwritten. Never derived.
+8. **Brace durations**: `} 20 days` applies to every grouped line. "R/A 10 days" (review
+   after) is NOT a duration.
+9. **Ignore**: medicine strips/boxes lying on the paper, list numbering, non-English script,
+   C/O complaints, fibre diet etc. Skip a line only if the drug name is fully struck through.
+   Products inside instructions are kept ("Betadine gargle", "Sitz bath with Betadine").
+10. Syrup per-dose volume ("15 ml") goes in `frequency` ("15 ml HS"), never in `strength`.
 
 ## Server-side sanitising (never trust model output)
 
@@ -59,6 +70,7 @@ UI cards ─► pharmacist resolves every line ─► insert prescription_correc
   only when the parser returns null and the value is in (0, 8].
 - `calculated_units = ceil(daily_doses × duration_days)` only for Tab/Cap; else null.
   The model's `calculated_units` is always discarded.
+- `prescribed_quantity` outside 1–1000 → null.
 - `duration_days` outside 1–365 → null. `ai_confidence` clamped to [0,1], missing → 0.
 - Unknown `dosage_form` → `Other`. Names shorter than 2 chars dropped. Max 25 lines.
 - Logs contain counts and timings only — never image data or medicine text.
@@ -132,7 +144,8 @@ Response 200:
   "request_id": "uuid", "model": "gemini-2.5-flash", "is_prescription": true,
   "items": [{
     "line_no": 1, "raw_drug_name": "Dolo", "strength": "650 mg", "dosage_form": "Tab",
-    "frequency": "1-0-1 AF", "daily_doses": 2, "duration_days": 5, "calculated_units": 10,
+    "frequency": "1-0-1 AF", "daily_doses": 2, "duration_days": 5, "prescribed_quantity": 10,
+    "calculated_units": 10,
     "ai_confidence": 0.93, "status": "auto_matched",
     "route_reason": "Catalog similarity 1.00 on brand name.", "top_similarity": 1,
     "selected_sku_id": "uuid",
@@ -145,6 +158,17 @@ Response 200:
 }
 ```
 Errors: `{ "error": "<human message>", "request_id": "uuid" }` with 400/401/405/413/415/422/429/500/502/504.
+
+## Default quantity in the UI
+
+`prescribed_quantity` (if its unit type matches the chosen SKU) → else `calculated_units`
+for Tab/Cap → else one strip (`pack_size` units) for Tab/Cap, 1 pack for other forms.
+
+## Dry-run log
+
+Real-prescription dry-runs live in `prescription-skill/dry-runs/`. Read the latest before
+changing the prompt; add a new file after every prompt change. Never commit prescription
+photos or patient details (the repository is public).
 
 ## Learning loop
 

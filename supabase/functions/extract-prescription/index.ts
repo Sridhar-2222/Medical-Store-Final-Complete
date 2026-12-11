@@ -58,6 +58,7 @@ interface ExtractedLine {
   frequency: string | null;
   daily_doses: number | null;
   duration_days: number | null;
+  prescribed_quantity: number | null;
   calculated_units: number | null;
   ai_confidence: number;
 }
@@ -108,16 +109,22 @@ PRIVACY (mandatory):
 - Never output the patient's name, age, sex, phone number, address, UHID/OP/IP numbers, the doctor's name, registration number, clinic name, letterhead, footer, signature, diagnosis, vitals or dates. The schema has no field for them; never put them in any field.
 
 WHAT COUNTS AS A MEDICINE LINE:
-- Lines after the "Rx" symbol, or any line that starts with a dosage form (Tab, Cap, Syp, Syr, Susp, Inj, Oint, Cream, Gel, Lotion, Drops, Gtt, Sachet, Inhaler, Powder).
-- Ignore investigations (CBC, LFT, KFT, TSH, X-ray, USG, ECG), advice (diet, rest, plenty of fluids, review after N days), allergies and diagnoses.
+- Lines after the "Rx" symbol, or any line that starts with a dosage form (Tab, Tal, T., T-, Cap, C., Syp, Syr, Susp, Inj, Oint, Cream, Gel, Lotion, Drops, Gtt, Sachet, Inhaler, Powder).
+- Include dispensable products named inside an instruction, with dosage_form Other: "Betadine gargle" -> "Betadine gargle"; "Sitz bath with Betadine" -> "Betadine".
+- Skip a line only when the doctor has struck through the whole medicine name. A small tick or cross in the margin does not remove a line.
+- Ignore investigations (CBC, LFT, KFT, TSH, X-ray, USG, ECG), advice (diet, fibre diet, rest, plenty of fluids, "R/A" or review after N days), allergies, complaints (C/O) and diagnoses.
+- Ignore printed text on medicine strips, boxes, bottles or labels lying on or near the paper. Transcribe only what the doctor wrote or printed on the prescription itself.
+- Ignore list numbering (1., 2., circled numbers) and any non-English script.
 
 FIELD RULES:
 - raw_drug_name: the drug name exactly as written, keeping any number or suffix that is part of the brand (examples: "Dolo 650", "Augmentin 625 Duo", "Pan-D", "Telma 40", "Montair LC"). Do NOT include the dosage-form prefix (Tab/Cap/Syp ...). Do NOT correct, expand, or replace it with a brand you think was intended. If letters are unclear, write your best literal reading and lower ai_confidence. Never invent a medicine that is not written.
-- strength: only when written separately from the name (examples: "500 mg", "40mg", "5 ml"); otherwise null. Never repeat a number already inside raw_drug_name.
+- strength: only when written separately from the name (examples: "500 mg", "40mg"); otherwise null. Never repeat a number already inside raw_drug_name. A per-dose volume for a syrup or drops ("15 ml", "5 ml", "10 drops") is NOT strength: put it at the start of frequency, e.g. "15 ml HS".
 - dosage_form: exactly one of Tab, Cap, Syp (syrup, syr, suspension, susp), Inj, Oint (ointment, cream, gel, lotion), Drops (drops, gtt, eye/ear/nasal drops), Other (sachet, inhaler, powder, soap, anything else). If no prefix is written, infer only from obvious context; otherwise Other.
-- frequency: the schedule in standard Indian shorthand: OD, BD, TDS, QID, HS, SOS, STAT, or the dose pattern such as 1-0-1, 1-1-1, 0-0-1, 1-0-0, 0-1-0, 1-1-1-1, ½-0-½. Append meal timing when written: BF (before food) or AF (after food), e.g. "1-0-1 AF", "OD BF". Convert words: once daily -> OD, twice daily -> BD, thrice daily -> TDS, four times -> QID, at bedtime/night -> HS, when needed -> SOS. null if not written.
+- frequency: the schedule in standard Indian shorthand: OD, BD, TDS, QID, HS, SOS, STAT, or the dose pattern such as 1-0-1, 1-1-1, 0-0-1, 1-0-0, 0-1-0, 1-1-1-1, ½-0-½. Append meal timing when written: BF/BBF (before food / before breakfast) or AF (after food), e.g. "1-0-1 AF", "OD BF". Convert words: once daily -> OD, twice daily -> BD, thrice daily -> TDS, 3 times -> TDS, four times -> QID, at bedtime/night -> HS, when needed -> SOS, local application -> L/A. A tick (✓) after an injection means given in clinic -> STAT. null if not written.
+- Timeline notation (very common in Telangana and Andhra Pradesh): a horizontal line under or beside the drug is the day from morning (left) to night (right); a "0", "o" or "1" marks a dose at that position. Convert it to the dose pattern: "0——0" or "1——1" or "o o" -> "1-0-1"; "0———" or "1———" -> "1-0-0"; "———0" -> "0-0-1"; "——0——" -> "0-1-0"; "0—0—0" -> "1-1-1". An "x" at one end means no dose at that time; an arrow means continue and adds no dose.
 - daily_doses: doses per day implied by frequency: OD=1, BD=2, TDS=3, QID=4, HS=1, 1-0-1=2, 1-1-1=3, 0-0-1=1, 1-0-0=1, 1-1-1-1=4, ½-0-½=1. SOS, STAT, PRN, weekly or alternate-day -> null. null when frequency is null.
-- duration_days: total days as an integer: "x 5 days" -> 5, "5/7" -> 5, "1 wk" -> 7, "2 weeks" -> 14, "1 month" -> 30. null if not written or written as "continue".
+- duration_days: total days as an integer: "x 5 days" -> 5, "5/7" -> 5, "1 wk" -> 7, "2 weeks" -> 14, "1 month" -> 30. When a brace or bracket groups several lines with one duration (e.g. "} 20 days"), give that duration to every grouped line. null if not written, written as "continue", or only given as "review after N days".
+- prescribed_quantity: the total quantity to dispense when the doctor writes it, usually a number inside a circle at the end of the line, e.g. (10), (20), (1). For Tab/Cap it counts tablets/capsules; for every other form it counts packs, bottles or tubes. If the number is overwritten or unclear, null. Never derive it from frequency or duration.
 - calculated_units: when dosage_form is Tab or Cap and both daily_doses and duration_days are not null, daily_doses multiplied by duration_days, rounded up to a whole number; otherwise null.
 - ai_confidence: 0.0 to 1.0, your confidence that raw_drug_name is read correctly letter for letter. Use 0.5 or lower whenever the handwriting is ambiguous.
 
@@ -142,6 +149,7 @@ const RESPONSE_SCHEMA = {
           frequency: { type: "STRING", nullable: true },
           daily_doses: { type: "NUMBER", nullable: true },
           duration_days: { type: "INTEGER", nullable: true },
+          prescribed_quantity: { type: "INTEGER", nullable: true },
           calculated_units: { type: "INTEGER", nullable: true },
           ai_confidence: { type: "NUMBER" },
         },
@@ -152,6 +160,7 @@ const RESPONSE_SCHEMA = {
           "frequency",
           "daily_doses",
           "duration_days",
+          "prescribed_quantity",
           "calculated_units",
           "ai_confidence",
         ],
@@ -162,6 +171,7 @@ const RESPONSE_SCHEMA = {
           "frequency",
           "daily_doses",
           "duration_days",
+          "prescribed_quantity",
           "calculated_units",
           "ai_confidence",
         ],
@@ -266,6 +276,10 @@ function sanitizeLine(raw: unknown): ExtractedLine | null {
       ? Math.ceil(dailyDoses * durationDays)
       : null;
 
+  const quantityRaw = finiteNumber(r.prescribed_quantity);
+  const prescribedQuantity =
+    quantityRaw !== null && quantityRaw >= 1 && quantityRaw <= 1000 ? Math.round(quantityRaw) : null;
+
   const confidenceRaw = finiteNumber(r.ai_confidence);
   const aiConfidence =
     confidenceRaw === null ? 0 : Math.round(Math.min(1, Math.max(0, confidenceRaw)) * 100) / 100;
@@ -277,6 +291,7 @@ function sanitizeLine(raw: unknown): ExtractedLine | null {
     frequency,
     daily_doses: dailyDoses,
     duration_days: durationDays,
+    prescribed_quantity: prescribedQuantity,
     calculated_units: calculatedUnits,
     ai_confidence: aiConfidence,
   };

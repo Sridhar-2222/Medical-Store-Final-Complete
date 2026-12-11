@@ -46,6 +46,7 @@ export interface ExtractedItem {
   frequency: string | null;
   daily_doses: number | null;
   duration_days: number | null;
+  prescribed_quantity: number | null;
   calculated_units: number | null;
   ai_confidence: number;
   status: MatchStatus;
@@ -135,8 +136,14 @@ function isLooseUnitForm(form: string): boolean {
   return form === "Tab" || form === "Cap";
 }
 
+/** Doctor's circled quantity wins, then frequency × days, then one pack. */
 function defaultQuantity(sku: SkuCandidate, item: ExtractedItem | null): number {
-  if (!isLooseUnitForm(sku.dosage_form)) return 1;
+  const loose = isLooseUnitForm(sku.dosage_form);
+  const itemIsLoose = item ? isLooseUnitForm(item.dosage_form) : loose;
+  if (item?.prescribed_quantity && item.prescribed_quantity > 0 && itemIsLoose === loose) {
+    return item.prescribed_quantity;
+  }
+  if (!loose) return 1;
   if (item?.calculated_units && item.calculated_units > 0) return item.calculated_units;
   return sku.pack_size;
 }
@@ -478,6 +485,7 @@ function PrescriptionLineCard({
               {[
                 item.frequency,
                 item.duration_days ? `${item.duration_days} days` : null,
+                item.prescribed_quantity ? `Rx qty ${item.prescribed_quantity}` : null,
                 `AI read ${Math.round(item.ai_confidence * 100)}%`,
               ]
                 .filter(Boolean)
