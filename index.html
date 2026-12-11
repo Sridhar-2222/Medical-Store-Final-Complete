@@ -1,44 +1,111 @@
 <!DOCTYPE html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Medical Store - Stock</title>
 <style>
-*{font-family: system-ui; box-sizing: border-box} body{margin:0;background:#f6f8fb;padding:15px}
-.card{background:white;border-radius:16px;padding:16px;box-shadow:0 2px 10px #0001;margin-bottom:15px}
-.btn{background:#0d7c3e;color:white;border:0;padding:12px 18px;border-radius:10px;font-weight:600;cursor:pointer;width:100%}
-input[type=file]{margin:10px 0} table{width:100%;border-collapse:collapse} th,td{padding:10px;text-align:left;border-bottom:1px solid #eee;font-size:14px}
+*{font-family:system-ui,-apple-system,sans-serif;box-sizing:border-box}
+body{margin:0;background:#f6f8fb;padding:15px;max-width:720px;margin-inline:auto;color:#0f172a}
+.card{background:#fff;border-radius:16px;padding:16px;box-shadow:0 2px 10px #0001;margin-bottom:15px}
+.btn{background:#0d7c3e;color:#fff;border:0;padding:14px 18px;border-radius:12px;font-weight:600;font-size:16px;cursor:pointer;width:100%;min-height:48px}
+.btn:disabled{background:#94a3b8}
+.btn.secondary{background:#e2e8f0;color:#0f172a;width:auto}
+input[type=file],select,input[type=text],input[type=password]{width:100%;margin:8px 0;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px;min-height:48px}
+table{width:100%;border-collapse:collapse}th,td{padding:10px 6px;text-align:left;border-bottom:1px solid #eee;font-size:14px}
 .badge{background:#fee;color:#b00;padding:3px 8px;border-radius:20px;font-size:12px}
-.top{display:flex;gap:10px}
-</style></head><body>
-<h2>💊 Medical Store - Ready App</h2>
-<div class="card">
-<h3>📤 Upload Bill (Web)</h3>
-<input type="file" id="billFile" accept="image/*,.pdf"><button class="btn" onclick="uploadBill()">Upload & Add to Stock</button>
-<p id="status"></p>
+.top{display:flex;gap:10px}.top .card{flex:1}
+pre{white-space:pre-wrap;word-break:break-word;background:#f1f5f9;border-radius:10px;padding:12px;font-size:14px;margin:10px 0 0}
+.row{display:flex;gap:8px;align-items:center}.row input{flex:1}
+.err{color:#b91c1c}
+</style>
+</head>
+<body>
+<h2>💊 Medical Store</h2>
+
+<div class="card" id="pinCard" hidden>
+  <h3>🔒 PIN</h3>
+  <div class="row"><input type="password" id="pin" inputmode="numeric" placeholder="Enter shop PIN"><button class="btn secondary" onclick="savePin()">Save</button></div>
 </div>
+
+<div class="card">
+  <h3>📤 Upload Bill</h3>
+  <input type="file" id="billFile" accept="image/*,.pdf">
+  <select id="billType">
+    <option value="">Auto-detect sale / purchase</option>
+    <option value="sale">Sale bill (stock goes down)</option>
+    <option value="purchase">Purchase invoice (stock goes up)</option>
+  </select>
+  <button class="btn" id="uploadBtn" onclick="uploadBill()">Read Bill &amp; Update Stock</button>
+  <pre id="reply" hidden></pre>
+  <div class="row" style="margin-top:10px">
+    <input type="text" id="cmd" placeholder="Reply: 2A, 2 dolo 650, 2Q10, 2X, UNDO, HELP" autocomplete="off" onkeydown="if(event.key==='Enter')sendCommand()">
+    <button class="btn secondary" onclick="sendCommand()">Send</button>
+  </div>
+</div>
+
 <div class="top">
-<div class="card" style="flex:1"><h3>📦 Total Medicines</h3><h1 id="total">-</h1></div>
-<div class="card" style="flex:1"><h3>⚠️ Low Stock</h3><h1 id="low">-</h1></div>
+  <div class="card"><h3>📦 Items</h3><h1 id="total">-</h1></div>
+  <div class="card"><h3>⚠️ Low Stock</h3><h1 id="low">-</h1></div>
 </div>
+
 <div class="card">
-<div style="display:flex;justify-content:space-between;align-items:center"><h3>Stock List</h3><button onclick="load()">Refresh</button></div>
-<table><thead><tr><th>Name</th><th>Batch</th><th>Qty</th><th>MRP</th><th>Expiry</th></tr></thead><tbody id="list"></tbody></table>
+  <div style="display:flex;justify-content:space-between;align-items:center"><h3>Stock List</h3><button class="btn secondary" onclick="load()">Refresh</button></div>
+  <p class="err" id="loadErr" hidden></p>
+  <table><thead><tr><th>Name</th><th>Batch</th><th>Qty</th><th>MRP</th><th>Expiry</th></tr></thead><tbody id="list"></tbody></table>
 </div>
+
+<div class="card">
+  <h3>🔥 Top sellers (30 days)</h3>
+  <table><thead><tr><th>Product</th><th>Units sold</th></tr></thead><tbody id="sellers"></tbody></table>
+</div>
+
 <script>
-const API = '';
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function wa(text){return esc(text).replace(/\*([^*\n]+)\*/g,'<b>$1</b>');}
+function pinHeader(){const p=localStorage.getItem('shopPin');return p?{'x-pin':p}:{};}
+function savePin(){localStorage.setItem('shopPin',document.getElementById('pin').value.trim());load();}
+function showReply(text){const el=document.getElementById('reply');el.hidden=false;el.innerHTML=wa(text);}
+
+async function api(path,opts={}){
+  const res=await fetch(path,{...opts,headers:{...(opts.headers||{}),...pinHeader()}});
+  const data=await res.json().catch(()=>({success:false,error:'Bad server response'}));
+  if(res.status===401){document.getElementById('pinCard').hidden=false;}
+  if(!res.ok)throw new Error(data.error||('Error '+res.status));
+  return data;
+}
+
 async function uploadBill(){
- const f=document.getElementById('billFile').files[0]; if(!f) return alert('Select bill');
- const fd=new FormData(); fd.append('bill', f);
- document.getElementById('status').innerText='Reading...';
- const res=await fetch('/api/upload-bill',{method:'POST',body:fd});
- const data=await res.json();
- document.getElementById('status').innerText=data.success?`Added ${data.count} items ✅`:'Failed ❌';
- load();
+  const f=document.getElementById('billFile').files[0];
+  if(!f)return alert('Choose a bill photo first');
+  const fd=new FormData();fd.append('bill',f);fd.append('type',document.getElementById('billType').value);
+  const btn=document.getElementById('uploadBtn');btn.disabled=true;btn.textContent='Reading bill…';
+  try{const data=await api('/api/upload-bill',{method:'POST',body:fd});showReply(data.reply);}
+  catch(e){showReply(e.message);}
+  finally{btn.disabled=false;btn.textContent='Read Bill & Update Stock';load();}
 }
+
+async function sendCommand(){
+  const input=document.getElementById('cmd');const text=input.value.trim();if(!text)return;
+  try{const data=await api('/api/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});showReply(data.reply);input.value='';}
+  catch(e){showReply(e.message);}
+  load();
+}
+
 async function load(){
- const res=await fetch('/api/medicines'); const data=await res.json();
- document.getElementById('total').innerText=data.length;
- document.getElementById('low').innerText=data.filter(d=>d.quantity<10).length;
- document.getElementById('list').innerHTML=data.map(m=>`<tr><td>${m.name}</td><td>${m.batch||''}</td><td>${m.quantity}</td><td>${m.mrp||''}</td><td>${m.expiry?m.expiry.slice(0,7):''} ${m.quantity<10?'<span class=badge>Low</span>':''}</td></tr>`).join('');
+  const errEl=document.getElementById('loadErr');
+  try{
+    const data=await api('/api/medicines');errEl.hidden=true;
+    document.getElementById('total').textContent=data.length;
+    document.getElementById('low').textContent=data.filter(d=>d.quantity<10).length;
+    document.getElementById('list').innerHTML=data.map(m=>`<tr><td>${esc(m.name)}</td><td>${esc(m.batch)}</td><td>${esc(m.quantity)}</td><td>${esc(m.mrp)}</td><td>${esc(m.expiry?String(m.expiry).slice(0,7):'')} ${m.quantity<10?'<span class=badge>Low</span>':''}</td></tr>`).join('');
+    const sellers=await api('/api/top-sellers');
+    document.getElementById('sellers').innerHTML=sellers.map(s=>`<tr><td>${esc(s.brand_name)}</td><td>${esc(s.units_sold)}</td></tr>`).join('')||'<tr><td colspan=2>No sales yet</td></tr>';
+  }catch(e){errEl.hidden=false;errEl.textContent=e.message;}
 }
+
+fetch('/api/config').then(r=>r.json()).then(c=>{if(c.pinRequired&&!localStorage.getItem('shopPin'))document.getElementById('pinCard').hidden=false;}).catch(()=>{});
 load();
-</script></body></html>
+</script>
+</body>
+</html>
