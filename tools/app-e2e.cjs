@@ -159,6 +159,15 @@ async function handle(route) {
   }
   if (p === '/storage/v1/object/shop-photos' && req.method() === 'DELETE') { for (const x of body.prefixes) delete objects[x]; return json(200, []); }
   if (p.startsWith('/storage/v1/object/shop-photos/')) { const key = decodeURIComponent(p.slice('/storage/v1/object/shop-photos/'.length)); objects[key] = req.postDataBuffer(); return json(200, { Key: 'shop-photos/' + key, Id: uuid() }); }
+  if (p === '/functions/v1/verify-certificate') {
+    const row = shopPhotos.find((x) => x.id === body.photo_id); const b = businesses.find((x) => x.id === row.business_id);
+    const extracted = { document: 'drug_licence', gstin: null, licence_numbers: ['TS/SDP/2025-777'], forms: ['20B'], legal_name: 'Lakshmi Medical Hall', trade_name: null, valid_upto: '2030-03-31', issuing_state: 'Telangana' };
+    const checks = { kind: true, number: b.drug_licence_1 === 'TS/SDP/2025-777', number_missing: !b.drug_licence_1, valid: true, name: true };
+    const ok = row.doc_type === 'dl20' && checks.number;
+    row.ai_check = { ok, checks, extracted };
+    if (ok && b.status === 'trial') { b.status = 'approved'; b.status_reason = 'AI verified certificates'; }
+    return json(200, { ok, checks, extracted, status: b.status });
+  }
   if (p === '/functions/v1/extract-prescription') {
     const row = shopPhotos.find((x) => x.id === body.photo_id); if (!row) return json(404, { error: 'Photo not found.' });
     const items = [
@@ -444,8 +453,11 @@ const errorsRef = [];
   await page.fill('#tradeName', 'Lakshmi Medical Hall'); await page.fill('#phone', '9123456780'); await page.fill('#address', 'Bus stand road, Siddipet, Telangana');
   await page.fill('#idsNote', 'Drug licence renewal pending, will add next week');
   await page.check('input[name=appMode][value=stock]');
+  await page.setInputFiles('#cert_dl20', { name: 'dl.png', mimeType: 'image/png', buffer: Buffer.from(rxPng, 'base64') });
   await page.click('#regForm button[type=submit]');
   await page.waitForSelector('.tiles'); if (!(await page.textContent('.shopline .badge')).includes('100')) throw new Error('trial days not shown');
+  { const c = shopPhotos.find((x) => x.kind === 'certificate'); if (!c || c.doc_type !== 'dl20' || !c.path.includes('/certificate/') || !c.ai_check || c.ai_check.ok) throw new Error('cert at registration ' + JSON.stringify(c)); }
+  step('drug licence certificate uploaded at registration; AI: number not typed yet → stays on trial');
   if (await page.$('[data-go=sales]') || await page.$('[data-nav=sales]') || !(await page.$('[data-go=alerts]'))) throw new Error('stock-only menu wrong'); step('"stock + alerts only" shop: no billing button, purchase/stock/alerts/summary shown');
   await shot('10-trial-no-licence'); step('pharmacy registered without GSTIN/licence: trial + "add later" reminder with note');
   await page.click('[data-nav=more]'); if (!(await page.textContent('[data-go=ids]')).includes('!')) throw new Error('missing licence not flagged');
@@ -462,6 +474,11 @@ const errorsRef = [];
   lak.trial_ends_at = new Date(Date.now() - 86400000).toISOString(); await page.reload(); await page.waitForSelector('.notice.error');
   if (await page.$('[data-go=sales]')) throw new Error('billing open after trial'); step('trial ended -> billing closed, help desk message');
   lak.trial_ends_at = new Date(Date.now() + 86400000 * 100).toISOString();
+  await page.reload(); await page.waitForSelector('.tiles'); await page.click('[data-nav=more]'); await page.click('[data-go=ids]'); await page.waitForSelector('#certList .li');
+  if (!(await page.textContent('#certList')).includes('✗')) throw new Error('failed check not shown'); await shot('26-certs');
+  await page.click('[data-recheck]'); await page.waitForSelector('.notice.good');
+  if (lak.status !== 'approved' || !(await page.textContent('.notice.good')).match(/AI/)) throw new Error('not approved by AI ' + lak.status);
+  step('licence number added → "check again" → AI matched certificate → shop approved automatically');
   await page.click('#logoutBtn'); await page.waitForSelector('#otpForm'); await page.click('[data-tab=signin]');
   await page.fill('#email', 'owner@test.local'); await page.fill('#password', 'pilot-pass-123'); await page.click('#authForm button[type=submit]'); await page.waitForSelector('.badge');
 

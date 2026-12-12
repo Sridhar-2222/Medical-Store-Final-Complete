@@ -13,6 +13,9 @@ const PHOTO_TEXT = {
     readRx: '📖 మందులు చదివించండి', reading: 'చదువుతోంది…', readAgain: 'మళ్లీ చదివించండి', toBill: '🧾 బిల్లులో వేయండి',
     st_auto: '✓', st_review: '?', st_manual: '✎', openPdf: 'PDF తెరవండి', delete: 'తీసేయండి', photoSaved: 'ఫోటో సేవ్ అయింది',
     rxChips: 'ప్రిస్క్రిప్షన్', tooBig: 'ఫైల్ 4 MB కంటే పెద్దది', days_s: 'రోజులు', photos: 'ఫోటోలు',
+    certs: 'సర్టిఫికెట్లు', c_gst: 'GST సర్టిఫికెట్', c_dl20: 'Drug Licence 20B సర్టిఫికెట్', c_dl21: 'Drug Licence 21B సర్టిఫికెట్',
+    upload: 'అప్‌లోడ్', checking: 'AI చెక్ చేస్తోంది…', recheck: 'మళ్లీ చెక్', certFailed: 'అప్‌లోడ్ కాలేదు',
+    k_kind: 'పత్రం', k_number: 'నంబర్', k_number_missing: 'నంబర్ ఇవ్వలేదు', k_valid: 'గడువు', k_name: 'పేరు', aiApproved: 'AI ఆమోదించింది ✓',
   },
   en: {
     h_rx: 'Prescription photos', h_pbill: 'Purchase bill photos', r_pbill: 'Bill photo / PDF',
@@ -20,6 +23,9 @@ const PHOTO_TEXT = {
     readRx: '📖 Read medicines', reading: 'Reading…', readAgain: 'Read again', toBill: '🧾 Put on bill',
     st_auto: '✓', st_review: '?', st_manual: '✎', openPdf: 'Open PDF', delete: 'Delete', photoSaved: 'Photo saved',
     rxChips: 'Prescription', tooBig: 'File is larger than 4 MB', days_s: 'days', photos: 'Photos',
+    certs: 'Certificates', c_gst: 'GST certificate', c_dl20: 'Drug licence 20B certificate', c_dl21: 'Drug licence 21B certificate',
+    upload: 'Upload', checking: 'AI checking…', recheck: 'Check again', certFailed: 'Upload failed',
+    k_kind: 'Document', k_number: 'Number', k_number_missing: 'Number not given', k_valid: 'Validity', k_name: 'Name', aiApproved: 'Approved by AI ✓',
   },
 };
 
@@ -247,4 +253,82 @@ async function patientPhotosHtml(ctx, customerId) {
   const rows = data || [];
   const urls = await signedUrls(rows.filter((r) => r.mime !== 'application/pdf').map((r) => r.path));
   return `<div class="line-top" style="margin-top:12px"><h3 style="margin:0">${esc(t('photos'))}</h3>${canBill(ctx.b) ? `<button type="button" class="linkbtn" id="ptPhoto">${esc(t('takePhoto'))}</button>` : ''}</div>${photoThumbs(rows, urls)}`;
+}
+
+// ---------------------------------------------------------------------------
+// Certificates (GST, drug licence 20B / 21B): upload, AI check, approval
+// ---------------------------------------------------------------------------
+const CERT_TYPES = ['gst', 'dl20', 'dl21'];
+
+async function uploadShopFile(bizId, kind, file, extra = {}) {
+  const c = await compressPhoto(file);
+  if (c.blob.size > PHOTO_MAX_BYTES) return { error: { message: t('tooBig') } };
+  const path = `${bizId}/${kind}/${todayIST().slice(0, 7)}/${crypto.randomUUID()}.${c.ext}`;
+  const up = await db.storage.from(PHOTO_BUCKET).upload(path, c.blob, { contentType: c.mime, upsert: false });
+  if (up.error) return { error: up.error };
+  const { data, error } = await db.from('shop_photos').insert({ business_id: bizId, kind, path, mime: c.mime, size_bytes: c.blob.size, ...extra }).select('id').single();
+  if (error) { await db.storage.from(PHOTO_BUCKET).remove([path]); return { error }; }
+  return { id: data.id };
+}
+
+async function verifyCertificate(photoId) {
+  const { data, error } = await db.functions.invoke('verify-certificate', { body: { photo_id: photoId } });
+  if (error) {
+    let msg = error.message;
+    try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch { /* keep */ }
+    return { error: msg };
+  }
+  return data;
+}
+
+function certInputsHtml() {
+  return CERT_TYPES.map((d) => `<label for="cert_${d}">${esc(t('c_' + d))} <span class="opt">${esc(t('optional'))}</span></label>
+    <input type="file" id="cert_${d}" data-cert="${d}" accept="image/*,application/pdf">`).join('');
+}
+
+// Upload every chosen certificate file, then let the AI check each one.
+async function uploadAndVerifyCerts(bizId, onStep) {
+  const failed = [];
+  let status = null;
+  for (const el of app.querySelectorAll('[data-cert]')) {
+    const f = el.files && el.files[0];
+    if (!f) continue;
+    if (onStep) onStep(t('c_' + el.dataset.cert));
+    const up = await uploadShopFile(bizId, 'certificate', f, { doc_type: el.dataset.cert });
+    if (up.error) { failed.push(`${t('c_' + el.dataset.cert)}: ${friendlyError(up.error)}`); continue; }
+    const v = await verifyCertificate(up.id);
+    if (v.error) failed.push(`${t('c_' + el.dataset.cert)}: ${v.error}`);
+    else if (v.status) status = v.status;
+  }
+  return { failed, status };
+}
+
+function certCheckHtml(c) {
+  if (!c) return '';
+  if (c.ok) return '<b class="in">✓</b>';
+  const k = c.checks || {};
+  const bad = [!k.kind && 'kind', k.number_missing ? 'number_missing' : !k.number && 'number', !k.valid && 'valid', !k.name && 'name'].filter(Boolean);
+  return `<b class="out">✗</b> <small class="out">${bad.map((x) => esc(t('k_' + x))).join(' · ')}</small>`;
+}
+
+// Latest certificate of each type, with its AI result.
+async function certRows(bizIds) {
+  if (!bizIds.length) return {};
+  const { data } = await db.from('shop_photos').select('id,business_id,doc_type,path,mime,ai_check,created_at').eq('kind', 'certificate').in('business_id', bizIds).order('created_at', { ascending: false });
+  const rows = data || [];
+  const urls = await signedUrls(rows.map((r) => r.path));
+  const out = {};
+  for (const r of rows) {
+    const m = out[r.business_id] || (out[r.business_id] = {});
+    if (!m[r.doc_type]) m[r.doc_type] = { ...r, url: urls[r.path] || '' };
+  }
+  return out;
+}
+
+function certListHtml(map, withRecheck) {
+  return CERT_TYPES.map((d) => {
+    const r = map && map[d];
+    return `<div class="li"><div>${r ? `<a target="_blank" rel="noopener" href="${esc(r.url)}">${esc(t('c_' + d))}</a>` : `<span class="muted">${esc(t('c_' + d))}</span>`}</div>
+      <div class="row" style="flex:0 0 auto;align-items:center">${r ? certCheckHtml(r.ai_check) : '—'}${r && withRecheck && !(r.ai_check && r.ai_check.ok) ? ` <button type="button" class="linkbtn" data-recheck="${esc(r.id)}">${esc(t('recheck'))}</button>` : ''}</div></div>`;
+  }).join('');
 }
