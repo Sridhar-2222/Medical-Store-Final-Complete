@@ -16,6 +16,8 @@ const PHOTO_TEXT = {
     certs: 'సర్టిఫికెట్లు', c_gst: 'GST సర్టిఫికెట్', c_dl20: 'Drug Licence 20B సర్టిఫికెట్', c_dl21: 'Drug Licence 21B సర్టిఫికెట్',
     upload: 'అప్‌లోడ్', checking: 'AI చెక్ చేస్తోంది…', recheck: 'మళ్లీ చెక్', certFailed: 'అప్‌లోడ్ కాలేదు',
     k_kind: 'పత్రం', k_number: 'నంబర్', k_number_missing: 'నంబర్ ఇవ్వలేదు', k_valid: 'గడువు', k_name: 'పేరు', aiApproved: 'AI ఆమోదించింది ✓',
+    camera: '📷 కెమెరా', files: '📁 ఫైల్స్ / WhatsApp', shared: 'షేర్ చేసిన ఫైల్', badFile: 'ఫోటో లేదా PDF మాత్రమే',
+    asRx: '📄 ప్రిస్క్రిప్షన్', asPbill: '🧾 కొనుగోలు బిల్లు', discard: '✕ వద్దు',
   },
   en: {
     h_rx: 'Prescription photos', h_pbill: 'Purchase bill photos', r_pbill: 'Bill photo / PDF',
@@ -26,12 +28,17 @@ const PHOTO_TEXT = {
     certs: 'Certificates', c_gst: 'GST certificate', c_dl20: 'Drug licence 20B certificate', c_dl21: 'Drug licence 21B certificate',
     upload: 'Upload', checking: 'AI checking…', recheck: 'Check again', certFailed: 'Upload failed',
     k_kind: 'Document', k_number: 'Number', k_number_missing: 'Number not given', k_valid: 'Validity', k_name: 'Name', aiApproved: 'Approved by AI ✓',
+    camera: '📷 Camera', files: '📁 Files / WhatsApp', shared: 'Shared file', badFile: 'Photo or PDF only',
+    asRx: '📄 Prescription', asPbill: '🧾 Purchase bill', discard: '✕ Discard',
   },
 };
 
 // Shrink a camera photo to at most 1600 px on the long side (JPEG). PDFs pass through.
+function isPdf(file) { return file.type === 'application/pdf' || (!file.type && /\.pdf$/i.test(file.name || '')); }
+function fileAllowed(file) { return isPdf(file) || /^image\//.test(file.type) || (!file.type && /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name || '')); }
+
 async function compressPhoto(file) {
-  if (file.type === 'application/pdf') return { blob: file, mime: 'application/pdf', ext: 'pdf' };
+  if (isPdf(file)) return { blob: file, mime: 'application/pdf', ext: 'pdf' };
   let bitmap;
   try { bitmap = await createImageBitmap(file); } catch { return { blob: file, mime: file.type || 'image/jpeg', ext: 'jpg' }; }
   const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
@@ -78,8 +85,10 @@ async function renderPhotos() {
   const ps = state.photos || (state.photos = { kind: 'prescription' });
   const rx = ps.kind === 'prescription';
   app.innerHTML = `${hubHead(t(rx ? 'h_rx' : 'h_pbill'), ps.back || (rx ? 'business' : 'purchase'))}
-    ${canBill(ctx.b) ? `<label class="btn" style="display:block;text-align:center">${esc(t(rx ? 'takePhoto' : 'pickFile'))}
-      <input type="file" id="phFile" accept="${rx ? 'image/*' : 'image/*,application/pdf'}" ${rx ? 'capture="environment"' : ''} hidden></label>` : ''}
+    ${canBill(ctx.b) ? `<div class="row2"><label class="btn" style="display:block;text-align:center">${esc(t('camera'))}
+      <input type="file" id="phCam" accept="image/*" capture="environment" hidden></label>
+      <label class="btn secondary" style="display:block;text-align:center">${esc(t('files'))}
+      <input type="file" id="phFile" accept="image/*,application/pdf" hidden></label></div>` : ''}
     <div id="phNew"></div>
     <div id="phList"><p class="muted">${esc(t('loading'))}</p></div>
     ${navBar(rx ? 'business' : 'stockhub')}`;
@@ -90,8 +99,8 @@ async function renderPhotos() {
   ]);
   const customers = cust.data || [];
   const byId = Object.fromEntries(customers.map((c) => [c.id, c.name]));
-  const fileInput = app.querySelector('#phFile');
-  if (fileInput) fileInput.addEventListener('change', () => { if (fileInput.files[0]) openNewPhoto(ctx, ps, fileInput.files[0], customers); });
+  app.querySelectorAll('#phCam,#phFile').forEach((inp) => inp.addEventListener('change', () => { if (inp.files[0]) openNewPhoto(ctx, ps, inp.files[0], customers); }));
+  if (state.pendingFile && canBill(ctx.b)) { const f = state.pendingFile; state.pendingFile = null; openNewPhoto(ctx, ps, f, customers); }
   const el = document.getElementById('phList'); if (!el) return;
   if (list.error) { el.innerHTML = `<div class="notice error">${esc(friendlyError(list.error))}</div>`; return; }
   const rows = list.data || [];
@@ -102,6 +111,7 @@ async function renderPhotos() {
 
 async function openNewPhoto(ctx, ps, file, customers) {
   const box = app.querySelector('#phNew');
+  if (!fileAllowed(file)) { box.innerHTML = `<div class="notice error">${esc(t('badFile'))}</div>`; return; }
   box.innerHTML = `<p class="muted">${esc(t('loading'))}</p>`;
   const c = await compressPhoto(file);
   if (c.blob.size > PHOTO_MAX_BYTES) { box.innerHTML = `<div class="notice error">${esc(t('tooBig'))}</div>`; return; }
@@ -180,7 +190,7 @@ function rxHtml(p) {
   const ctx = bizCtx();
   const items = Array.isArray(p.ai_items) ? p.ai_items : null;
   const can = canBill(ctx.b);
-  if (!items) return can && p.mime !== 'application/pdf' ? `<button class="btn" type="button" id="rxRead">${esc(t('readRx'))}</button><div class="err" id="rxErr"></div>` : '';
+  if (!items) return can ? `<button class="btn" type="button" id="rxRead">${esc(t('readRx'))}</button><div class="err" id="rxErr"></div>` : '';
   const st = (s) => (s === 'auto_matched' ? 'in' : s === 'needs_review' ? 'warn' : 'out');
   return `${items.map((i) => {
     const top = i.candidates && i.candidates[0];
@@ -261,6 +271,7 @@ async function patientPhotosHtml(ctx, customerId) {
 const CERT_TYPES = ['gst', 'dl20', 'dl21'];
 
 async function uploadShopFile(bizId, kind, file, extra = {}) {
+  if (!fileAllowed(file)) return { error: { message: t('badFile') } };
   const c = await compressPhoto(file);
   if (c.blob.size > PHOTO_MAX_BYTES) return { error: { message: t('tooBig') } };
   const path = `${bizId}/${kind}/${todayIST().slice(0, 7)}/${crypto.randomUUID()}.${c.ext}`;
@@ -331,4 +342,68 @@ function certListHtml(map, withRecheck) {
     return `<div class="li"><div>${r ? `<a target="_blank" rel="noopener" href="${esc(r.url)}">${esc(t('c_' + d))}</a>` : `<span class="muted">${esc(t('c_' + d))}</span>`}</div>
       <div class="row" style="flex:0 0 auto;align-items:center">${r ? certCheckHtml(r.ai_check) : '—'}${r && withRecheck && !(r.ai_check && r.ai_check.ok) ? ` <button type="button" class="linkbtn" data-recheck="${esc(r.id)}">${esc(t('recheck'))}</button>` : ''}</div></div>`;
   }).join('');
+}
+
+// ---------------------------------------------------------------------------
+// Files shared into the app (WhatsApp → Share → Bharose). The service worker
+// keeps them in the "bharose-share" cache; the app picks them up once.
+// ---------------------------------------------------------------------------
+const SHARE_CACHE = 'bharose-share';
+
+async function takeSharedFiles() {
+  if (!('caches' in window)) return [];
+  const cache = await caches.open(SHARE_CACHE);
+  const files = [];
+  for (const req of await cache.keys()) {
+    const res = await cache.match(req);
+    if (res) {
+      const blob = await res.blob();
+      const name = decodeURIComponent(res.headers.get('x-name') || 'file');
+      files.push(new File([blob], name, { type: blob.type || res.headers.get('content-type') || '' }));
+    }
+    await cache.delete(req);
+  }
+  return files;
+}
+
+async function renderInbox() {
+  const ctx = hubCtx(); if (!ctx) return;
+  const file = state.inbox[0];
+  const owner = isOwner(ctx);
+  const ok = fileAllowed(file);
+  const preview = isPdf(file) ? '<div class="thumb"><span class="pdf">PDF</span></div>' : ok ? `<img class="preview" alt="" src="${esc(URL.createObjectURL(file))}">` : '';
+  app.innerHTML = `${hubHead(`${t('shared')}${state.inbox.length > 1 ? ` (${state.inbox.length})` : ''}`, null)}
+    ${preview}<small class="muted">${esc(file.name)}</small>
+    ${!ok ? `<div class="notice error">${esc(t('badFile'))}</div>` : canBill(ctx.b) || owner ? `<div class="err" id="inErr"></div>
+      ${canBill(ctx.b) ? `<button class="btn" type="button" data-as="prescription">${esc(t('asRx'))}</button>
+      <button class="btn" type="button" data-as="purchase_bill">${esc(t('asPbill'))}</button>` : ''}
+      ${owner ? CERT_TYPES.map((d) => `<button class="btn secondary" type="button" data-cert-as="${d}">${esc(t('c_' + d))}</button>`).join('') : ''}` : ''}
+    <button class="btn secondary" type="button" id="inDrop">${esc(t('discard'))}</button>`;
+  finish();
+  const next = () => { state.inbox.shift(); };
+  app.querySelector('#inDrop').addEventListener('click', () => { next(); state.view = 'business'; render(); });
+  app.querySelectorAll('[data-as]').forEach((b) => b.addEventListener('click', () => {
+    next();
+    state.pendingFile = file;
+    state.photos = { kind: b.dataset.as };
+    state.view = 'photos';
+    render();
+  }));
+  app.querySelectorAll('[data-cert-as]').forEach((b) => b.addEventListener('click', async () => {
+    app.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+    b.textContent = t('checking');
+    const up = await uploadShopFile(ctx.b.id, 'certificate', file, { doc_type: b.dataset.certAs });
+    const v = up.error ? null : await verifyCertificate(up.id);
+    if (up.error || v.error) {
+      app.querySelectorAll('button').forEach((x) => { x.disabled = false; });
+      b.textContent = t('c_' + b.dataset.certAs);
+      app.querySelector('#inErr').textContent = up.error ? friendlyError(up.error) : v.error;
+      return;
+    }
+    next();
+    await loadMemberships();
+    if (v.status === 'approved') state.flash = { kind: 'good', text: t('aiApproved') };
+    state.view = 'ids';
+    render();
+  }));
 }

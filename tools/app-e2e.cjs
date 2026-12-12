@@ -1,11 +1,13 @@
 // Browser test of app/ with a simulated Supabase. Run: npm run test:ui (needs Playwright + Chromium).
+let pageRef;
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const OUT = fs.mkdtempSync(path.join(require('os').tmpdir(), 'bharose-ui-'));
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript' };
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const server = http.createServer((req, res) => {
-  const p = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]));
+  let p = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]));
+  if (fs.existsSync(p) && fs.statSync(p).isDirectory()) p = path.join(p, 'index.html');
   if (!p.startsWith(ROOT) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { 'content-type': types[path.extname(p)] || 'text/plain' }); fs.createReadStream(p).pipe(res);
 }).listen(8765);
@@ -210,6 +212,7 @@ const errorsRef = [];
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
+  pageRef = page;
   const errors = errorsRef;
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
@@ -497,6 +500,26 @@ const errorsRef = [];
   await page.click('[data-go=sales]'); await page.click('[data-go=bill]'); await page.waitForSelector('#searchBox'); await shot('15-bill-te'); await page.click('[data-back=business]'); await page.waitForSelector('.tiles');
   const wide = await page.evaluate(() => document.documentElement.scrollWidth); if (wide > 390) throw new Error('horizontal scroll ' + wide); step('no horizontal scroll at 390px');
 
+  // WhatsApp → Share → Bharose: the service worker receives the file, the app asks what it is
+  if (!(await page.evaluate(() => !!document.querySelector('link[rel=manifest]')))) throw new Error('no manifest');
+  await page.evaluate(() => navigator.serviceWorker.ready); await page.reload(); await page.waitForSelector('.tiles');
+  if (!(await page.evaluate(() => !!navigator.serviceWorker.controller))) throw new Error('service worker not active');
+  const nPhotos = shopPhotos.length;
+  await page.evaluate((b64) => {
+    const f = document.createElement('form'); f.method = 'post'; f.enctype = 'multipart/form-data'; f.action = 'share-target';
+    const i = document.createElement('input'); i.type = 'file'; i.name = 'file'; const dt = new DataTransfer();
+    dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'IMG-20261212-WA0007.png', { type: 'image/png' })); i.files = dt.files;
+    f.appendChild(i); document.body.appendChild(f); f.submit();
+  }, rxPng);
+  await page.waitForSelector('#inDrop'); if (new URL(page.url()).search) throw new Error('shared param left in url'); await shot('27-shared-te');
+  await page.click('[data-as=prescription]'); await page.waitForSelector('#phSave'); await page.click('#phSave'); await page.waitForSelector('#rxRead');
+  { const r = shopPhotos[shopPhotos.length - 1]; if (shopPhotos.length !== nPhotos + 1 || r.kind !== 'prescription' || r.business_id !== businesses[0].id) throw new Error('shared file not saved ' + JSON.stringify(r)); }
+  step('file shared from WhatsApp → "prescription" → saved to the shop');
+  await page.click('[data-back]'); await page.waitForSelector('#phList');
+  if (!(await page.$('#phCam[capture]')) || await page.$('#phFile[capture]') || !(await page.getAttribute('#phFile', 'accept')).includes('pdf')) throw new Error('camera / files buttons wrong');
+  await page.setInputFiles('#phFile', { name: 'rx-scan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n' + 'x'.repeat(3000)) }); await page.click('#phSave'); await page.waitForSelector('#rxRead');
+  step('prescription PDF picked from files → saved, "read medicines" offered');
+
   console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'no console errors');
   await browser.close(); server.close();
-})().catch((e) => { console.error('FAILED:', e.message); console.error(errorsRef.join('\n')); process.exit(1); });
+})().catch(async (e) => { try { console.error('URL', pageRef.url(), (await pageRef.content()).slice(-1500)); } catch {} console.error('FAILED:', e.message); console.error(errorsRef.join('\n')); process.exit(1); });

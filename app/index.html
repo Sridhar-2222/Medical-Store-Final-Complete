@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>భరోసే ఫార్మా · Bharose Pharma</title>
 <style>
   /* Dark theme. Text colours meet WCAG AA contrast (4.5:1 body text) on the dark surfaces. */
@@ -119,6 +122,8 @@
   .bell { position:relative; background:var(--card); border:1px solid var(--line); border-radius:12px; width:42px; height:42px; font-size:20px; }
   .bell .cnt { position:absolute; top:-6px; right:-6px; background:#dc2626; color:#fff; border-radius:999px; font-size:11px; font-weight:700; padding:1px 6px; }
   .bell .cnt:empty { display:none; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .row2 .btn { margin:0; }
   .hrow { display:flex; align-items:center; gap:12px; width:100%; text-align:left; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:15px 14px; margin-bottom:8px; color:var(--text); font-family:inherit; font-size:16px; cursor:pointer; position:relative; }
   .hrow .i { font-size:22px; width:28px; text-align:center; }
   .hrow b { flex:1; }
@@ -280,7 +285,7 @@ function friendlyError(err) {
 const cfg = window.BHAROSE_CONFIG;
 const db = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true } });
 const R = window.Registration;
-const state = { session: null, memberships: [], isHelpdesk: false, view: 'home', selected: null, authTab: 'otp', helpdeskTab: 'pending', flash: null };
+const state = { session: null, memberships: [], isHelpdesk: false, view: 'home', selected: null, authTab: 'otp', helpdeskTab: 'pending', flash: null, inbox: [], pendingFile: null };
 const app = document.getElementById('app');
 
 function applyStaticText() {
@@ -363,6 +368,7 @@ function render() {
   if (state.selected && state.view === 'summary') return renderSummary();
   if (state.selected && state.view === 'staff') return renderStaff();
   if (state.selected && state.view === 'settings') return renderSettings();
+  if (state.selected && state.inbox.length && !['photos', 'photo', 'ids'].includes(state.view)) return renderInbox();
   const hub = { sales: renderSalesHub, purchase: renderPurchaseHub, stockhub: renderStockHub, accounts: renderAccountsHub, more: renderMore, cashbook: renderCashBook, cdues: renderCustomerDues, ddues: renderDistributorDues, expenses: renderExpenses, shortage: renderShortage, patients: renderPatients, patient: renderPatient, schedule: renderSchedule, photos: renderPhotos, photo: renderPhoto }[state.view];
   if (state.selected && hub) return hub();
   if (state.view === 'business' && state.selected) return renderBusiness();
@@ -871,7 +877,11 @@ async function onSession(session) {
 
 applyStaticText();
 app.innerHTML = `<p class="muted">${esc(t('loading'))}</p>`;
-db.auth.getSession().then(({ data }) => onSession(data.session));
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+(new URLSearchParams(location.search).has('shared') ? takeSharedFiles().catch(() => []) : Promise.resolve([])).then((files) => {
+  if (files.length) { state.inbox = files; history.replaceState(null, '', location.pathname); }
+  return db.auth.getSession();
+}).then(({ data }) => onSession(data.session));
 db.auth.onAuthStateChange((event, session) => {
   if (event === 'SIGNED_IN' && state.session && session && state.session.user.id === session.user.id) { state.session = session; return; }
   if (event === 'TOKEN_REFRESHED') { state.session = session; return; }
