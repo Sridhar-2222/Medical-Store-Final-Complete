@@ -226,7 +226,7 @@ async function handle(route) {
   if (p === '/functions/v1/extract-purchase-bill') {
     const row = shopPhotos.find((x) => x.id === body.photo_id); if (!row || row.kind !== 'purchase_bill') return json(400, { error: 'Only purchase bills can be read here.' });
     const cand = (id) => { const m = catalog.find((x) => x.id === id); return { sku_id: m.id, brand_name: m.brand_name, pack_label: m.pack_label, pack_size: m.pack_size, mrp: m.mrp, similarity_score: 0.9 }; };
-    const result = { kind: 'purchase_bill', is_invoice: true, supplier: { name: 'Sri Balaji Pharma Distributors', gstin: '36AABCB1234C1Z5' }, invoice: { no: 'SB/1234', date: '2026-12-10' }, totals: { taxable: 1339.29, gst: 160.71, grand_total: 1500 }, warnings: [], lines: [
+    const result = { kind: 'purchase_bill', is_invoice: true, supplier: { name: 'Sri Balaji Pharma Distributors', gstin: '36AABCB1234C1Z5' }, invoice: { no: 'SB/1234', date: '2026-12-10' }, totals: { taxable: 695, gst: 83.4, grand_total: 778.4 }, warnings: [], lines: [
       { line_no: 1, product_name: 'DOLO 650 TAB', pack: '15 TAB', hsn: '3004', batch_no: 'DL123', expiry: '08/28', qty: 10, free_qty: 2, mrp: 30.91, rate: 22.5, discount_percent: 0, gst_percent: 12, amount: 225, ai_confidence: 0.95, status: 'auto_matched', selected_sku_id: 'sku-dolo', candidates: [cand('sku-dolo')] },
       { line_no: 2, product_name: 'ZIFI 200 TAB', pack: '10 TAB', hsn: null, batch_no: 'ZF9', expiry: null, qty: 5, free_qty: 0, mrp: 109.5, rate: 80, discount_percent: 5, gst_percent: 12, amount: 380, ai_confidence: 0.8, status: 'needs_review', selected_sku_id: null, candidates: [cand('sku-zifi')] },
       { line_no: 3, product_name: 'UNKNOWN XYZ 5', pack: null, hsn: null, batch_no: 'Q1', expiry: '01/29', qty: 3, free_qty: 0, mrp: 50, rate: 30, discount_percent: 0, gst_percent: 12, amount: 90, ai_confidence: 0.4, status: 'manual_required', selected_sku_id: null, candidates: [] },
@@ -602,23 +602,34 @@ const errorsRef = [];
     await page.click('#pbRead'); await page.waitForSelector('#pbSave'); await shot('34-pb-review-te');
     if ((await page.inputValue('#pbSup')) !== 'Sri Balaji Pharma Distributors' || (await page.inputValue('#pbNo')) !== 'SB/1234') throw new Error('pb header');
     if (await page.isChecked('[data-line="2"] [data-f=include]')) throw new Error('unmatched line included');
+    if ((await page.getAttribute('#pbSum', 'class')) !== 'muted' || !(await page.textContent('#pbSum')).includes('778.40')) throw new Error('lines total ' + await page.textContent('#pbSum'));
+    await page.fill('[data-line="2"] [data-f=rate]', '40');
+    if (await page.isHidden('[data-line="2"] [data-off]') || (await page.getAttribute('#pbSum', 'class')) !== 'warn') throw new Error('amount mismatch not shown');
+    await page.fill('[data-line="2"] [data-f=rate]', '30'); if (await page.isVisible('[data-line="2"] [data-off]')) throw new Error('mismatch stays');
+    step('bill check: line qty × rate vs printed amount and lines total vs bill total flagged live');
+    await page.fill('[data-line="1"] [data-f=expiry]', '01/20');
     await page.click('#pbSave'); await page.waitForFunction(() => /2/.test(document.querySelector('#pbSaveErr').textContent));
     if (stock.length !== stockBefore) throw new Error('stock saved despite error');
-    await page.fill('[data-line="1"] [data-f=expiry]', '11/27');
+    await page.fill('[data-line="1"] [data-f=expiry]', '');
     await page.click('[data-newmed="2"]'); await page.waitForSelector('#medForm'); if ((await page.inputValue('#mName')) !== 'UNKNOWN XYZ 5') throw new Error('new med name ' + await page.inputValue('#mName'));
     await page.fill('#mPack', '10'); await page.fill('#mMrp', '50'); await page.click('#medForm button[type=submit]'); await page.waitForSelector('#pbSave');
-    if (!(await page.isChecked('[data-line="2"] [data-f=include]')) || (await page.inputValue('[data-line="1"] [data-f=expiry]')) !== '11/27') throw new Error('new med not attached / edits lost');
+    if (!(await page.isChecked('[data-line="2"] [data-f=include]')) || (await page.inputValue('[data-line="1"] [data-f=expiry]')) !== '') throw new Error('new med not attached / edits lost');
     await page.click('#pbSave'); await page.waitForSelector('#pbCheck');
     const dolo = stock.find((x) => x.batch_no === 'DL123'); const zifi = stock.find((x) => x.batch_no === 'ZF9');
     if (!dolo || dolo.stock_units !== 180 || dolo.expiry !== '2028-08-31' || dolo.mrp_paise !== 3091 || !dolo.cost_paise) throw new Error('dolo ' + JSON.stringify(dolo));
-    if (!zifi || zifi.stock_units !== 50 || stock.length !== stockBefore + 3 || stock.find((x) => x.batch_no === 'Q1').stock_units !== 30) throw new Error('zifi ' + JSON.stringify(zifi));
+    if (!zifi || zifi.stock_units !== 50 || zifi.expiry !== null || stock.length !== stockBefore + 3 || stock.find((x) => x.batch_no === 'Q1').stock_units !== 30) throw new Error('zifi ' + JSON.stringify(zifi));
     const d = distributors.find((x) => x.name === 'Sri Balaji Pharma Distributors'); const bill = money.slice(moneyBefore).find((x) => x.kind === 'distributor_bill');
-    if (!d || d.gstin !== '36AABCB1234C1Z5' || !bill || bill.amount_paise !== 150000 || bill.distributor_id !== d.id || bill.note !== 'SB/1234' || bill.entry_date !== '2026-12-10') throw new Error('book ' + JSON.stringify([d, bill]));
-    step('AI read distributor bill → missing expiry caught → unknown line added as new medicine, 3 lines stocked (free packs, last day of expiry month), distributor + ₹1500 due in account book');
+    if (!d || d.gstin !== '36AABCB1234C1Z5' || !bill || bill.amount_paise !== 77840 || bill.distributor_id !== d.id || bill.note !== 'SB/1234' || bill.entry_date !== '2026-12-10') throw new Error('book ' + JSON.stringify([d, bill]));
+    step('AI read distributor bill → expired date caught, item without expiry allowed → unknown line added as new medicine, 3 lines stocked (free packs, last day of expiry month), distributor + ₹778.40 due in account book');
     await page.click('#pbCheck'); await page.waitForSelector('#pbSave'); if ((await page.$$('.pbline.done')).length !== 3) throw new Error('saved lines not marked');
     await page.click('#pbSave'); await page.waitForSelector('#pbCheck');
     if (stock.length !== stockBefore + 3 || money.slice(moneyBefore).filter((x) => x.kind === 'distributor_bill').length !== 1) throw new Error('bill stocked twice');
     step('same bill opened again: saved lines shown done, nothing added twice');
+    await page.click('#pbRead'); await page.waitForSelector('#pbSave');
+    if (!(await page.$('#pbDup')) || await page.isChecked('#pbBook') || (await page.$$('[data-f=include]:checked')).length) throw new Error('duplicate bill not flagged');
+    await page.click('#pbSave'); await page.waitForSelector('#pbCheck');
+    if (stock.length !== stockBefore + 3 || money.slice(moneyBefore).filter((x) => x.kind === 'distributor_bill').length !== 1) throw new Error('duplicate stocked');
+    step('same invoice read again: "already stocked" shown, nothing ticked, nothing added');
   }
 
   // ---- Customer circle ----

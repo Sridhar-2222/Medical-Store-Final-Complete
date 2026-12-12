@@ -10,14 +10,14 @@ const PB_TEXT = {
     invoiceDate: 'తేదీ', grandTotal: 'మొత్తం ₹', pickMed: 'మందు', searchOther: '🔍 వేరే మందు', newMedBtn: '+ కొత్త మందు', skipLine: 'వద్దు',
     qtyL: 'ప్యాక్‌లు', freeL: 'ఉచితం', rateL: 'రేటు ₹', mrpL: 'MRP ₹', gstL: 'GST %', discL: 'డిస్కౌంట్ %', expL: 'ఎక్స్‌పైరీ', batchL: 'బ్యాచ్',
     saveAll: 'స్టాక్ ఎక్కించండి', savedLines: 'లైన్లు స్టాక్‌లో పడ్డాయి', already: '✓ స్టాక్‌లో ఉంది', toBook: 'అకౌంట్ బుక్‌లో బాకీ',
-    lineErr: 'లైన్', noMed: 'మందు ఎంచుకోండి', st_auto_pb: '✓', st_review_pb: '?', st_manual_pb: '✎', lines: 'లైన్లు', units: 'యూనిట్లు',
+    lineErr: 'లైన్', noMed: 'మందు ఎంచుకోండి', linesSum: 'లైన్ల మొత్తం ₹', dupBill: '⚠ ఈ బిల్లు ఇప్పటికే ఎక్కించారు', st_auto_pb: '✓', st_review_pb: '?', st_manual_pb: '✎', lines: 'లైన్లు', units: 'యూనిట్లు',
   },
   en: {
     readBill: '📖 Read bill', checkBill: '✅ Check and stock in', h_pbreview: 'Check bill', supplier: 'Distributor',
     invoiceDate: 'Date', grandTotal: 'Total ₹', pickMed: 'Medicine', searchOther: '🔍 Other medicine', newMedBtn: '+ New medicine', skipLine: 'Skip',
     qtyL: 'Packs', freeL: 'Free', rateL: 'Rate ₹', mrpL: 'MRP ₹', gstL: 'GST %', discL: 'Discount %', expL: 'Expiry', batchL: 'Batch',
     saveAll: 'Stock in', savedLines: 'lines added to stock', already: '✓ In stock', toBook: 'Due in account book',
-    lineErr: 'Line', noMed: 'Choose the medicine', st_auto_pb: '✓', st_review_pb: '?', st_manual_pb: '✎', lines: 'lines', units: 'units',
+    lineErr: 'Line', noMed: 'Choose the medicine', linesSum: 'Lines total ₹', dupBill: '⚠ This bill is already stocked', st_auto_pb: '✓', st_review_pb: '?', st_manual_pb: '✎', lines: 'lines', units: 'units',
   },
 };
 
@@ -60,6 +60,25 @@ function pbCostPaise(l, gstShop) {
   return Math.round((rate * 100 * qty) / (qty + free));
 }
 
+// Line amount as qty x rate less discount, and whether it differs from the printed amount.
+function pbLineCalc(l) {
+  const q = Number(l.qty); const r = Number(l.rate);
+  if (!(q > 0) || l.rate === '' || l.rate == null || !(r >= 0)) return null;
+  return Math.round(q * r * (1 - Number(l.discount_percent || 0) / 100) * 100) / 100;
+}
+function pbLineOff(l) {
+  const c = pbLineCalc(l); const a = Number(l.amount);
+  return c != null && l.amount != null && l.amount !== '' && a > 0 && Math.abs(c - a) > Math.max(1, a * 0.01);
+}
+function pbLinesTotal(lines) {
+  let sum = 0;
+  for (const l of lines) {
+    const c = pbLineCalc(l); if (c == null) return null;
+    sum += c * (1 + Number(l.gst_percent || 0) / 100);
+  }
+  return Math.round(sum * 100) / 100;
+}
+
 async function renderPbReview() {
   const ctx = hubCtx(); if (!ctx) return;
   if (!canBill(ctx.b)) { state.view = 'photos'; return render(); }
@@ -82,8 +101,18 @@ async function renderPbReview() {
       if (l.mrp == null && l.sku) l.mrp = Number(l.sku.mrp);
     }
     const sup = ai.supplier || {};
+    if (sup.gstin && ctx.b.gstin && sup.gstin === ctx.b.gstin) sup.gstin = null;
+    let dup = false;
+    if (ai.invoice && ai.invoice.no && !ai.booked && !ai.lines.some((l) => l.saved)) {
+      const [{ data: me }, { data: ph }] = await Promise.all([
+        db.from('money_entries').select('id').eq('business_id', ctx.b.id).eq('kind', 'distributor_bill').eq('note', ai.invoice.no).limit(1),
+        db.from('shop_photos').select('id,ai_items').eq('business_id', ctx.b.id).eq('kind', 'purchase_bill').neq('id', p.id).eq('ai_items->invoice->>no', ai.invoice.no).limit(5),
+      ]);
+      dup = (me || []).length > 0 || (ph || []).some((x) => x.ai_items && (x.ai_items.booked || (x.ai_items.lines || []).some((l) => l.saved)));
+      if (dup) for (const l of ai.lines) l.include = false;
+    }
     const dist = (dists || []).find((d) => (sup.gstin && d.gstin === sup.gstin) || (sup.name && d.name.toLowerCase() === sup.name.toLowerCase()));
-    state.pb = { photoId: p.id, ai, dists: dists || [], supplierName: dist ? dist.name : sup.name || '', gstin: sup.gstin || null };
+    state.pb = { photoId: p.id, ai, dup, dists: dists || [], supplierName: dist ? dist.name : sup.name || '', gstin: sup.gstin || null };
   }
   const pb = state.pb; const ai = pb.ai;
   const gstShop = ctx.b.gst_billing === true;
@@ -92,7 +121,7 @@ async function renderPbReview() {
     if (l.saved) return `<div class="card pbline done"><b>${esc(l.product_name)}</b><small class="in">${esc(t('already'))}</small></div>`;
     return `<div class="card pbline ${l.include ? '' : 'off'}" data-line="${i}">
       <div class="line-top"><b>${esc(l.product_name)}</b><label class="check"><input type="checkbox" data-f="include" ${l.include ? 'checked' : ''}> ✓</label></div>
-      <small class="muted">${esc([l.pack, l.hsn].filter(Boolean).join(' · '))}</small>
+      <small class="muted">${esc([l.mfg, l.pack, l.hsn].filter(Boolean).join(' · '))}</small>
       <label>${esc(t('pickMed'))} <b class="${l.status === 'auto_matched' ? 'in' : l.status === 'needs_review' ? 'warn' : 'out'}">${esc(t({ auto_matched: 'st_auto_pb', needs_review: 'st_review_pb' }[l.status] || 'st_manual_pb'))}</b></label>
       <select data-f="sku"><option value="">—</option>${l.options.map((s) => `<option value="${esc(s.id)}" ${l.sku && l.sku.id === s.id ? 'selected' : ''}>${esc(s.brand_name)} · ${esc(s.pack_label)}</option>`).join('')}${l.sku && !l.options.some((s) => s.id === l.sku.id) ? `<option value="${esc(l.sku.id)}" selected>${esc(l.sku.brand_name)} · ${esc(l.sku.pack_label)}</option>` : ''}</select>
       <div class="row2"><button type="button" class="btn secondary" data-search="${i}">${esc(t('searchOther'))}</button><button type="button" class="btn secondary" data-newmed="${i}">${esc(t('newMedBtn'))}</button></div>
@@ -105,6 +134,7 @@ async function renderPbReview() {
       <div class="row"><div><label>${esc(t('mrpL'))}</label><input data-f="mrp" inputmode="decimal" value="${esc(l.mrp ?? '')}"></div>
         <div><label>${esc(t('rateL'))}</label><input data-f="rate" inputmode="decimal" value="${esc(l.rate ?? '')}"></div>
         <div><label>${esc(t('discL'))}</label><input data-f="discount_percent" inputmode="decimal" value="${esc(l.discount_percent ?? 0)}"></div></div>
+      <small class="warn" data-off ${pbLineOff(l) ? '' : 'hidden'}>⚠ ₹${esc(pbLineCalc(l) ?? '')} ≠ ₹${esc(l.amount ?? '')}</small>
       ${l.sku ? `<small class="muted" data-units>${units} ${esc(t('units'))}</small>` : ''}
     </div>`;
   };
@@ -114,33 +144,45 @@ async function renderPbReview() {
       <datalist id="pbDists">${pb.dists.map((d) => `<option value="${esc(d.name)}"></option>`).join('')}</datalist>
       <div class="row"><div><label for="pbNo">${esc(t('invoiceNo'))}</label><input id="pbNo" maxlength="40" value="${esc(ai.invoice.no || '')}"></div>
         <div><label for="pbDate">${esc(t('invoiceDate'))}</label><input id="pbDate" type="date" value="${esc(ai.invoice.date || todayIST())}"></div></div>
+      ${pb.dup ? `<p class="err" id="pbDup">${esc(t('dupBill'))}</p>` : ''}
       <label for="pbTotal">${esc(t('grandTotal'))}</label><input id="pbTotal" inputmode="decimal" value="${esc(ai.totals.grand_total ?? '')}">
-      <label class="check"><input type="checkbox" id="pbBook" ${ai.booked ? 'disabled' : 'checked'}> ${esc(t('toBook'))}${ai.booked ? ' ✓' : ''}</label>
+      <small id="pbSum"></small>
+      <label class="check"><input type="checkbox" id="pbBook" ${ai.booked ? 'disabled' : pb.dup ? '' : 'checked'}> ${esc(t('toBook'))}${ai.booked ? ' ✓' : ''}</label>
     </div>
     <h3>${ai.lines.length} ${esc(t('lines'))}</h3>
     ${ai.lines.map(lineHtml).join('')}
     <div class="err" id="pbSaveErr"></div>
     <button class="btn" type="button" id="pbSave">${esc(t('saveAll'))}</button>`;
   finish();
+  const sumEl = app.querySelector('#pbSum');
+  const showSum = () => {
+    const tot = pbLinesTotal(ai.lines); const bill = Number(ai.totals.grand_total);
+    sumEl.textContent = tot == null ? '' : `${t('linesSum')} ${tot.toFixed(2)}`;
+    sumEl.className = tot != null && bill > 0 && Math.abs(tot - bill) > Math.max(2, bill * 0.01) ? 'warn' : 'muted';
+  };
+  showSum();
   // keep edits in state
   app.querySelectorAll('[data-line]').forEach((card) => {
     const l = ai.lines[Number(card.dataset.line)];
     card.querySelectorAll('[data-f]').forEach((inp) => inp.addEventListener(inp.type === 'checkbox' || inp.tagName === 'SELECT' ? 'change' : 'input', () => {
       const f = inp.dataset.f;
       if (f === 'include') { l.include = inp.checked; card.classList.toggle('off', !inp.checked); return; }
-      if (f === 'sku') { l.sku = l.options.find((s) => s.id === inp.value) || (l.sku && l.sku.id === inp.value ? l.sku : null); if (l.sku && l.gst_percent === '') l.gst_percent = Number(l.sku.gst_rate ?? 5); if (l.sku) l.include = true; return renderPbReview(); }
+      if (f === 'sku') { l.sku = l.options.find((s) => s.id === inp.value) || (l.sku && l.sku.id === inp.value ? l.sku : null); if (l.sku && l.gst_percent === '') l.gst_percent = Number(l.sku.gst_rate ?? 5); if (l.sku) { l.include = true; if (!(Number(l.mrp) > 0)) l.mrp = Number(l.sku.mrp); } return renderPbReview(); }
       l[f] = inp.value.trim();
       const u = card.querySelector('[data-units]');
       if (u && l.sku) u.textContent = `${((Number(l.qty) || 0) + (Number(l.free_qty) || 0)) * l.sku.pack_size} ${t('units')}`;
+      const off = card.querySelector('[data-off]');
+      off.hidden = !pbLineOff(l); off.textContent = `⚠ ₹${pbLineCalc(l) ?? ''} ≠ ₹${l.amount ?? ''}`;
+      showSum();
     }));
   });
   ['pbSup', 'pbNo', 'pbDate', 'pbTotal'].forEach((id) => app.querySelector('#' + id).addEventListener('input', (e) => {
-    if (id === 'pbSup') pb.supplierName = e.target.value; else if (id === 'pbNo') ai.invoice.no = e.target.value; else if (id === 'pbDate') ai.invoice.date = e.target.value; else ai.totals.grand_total = e.target.value;
+    if (id === 'pbSup') pb.supplierName = e.target.value; else if (id === 'pbNo') ai.invoice.no = e.target.value; else if (id === 'pbDate') ai.invoice.date = e.target.value; else { ai.totals.grand_total = e.target.value; showSum(); }
   }));
   app.querySelectorAll('[data-search]').forEach((b) => b.addEventListener('click', () => {
     const i = Number(b.dataset.search); const box = app.querySelector(`[data-searchbox="${i}"]`);
     app.querySelectorAll('[data-searchbox]').forEach((x) => { x.innerHTML = ''; });
-    mountSearch(box, { withStock: false, onPick: (sku) => { const l = ai.lines[i]; l.sku = sku; l.include = true; if (l.mrp === '' || l.mrp == null) l.mrp = Number(sku.mrp); renderPbReview(); }, onAddNew: (q) => openPbNewMed(i, q) }).focus();
+    mountSearch(box, { withStock: false, onPick: (sku) => { const l = ai.lines[i]; l.sku = sku; l.include = true; if (!(Number(l.mrp) > 0)) l.mrp = Number(sku.mrp); renderPbReview(); }, onAddNew: (q) => openPbNewMed(i, q) }).focus();
   }));
   app.querySelectorAll('[data-newmed]').forEach((b) => b.addEventListener('click', () => openPbNewMed(Number(b.dataset.newmed), ai.lines[Number(b.dataset.newmed)].product_name)));
   app.querySelector('#pbSave').addEventListener('click', () => savePb(ctx, gstShop));
@@ -163,9 +205,10 @@ async function savePb(ctx, gstShop) {
   for (const { l, i } of todo) {
     const where = `${t('lineErr')} ${i + 1} (${l.product_name}): `;
     if (!l.sku) { err.textContent = where + t('noMed'); return; }
-    const exp = pbExpiryIso(l.expiry);
-    if (!exp) { err.textContent = where + t('badExpiry'); return; }
-    if (new Date(exp).getTime() < Date.now()) { err.textContent = where + t('expiredStock'); return; }
+    const blankExp = !String(l.expiry || '').trim();
+    const exp = blankExp ? null : pbExpiryIso(l.expiry);
+    if (!blankExp && !exp) { err.textContent = where + t('badExpiry'); return; }
+    if (exp && new Date(exp).getTime() < Date.now()) { err.textContent = where + t('expiredStock'); return; }
     const qty = Number(l.qty); const free = Number(l.free_qty || 0);
     if (!Number.isInteger(qty) || qty < 1 || !Number.isInteger(free) || free < 0) { err.textContent = where + t('badPacks'); return; }
     if (!(Number(l.mrp) > 0)) { err.textContent = where + `${t('mrpL')} ${t('badAmount')}`; return; }
@@ -178,7 +221,7 @@ async function savePb(ctx, gstShop) {
   for (const { l } of todo) {
     btn.textContent = `${t('loading')} ${done + 1}/${todo.length}`;
     const { error } = await db.rpc('receive_stock', {
-      p_business: ctx.b.id, p_sku: l.sku.id, p_batch_no: (l.batch_no || '').trim(), p_expiry: pbExpiryIso(l.expiry),
+      p_business: ctx.b.id, p_sku: l.sku.id, p_batch_no: (l.batch_no || '').trim(), p_expiry: String(l.expiry || '').trim() ? pbExpiryIso(l.expiry) : null,
       p_mrp_paise: Eng.toPaise(String(Number(l.mrp).toFixed(2))), p_cost_paise: pbCostPaise(l, gstShop),
       p_units: (Number(l.qty) + Number(l.free_qty || 0)) * l.sku.pack_size, p_gst_rate: Number(l.gst_percent),
     });
