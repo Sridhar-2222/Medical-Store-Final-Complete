@@ -298,6 +298,30 @@ document.getElementById('logoutBtn').addEventListener('click', async () => {
   await db.auth.signOut();
 });
 
+// Validation messages from lib/registration.js, in Telugu when chosen.
+const MSG_TE = {
+  'GSTIN must be 15 characters': 'GSTIN 15 అక్షరాలు ఉండాలి',
+  'GSTIN format is wrong (example: 36ABCDE1234F1Z5)': 'GSTIN తప్పుగా ఉంది (ఉదా: 36ABCDE1234F1Z5)',
+  'GSTIN last character does not match; please re-check the number': 'GSTIN చివరి అక్షరం సరిపోలేదు; నంబర్ మళ్లీ చూడండి',
+  'Drug licence number must be 5-60 characters': 'Drug Licence నంబర్ 5–60 అక్షరాలు ఉండాలి',
+  'Drug licence number has invalid characters': 'Drug Licence నంబర్‌లో తప్పు గుర్తులు ఉన్నాయి',
+  'Drug licence number must contain the licence digits': 'Drug Licence నంబర్‌లో అంకెలు ఉండాలి',
+  'Enter a 10-digit mobile number': '10 అంకెల మొబైల్ నంబర్ ఇవ్వండి',
+  'Choose a business type': 'వ్యాపార రకం ఎంచుకోండి',
+  'Business name must be 3-120 characters': 'షాప్ పేరు 3–120 అక్షరాలు ఉండాలి',
+  'Enter the first licence number first': 'ముందు మొదటి లైసెన్స్ నంబర్ ఇవ్వండి',
+  'Second licence is the same as the first': 'రెండో లైసెన్స్ మొదటిదానిలాగే ఉంది',
+  'GST billing needs a GSTIN': 'GST బిల్లింగ్‌కు GSTIN కావాలి',
+  'Note must be under 300 characters': 'నోట్ 300 అక్షరాల లోపు ఉండాలి',
+  'Enter the full shop address': 'షాప్ పూర్తి అడ్రస్ ఇవ్వండి',
+};
+function vmsg(m) {
+  if (lang !== 'te' || !m) return m;
+  if (MSG_TE[m]) return MSG_TE[m];
+  const sc = /^GSTIN state code (\S+) is not valid$/.exec(m);
+  return sc ? `GSTIN రాష్ట్ర కోడ్ ${sc[1]} తప్పు` : m;
+}
+
 function flashHtml() {
   if (!state.flash) return '';
   const f = state.flash;
@@ -508,7 +532,7 @@ function renderRegister() {
         <label for="address">${esc(t('address'))}</label>
         <textarea id="address" rows="3" maxlength="300" autocomplete="street-address"></textarea>
         <div class="err" data-err="address"></div>
-        <label class="check"><input type="checkbox" id="gstBilling"><span>${esc(t('gstBilling'))}</span></label>
+        <label class="check hidden" id="gstBillRow"><input type="checkbox" id="gstBilling"><span>${esc(t('gstBilling'))}</span></label>
         <fieldset class="card slim" style="margin-top:12px"><legend><b>${esc(t('modeLabel'))}</b></legend>
           <label class="check"><input type="radio" name="appMode" value="full" checked><span>${esc(t('modeFull'))}</span></label>
           <label class="check"><input type="radio" name="appMode" value="stock"><span>${esc(t('modeStock'))}</span></label>
@@ -542,10 +566,14 @@ function renderRegister() {
     if ($('gstin').value.length === 15) {
       const r = R.validateGstin($('gstin').value);
       okEl.textContent = r.ok ? `✓ ${t('stateOf')}: ${r.stateName}` : '';
-      errEl.textContent = r.ok ? '' : r.message;
+      $('gstBillRow').classList.toggle('hidden', !r.ok);
+      if (!r.ok) $('gstBilling').checked = false;
+      errEl.textContent = r.ok ? '' : vmsg(r.message);
     } else {
       okEl.textContent = '';
       errEl.textContent = '';
+      $('gstBillRow').classList.add('hidden');
+      $('gstBilling').checked = false;
     }
   });
   $('regForm').addEventListener('submit', async (e) => {
@@ -566,7 +594,7 @@ function renderRegister() {
     if (!v.ok) {
       for (const [k, msg] of Object.entries(v.errors)) {
         const el = app.querySelector(`[data-err=${k}]`);
-        if (el) el.textContent = msg;
+        if (el) el.textContent = vmsg(msg);
       }
       $('regErr').textContent = t('fixErrors');
       const first = app.querySelector('.err:not(:empty)');
@@ -737,7 +765,7 @@ function renderIds() {
     app.querySelectorAll('[data-err]').forEach((el) => { el.textContent = ''; });
     const v = R.validateIds({ gstin: $('gstin').value, drugLicence1: $('drugLicence1').value, drugLicence2: $('drugLicence2').value, idsNote: $('idsNote').value, gstBilling: b.gst_billing === true });
     if (!v.ok) {
-      for (const [k, msg] of Object.entries(v.errors)) { const el = app.querySelector(`[data-err=${k}]`); if (el) el.textContent = msg; }
+      for (const [k, msg] of Object.entries(v.errors)) { const el = app.querySelector(`[data-err=${k}]`); if (el) el.textContent = vmsg(msg); }
       return;
     }
     const btn = e.target.querySelector('button[type=submit]');
