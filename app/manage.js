@@ -28,7 +28,7 @@ const MANAGE_TEXT = {
     staffTitle: 'స్టాఫ్ హాజరు & జీతం', month: 'నెల', workingDays: 'పని రోజులు', present: 'హాజరు రోజులు', paidLeave: 'జీతంతో సెలవు',
     additions: 'కలపడం (బోనస్/OT) ₹', deductions: 'తగ్గింపు (అడ్వాన్స్) ₹', perDay: 'రోజు జీతం', earned: 'సంపాదన', net: 'చేతికి', totalNet: 'ఈ నెల మొత్తం జీతాలు',
     addStaff: '+ స్టాఫ్ చేర్చండి', staffName: 'పేరు', staffRole: 'పని', monthlySalary: 'నెల జీతం ₹', saveMonth: 'ఈ నెల హాజరు సేవ్ చేయి', monthSaved: 'హాజరు, జీతం సేవ్ అయ్యాయి',
-    pasteTitle: 'రిజిస్టర్ / వేరే సిస్టమ్ నుండి అతికించండి', pasteHint: 'ఒక్కో లైన్: పేరు, హాజరు రోజులు, సెలవు, బోనస్, అడ్వాన్స్ (ఉదా: Ramesh, 24, 1, 500, 2000)',
+    pasteTitle: 'రిజిస్టర్ / వేరే సిస్టమ్ నుండి అతికించండి', pasteHint: 'పేరు, హాజరు, సెలవు, బోనస్, అడ్వాన్స్',
     fill: 'నింపండి', notMatched: 'ఈ పేర్లు స్టాఫ్ జాబితాలో లేవు:', badLines: 'అర్థం కాని లైన్లు:', payslip: 'జీతం స్లిప్', markPaid: 'చెల్లించాను', paid: 'చెల్లించారు',
     noStaff: 'ఇంకా స్టాఫ్ చేర్చలేదు.', inactive: 'పని మానేశారు', sundaysNote: 'ఈ నెలలో రోజులు − ఆదివారాలు', ownerOnly: 'జీతాలు యజమానికి మాత్రమే కనిపిస్తాయి.',
     source: 'హాజరు ఎక్కడి నుండి', src_register: 'రిజిస్టర్ బుక్', src_other_system: 'వేరే సిస్టమ్', src_manual: 'నేరుగా',
@@ -56,7 +56,7 @@ const MANAGE_TEXT = {
     staffTitle: 'Staff attendance & salary', month: 'Month', workingDays: 'Working days', present: 'Days present', paidLeave: 'Paid leave',
     additions: 'Add (bonus/OT) ₹', deductions: 'Deduct (advance) ₹', perDay: 'Per day', earned: 'Earned', net: 'Net pay', totalNet: 'Total salaries this month',
     addStaff: '+ Add staff', staffName: 'Name', staffRole: 'Work', monthlySalary: 'Monthly salary ₹', saveMonth: 'Save this month', monthSaved: 'Attendance and salary saved',
-    pasteTitle: 'Paste from the register / another system', pasteHint: 'One line each: name, days present, leave, bonus, advance (e.g. Ramesh, 24, 1, 500, 2000)',
+    pasteTitle: 'Paste from the register / another system', pasteHint: 'name, present, leave, bonus, advance',
     fill: 'Fill in', notMatched: 'Not in the staff list:', badLines: 'Lines not understood:', payslip: 'Payslip', markPaid: 'Mark paid', paid: 'Paid',
     noStaff: 'No staff added yet.', inactive: 'Left', sundaysNote: 'days in month − Sundays', ownerOnly: 'Salaries are visible to the owner only.',
     source: 'Attendance from', src_register: 'Register book', src_other_system: 'Another system', src_manual: 'Typed here',
@@ -100,7 +100,7 @@ async function renderAlerts() {
     </div>
     ${a.tab === 'expiry' ? `<div class="seg">${[30, 60, 90].map((d) => `<button type="button" data-ed="${d}" class="${a.expiryDays === d ? 'active' : ''}">${d} ${esc(t('days'))}</button>`).join('')}</div>` : ''}
     ${a.tab === 'nonmoving' ? `<div class="seg">${[60, 90, 180].map((d) => `<button type="button" data-md="${d}" class="${a.moveDays === d ? 'active' : ''}">${d} ${esc(t('days'))}</button>`).join('')}</div>` : ''}
-    ${a.tab === 'special' ? `<p class="muted">${esc(t('specialHint'))}</p><div class="card" id="addSpecialBox"><button type="button" class="linkbtn" id="addSpecialBtn">${esc(t('addSpecial'))}</button></div>` : ''}
+    ${a.tab === 'special' ? `<div class="card" id="addSpecialBox"><button type="button" class="linkbtn" id="addSpecialBtn">${esc(t('addSpecial'))}</button></div>` : ''}
     <div id="alertList"><p class="muted">${esc(t('loading'))}</p></div>`;
   wireBack();
   app.querySelectorAll('[data-atab]').forEach((el) => el.addEventListener('click', () => { a.tab = el.dataset.atab; renderAlerts(); }));
@@ -304,7 +304,6 @@ async function renderSummary() {
         <div class="stat"><b>${esc(rupees(soldMrp - soldCost))}</b><span>${esc(t('margin'))}</span></div>
       </div>
       ${billed ? `<p class="muted">${esc(t('s_billed'))}: ${billed} ${esc(t('units'))}</p>` : ''}
-      <p class="muted">${esc(t('costMissing'))}</p>
     </div>
     <div class="tabs">
       <button type="button" data-stab="all" class="${s.tab === 'all' ? 'active' : ''}">${esc(t('all'))} (${rows.length})</button>
@@ -343,19 +342,17 @@ async function renderStaff() {
     ${flashHtml()}
     ${backButton('business')}
     <h2>${esc(t('staffTitle'))}</h2>
-    <p class="muted">${esc(t('ownerOnly'))}</p>
     <div class="card">
       <div class="row">
         <div><label for="stMonth">${esc(t('month'))}</label><input id="stMonth" type="month" value="${esc(st.month)}"></div>
-        <div><label for="stWd">${esc(t('workingDays'))}</label><input id="stWd" inputmode="decimal" value="${esc(String(defaultWd))}"><span class="opt">${esc(t('sundaysNote'))}</span></div>
+        <div><label for="stWd">${esc(t('workingDays'))}</label><input id="stWd" inputmode="decimal" value="${esc(String(defaultWd))}"></div>
       </div>
       <label for="stSrc">${esc(t('source'))}</label>
       <select id="stSrc">${['register', 'other_system', 'manual'].map((k) => `<option value="${k}">${esc(t('src_' + k))}</option>`).join('')}</select>
     </div>
     <div id="staffBody"><p class="muted">${esc(t('loading'))}</p></div>
     <details class="card"><summary><b>${esc(t('pasteTitle'))}</b></summary>
-      <p class="muted">${esc(t('pasteHint'))}</p>
-      <textarea id="pasteBox" rows="5"></textarea>
+      <textarea id="pasteBox" rows="5" placeholder="${esc(t('pasteHint'))}"></textarea>
       <div class="err" id="pasteErr"></div>
       <button class="btn secondary" type="button" id="pasteBtn">${esc(t('fill'))}</button>
     </details>
@@ -544,11 +541,26 @@ function renderSettings() {
     <div class="card">
       <h3>${esc(t('modeLabel'))}</h3>
       <label class="check"><input type="radio" name="mode" value="full" ${mode === 'full' ? 'checked' : ''}><span>${esc(t('modeFull'))}</span></label>
-      <label class="check"><input type="radio" name="mode" value="stock" ${mode === 'stock' ? 'checked' : ''}><span>${esc(t('modeStock'))}<br><span class="muted">${esc(t('modeStockHint'))}</span></span></label>
+      <label class="check"><input type="radio" name="mode" value="stock" ${mode === 'stock' ? 'checked' : ''}><span>${esc(t('modeStock'))}</span></label>
       <div class="err" id="modeErr"></div>
       <button class="btn" type="button" id="modeSave">${esc(t('save'))}</button>
-    </div>`;
+    </div>
+    <div class="card">
+      <dl class="kv">
+        <dt>${esc(t('gstin'))}</dt><dd>${esc(ctx.b.gstin || '-')}</dd>
+        <dt>${esc(t('dl1'))}</dt><dd>${esc(ctx.b.drug_licence_1 || '-')}</dd>
+        ${ctx.b.drug_licence_2 ? `<dt>${esc(t('dl2'))}</dt><dd>${esc(ctx.b.drug_licence_2)}</dd>` : ''}
+        <dt>${esc(t('gstNote'))}</dt><dd>${esc(ctx.b.gst_billing ? t('taxInvoice') : t('composition'))}</dd>
+        ${ctx.b.status === 'trial' ? `<dt>${esc(t('trialDays'))}</dt><dd>${trialDaysLeft(ctx.b)}</dd>` : ''}
+        <dt>${esc(t('phone'))}</dt><dd>${esc(ctx.b.phone)}</dd>
+        <dt>${esc(t('address'))}</dt><dd>${esc(ctx.b.address)}</dd>
+      </dl>
+      <button class="btn secondary" type="button" id="idsBtn">✎ ${esc(t('idsTitle'))}${!ctx.b.gstin || !ctx.b.drug_licence_1 ? ' ❗' : ''}</button>
+    </div>
+    <button class="btn secondary" type="button" id="addBtn">${esc(t('addBusiness'))}</button>`;
   wireBack();
+  app.querySelector('#idsBtn').addEventListener('click', () => { state.view = 'ids'; render(); });
+  app.querySelector('#addBtn').addEventListener('click', () => { state.view = 'register'; render(); });
   app.querySelector('#modeSave').addEventListener('click', async () => {
     const v = (app.querySelector('input[name=mode]:checked') || {}).value;
     const { error } = await db.from('businesses').update({ app_mode: v }).eq('id', ctx.b.id);

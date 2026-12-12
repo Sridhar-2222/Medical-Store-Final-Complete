@@ -127,7 +127,7 @@
   </div>
 </header>
 <main id="app" aria-live="polite"></main>
-<footer data-t="footer"></footer>
+
 
 <script src="vendor/supabase.js"></script>
 <script src="../lib/registration.js"></script>
@@ -162,7 +162,7 @@ const TEXT = {
     reasonPrompt: 'కారణం రాయండి (షాప్ యజమానికి కనిపిస్తుంది):', noPending: 'ఆమోదం కోసం ఏమీ లేవు.', registeredOn: 'నమోదు తేదీ',
     gstNote: 'GST బిల్లింగ్', composition: 'Composition (Bill of Supply)', taxInvoice: 'GST టాక్స్ ఇన్వాయిస్', stateOf: 'రాష్ట్రం',
     s_trial: 'ఉచిత ట్రయల్', trialMsg: 'ఉచిత ట్రయల్ — ఇంకా {n} రోజులు మిగిలి ఉన్నాయి. బిల్లింగ్ పూర్తిగా పనిచేస్తుంది.', trialEnded: 'ట్రయల్ ముగిసింది. కొనసాగించడానికి హెల్ప్ డెస్క్‌ను సంప్రదించండి. మీ బిల్లులు, స్టాక్ భద్రంగా ఉన్నాయి.',
-    idsNote: 'నోట్ (ఉదా: లైసెన్స్ రెన్యువల్‌లో ఉంది, తర్వాత ఇస్తాను)', idsMissing: 'GSTIN / Drug Licence ఇంకా ఇవ్వలేదు. GST ఫైలింగ్ లేదా ఆడిట్ ముందు చేర్చండి.', addIdsNow: 'GSTIN / లైసెన్స్ చేర్చండి',
+    idsNote: 'నోట్', idsMissing: 'GSTIN / Drug Licence ఇంకా ఇవ్వలేదు. GST ఫైలింగ్ లేదా ఆడిట్ ముందు చేర్చండి.', addIdsNow: 'GSTIN / లైసెన్స్ చేర్చండి',
     idsTitle: 'GSTIN / Drug Licence', saveIds: 'సేవ్ చేయి', idsSaved: 'లైసెన్స్ వివరాలు సేవ్ అయ్యాయి', trialDays: 'ట్రయల్ రోజులు మిగిలి', restartTrial: 'మళ్లీ ట్రయల్ (100 రోజులు)', newList: 'ట్రయల్ / కొత్తవి',
     otpTab: 'మొబైల్ OTP', emailTab: 'ఈమెయిల్', sendOtp: 'OTP పంపండి', otpSent: 'OTP పంపాం:', otpCode: 'OTP (6 అంకెలు)', verifyOtp: 'లాగిన్ అవ్వండి', resendIn: 'మళ్లీ పంపడానికి', resend: 'OTP మళ్లీ పంపండి', changeNumber: 'నంబర్ మార్చండి',
     badOtp: 'OTP తప్పు లేదా గడువు ముగిసింది.', smsOff: 'SMS OTP ఇంకా ఆన్ చేయలేదు. ప్రస్తుతానికి ఈమెయిల్‌తో లాగిన్ అవ్వండి.', emailSignup: 'కొత్త ఖాతా', emailSignin: 'లాగిన్',
@@ -187,7 +187,7 @@ const TEXT = {
     reasonPrompt: 'Write the reason (the shop owner will see it):', noPending: 'Nothing waiting for approval.', registeredOn: 'Registered on',
     gstNote: 'GST billing', composition: 'Composition (bill of supply)', taxInvoice: 'GST tax invoice', stateOf: 'State',
     s_trial: 'Free trial', trialMsg: 'Free trial — {n} days left. Billing works fully.', trialEnded: 'Your trial has ended. Contact the help desk to continue. Your bills and stock are safe.',
-    idsNote: 'Note (e.g. licence under renewal, will add later)', idsMissing: 'GSTIN / drug licence not added yet. Add them before GST filing or audit.', addIdsNow: 'Add GSTIN / licence',
+    idsNote: 'Note', idsMissing: 'GSTIN / drug licence not added yet. Add them before GST filing or audit.', addIdsNow: 'Add GSTIN / licence',
     idsTitle: 'GSTIN / drug licence', saveIds: 'Save', idsSaved: 'Licence details saved', trialDays: 'Trial days left', restartTrial: 'Restart trial (100 days)', newList: 'Trial / new',
     otpTab: 'Mobile OTP', emailTab: 'Email', sendOtp: 'Send OTP', otpSent: 'OTP sent to', otpCode: 'OTP (6 digits)', verifyOtp: 'Sign in', resendIn: 'Resend in', resend: 'Resend OTP', changeNumber: 'Change number',
     badOtp: 'Wrong or expired OTP.', smsOff: 'SMS OTP is not switched on yet. Please use email for now.', emailSignup: 'New account', emailSignin: 'Sign in',
@@ -464,7 +464,7 @@ function renderRegister() {
         <label class="check"><input type="checkbox" id="gstBilling"><span>${esc(t('gstBilling'))}</span></label>
         <fieldset class="card slim" style="margin-top:12px"><legend><b>${esc(t('modeLabel'))}</b></legend>
           <label class="check"><input type="radio" name="appMode" value="full" checked><span>${esc(t('modeFull'))}</span></label>
-          <label class="check"><input type="radio" name="appMode" value="stock"><span>${esc(t('modeStock'))}<br><span class="muted">${esc(t('modeStockHint'))}</span></span></label>
+          <label class="check"><input type="radio" name="appMode" value="stock"><span>${esc(t('modeStock'))}</span></label>
         </fieldset>
         <div class="err" id="regErr"></div>
         <button class="btn" type="submit">${esc(t('submitRegistration'))}</button>
@@ -590,71 +590,33 @@ async function renderBusiness() {
   const days = trialDaysLeft(b);
   const idsMissing = R.DRUG_SELLERS.includes(b.business_type) && (!b.gstin || !b.drug_licence_1);
   const owner = m.role === 'owner';
-  const idsCard = idsMissing ? `<div class="notice warn">${esc(t('idsMissing'))}${b.ids_note ? `<br><span class="muted">${esc(b.ids_note)}</span>` : ''}
-      ${owner ? `<br><button type="button" class="linkbtn" id="idsBtn">${esc(t('addIdsNow'))} →</button>` : ''}</div>` : '';
   let blocked = '';
   if (b.status === 'trial' && !canBill(b)) blocked = `<div class="notice error">${esc(t('trialEnded'))}${cfg.helpdeskPhone ? ' ☎ ' + esc(cfg.helpdeskPhone) : ''}</div>`;
   else if (b.status === 'pending') blocked = `<div class="notice warn">${esc(t('pendingMsg'))}${cfg.helpdeskPhone ? ' ☎ ' + esc(cfg.helpdeskPhone) : ''}</div>`;
   else if (b.status === 'rejected') blocked = `<div class="notice error">${esc(t('rejectedMsg'))} ${esc(b.status_reason || '-')}</div>`;
   else if (b.status === 'suspended') blocked = `<div class="notice error">${esc(t('suspendedMsg'))} ${esc(b.status_reason || '-')}</div>`;
-  // Tiles always show Telugu with English underneath, as in the planned Billing Centre screen.
-  const tile = (go, icon, te, en, cls = '') => `<button class="tile ${cls}" type="button" data-go="${go}"><span class="ti" aria-hidden="true">${icon}</span><b>${te}</b><small>${en}</small>${go === 'alerts' ? '<span class="cnt" id="alertCount"></span>' : ''}</button>`;
-  const soon = (key, icon, te, en) => `<button class="tile soon" type="button" data-soon="${key}"><span class="ti" aria-hidden="true">${icon}</span><b>${te}</b><small>${en}</small><span class="soonb">త్వరలో · Soon</span></button>`;
+  // Home = only the job buttons, one name each (in the chosen language).
+  const L = (te, en) => (lang === 'te' ? te : en);
+  const tile = (go, icon, te, en, cls = '') => `<button class="tile ${cls}" type="button" data-go="${go}"><span class="ti" aria-hidden="true">${icon}</span><b>${L(te, en)}</b>${go === 'alerts' ? '<span class="cnt" id="alertCount"></span>' : ''}${go === 'settings' && idsMissing ? '<span class="cnt">!</span>' : ''}</button>`;
   const tiles = blocked ? '' : `
     <div class="tiles">
-      ${stockMode ? '' : tile('bill', '🧾', 'కొత్త బిల్లు', 'New sales bill', 'primary')}
+      ${stockMode ? '' : tile('bill', '🧾', 'కొత్త బిల్లు', 'New bill', 'primary')}
       ${tile('stockin', '📦', 'కొనుగోలు బిల్లు', 'Purchase bill', stockMode ? 'primary' : '')}
       ${stockMode ? '' : tile('history', '📚', 'పాత బిల్లులు', 'Bill history')}
       ${tile('stock', '💊', 'స్టాక్', 'Stock')}
-      ${tile('alerts', '🔔', 'అలర్ట్స్', 'Expiry · special · non-moving')}
-      ${tile('summary', '📊', 'అమ్మకాల లెక్క', 'Stock & sales summary')}
+      ${tile('alerts', '🔔', 'అలర్ట్స్', 'Alerts')}
+      ${tile('summary', '📊', 'అమ్మకాల లెక్క', 'Sales summary')}
       ${owner ? tile('staff', '👥', 'హాజరు & జీతం', 'Staff salary') : ''}
       ${owner ? tile('settings', '⚙️', 'సెట్టింగ్‌లు', 'Settings') : ''}
-      ${soon('handwritten', '📝', 'చేతిరాత బిల్లు', 'Upload handwritten bill')}
-      ${stockMode ? '' : soon('voice', '🎙️', 'వాయిస్ బిల్లింగ్', 'Voice billing')}
-      ${stockMode ? '' : soon('returns', '↩️', 'బిల్లు రిటర్న్', 'Sales / purchase returns')}
-      ${stockMode ? '' : soon('dues', '💰', 'బాకీలు', 'Pending payments')}
-    </div>
-    <div class="today" id="stats">
-      ${stockMode ? '' : `<div><b id="stBills">…</b><span>${esc(t('todayBills'))}</span></div><div><b id="stSales">…</b><span>${esc(t('todaySales'))}</span></div>`}
-      <div><b id="stBatches">…</b><span>${esc(t('batches'))}</span></div>
-      ${stockMode ? `<div><b id="stAlerts">…</b><span>${esc(t('alerts'))}</span></div>` : ''}
-    </div>
-    ${pendingBills().filter((p) => p.businessId === b.id).length ? `<div class="notice warn">${esc(t('pendingSync'))} ${pendingBills().filter((p) => p.businessId === b.id).length}</div>` : ''}
-    ${b.status === 'trial' ? `<div class="notice info">${esc(t('trialMsg').replace('{n}', days))}</div>` : ''}`;
+    </div>`;
   app.innerHTML = `
     ${flashHtml()}
     ${multi ? `<button class="btn secondary" type="button" id="backBtn" style="margin:0 0 14px">${esc(t('back'))}</button>` : ''}
-    <div class="shopline">
-      <div><b>${esc(b.trade_name)}</b><div class="muted">${esc(t('t_' + b.business_type))} · ${esc(t('r_' + m.role))}${stockMode ? ' · ' + esc(t('modeStock')) : ''}</div></div>
-      <span class="badge b-${esc(b.status)}">${esc(t('s_' + b.status))}</span>
-    </div>
+    <div class="shopline"><b>${esc(b.trade_name)}</b><span class="badge b-${esc(b.status)}">${esc(b.status === 'trial' && canBill(b) ? `${t('s_trial')} · ${days}` : t('s_' + b.status))}</span></div>
     ${blocked}
-    ${tiles}
-    ${idsCard}
-    <details class="card">
-      <summary><b>షాప్ వివరాలు · Shop details</b></summary>
-      <dl class="kv" style="margin-top:12px">
-        <dt>${esc(t('gstin'))}</dt><dd>${esc(b.gstin || '-')}</dd>
-        <dt>${esc(t('dl1'))}</dt><dd>${esc(b.drug_licence_1 || '-')}</dd>
-        ${b.drug_licence_2 ? `<dt>${esc(t('dl2'))}</dt><dd>${esc(b.drug_licence_2)}</dd>` : ''}
-        <dt>${esc(t('gstNote'))}</dt><dd>${esc(b.gst_billing ? t('taxInvoice') : t('composition'))}</dd>
-        ${b.status === 'trial' ? `<dt>${esc(t('trialDays'))}</dt><dd>${days}</dd>` : ''}
-        <dt>${esc(t('phone'))}</dt><dd>${esc(b.phone)}</dd>
-        <dt>${esc(t('address'))}</dt><dd>${esc(b.address)}</dd>
-      </dl>
-      ${owner && !idsMissing ? `<button type="button" class="linkbtn" id="idsBtn2">✎ ${esc(t('idsTitle'))}</button>` : ''}
-    </details>
-    ${!multi ? `<button class="btn secondary" type="button" id="addBtn">${esc(t('addBusiness'))}</button>` : ''}`;
-  app.querySelectorAll('[data-soon]').forEach((el) => el.addEventListener('click', () => {
-    state.flash = { kind: 'info', text: 'త్వరలో వస్తుంది · Coming soon' };
-    renderBusiness();
-  }));
+    ${tiles}`;
   const back = app.querySelector('#backBtn');
   if (back) back.addEventListener('click', () => { state.view = 'home'; state.selected = null; render(); });
-  const add = app.querySelector('#addBtn');
-  if (add) add.addEventListener('click', () => { state.view = 'register'; render(); });
-  for (const id of ['idsBtn', 'idsBtn2']) { const el = app.querySelector('#' + id); if (el) el.addEventListener('click', () => { state.view = 'ids'; render(); }); }
   app.querySelectorAll('[data-go]').forEach((el) => el.addEventListener('click', () => {
     if (el.dataset.go === 'bill' && !state.bill) state.bill = newBillState();
     if (el.dataset.go === 'stockin') state.stockIn = null;
@@ -662,23 +624,9 @@ async function renderBusiness() {
     render();
   }));
   if (canBill(b)) {
-    const today = todayIST();
-    const [bills, batches, alerts] = await Promise.all([
-      stockMode ? { data: [] } : db.from('sales_bills').select('payable_paise').eq('business_id', b.id).eq('business_date', today).eq('verified', true),
-      db.from('stock_batches').select('id', { count: 'exact', head: true }).eq('business_id', b.id),
-      db.rpc('business_alerts', { p_business: b.id }),
-    ]);
-    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-    if (!alerts.error) {
-      const n = (alerts.data || []).length;
-      set('stAlerts', String(n));
-      set('alertCount', n ? String(n) : '');
-    }
-    if (!bills.error && !stockMode) {
-      set('stBills', String(bills.data.length));
-      set('stSales', rupees(bills.data.reduce((s, r) => s + r.payable_paise, 0)));
-    }
-    if (!batches.error) set('stBatches', String(batches.count ?? 0));
+    const { data, error } = await db.rpc('business_alerts', { p_business: b.id });
+    const el = document.getElementById('alertCount');
+    if (!error && el) el.textContent = (data || []).length ? String(data.length) : '';
   }
 }
 
@@ -688,7 +636,7 @@ function renderIds() {
   if (!m || m.role !== 'owner') { state.view = 'business'; return render(); }
   const b = m.business;
   app.innerHTML = `
-    <button class="btn secondary" type="button" data-back="business" style="margin:0 0 14px">${esc(t('back'))}</button>
+    <button class="btn secondary" type="button" data-back="settings" style="margin:0 0 14px">${esc(t('back'))}</button>
     <form class="card" id="idsForm" novalidate>
       <h2>${esc(t('idsTitle'))} · ${esc(b.trade_name)}</h2>
       <label for="gstin">${esc(t('gstin'))} <span class="opt">${esc(t('optional'))}</span></label>
