@@ -27,6 +27,7 @@ const catalog = [
 ];
 const stock = []; const bills = []; const registerRows = []; const customers = [];
 const shopPhotos = []; const objects = {}; const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+const circleMembers = []; const circleOrders = []; const customerFiles = []; const placesRows = []; const videosRows = []; const circleObjects = {};
 const distributors = []; const shortage = []; const money = []; const schedRows = [];
 const watch = []; const staff = []; const salaryMonths = []; const adjustments = [];
 const Salary = require(ROOT + '/lib/salary.js');
@@ -155,13 +156,63 @@ async function handle(route) {
     if (req.method() === 'DELETE') { for (const r of filterRows(shopPhotos, url.searchParams)) shopPhotos.splice(shopPhotos.indexOf(r), 1); return noContent(); }
     const rows = filterRows(shopPhotos, url.searchParams).slice().reverse(); return json(200, one ? rows[0] || null : rows);
   }
-  if (p.startsWith('/storage/v1/object/sign/shop-photos')) {
-    if (req.method() === 'POST') return json(200, body.paths.map((x) => ({ path: x, signedURL: `/object/sign/shop-photos/${x}?token=t`, error: null })));
-    return route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: PNG });
+  { const m = p.match(/^\/storage\/v1\/object\/(sign\/|authenticated\/)?(shop-photos|circle-files|shop-videos)(?:\/(.*))?$/); if (m) {
+    const [, mode, bucket, rest] = m; const key = rest ? decodeURIComponent(rest) : null; const store = bucket === 'shop-photos' ? objects : (circleObjects[bucket] || (circleObjects[bucket] = {}));
+    const hdr = { 'access-control-allow-origin': '*' };
+    if (mode === 'sign/') {
+      if (req.method() === 'POST') return json(200, body.paths.map((x) => ({ path: x, signedURL: `/object/sign/${bucket}/${x}?token=t`, error: null })));
+      return route.fulfill({ status: 200, contentType: bucket === 'shop-videos' ? 'video/mp4' : 'image/png', headers: hdr, body: bucket === 'shop-videos' ? Buffer.alloc(0) : PNG });
+    }
+    if (!key && req.method() === 'DELETE') { for (const x of body.prefixes) delete store[x]; return json(200, []); }
+    if (mode === 'authenticated/' || req.method() === 'GET') return store[key] ? route.fulfill({ status: 200, contentType: 'application/octet-stream', headers: hdr, body: store[key] }) : json(404, { message: 'not found' });
+    if (bucket === 'circle-files' && !key.startsWith(u.id + '/')) return json(403, { message: 'new row violates row-level security policy' });
+    store[key] = req.postDataBuffer(); return json(200, { Key: `${bucket}/${key}`, Id: uuid() });
+  } }
+  // ---- customer circle ----
+  const objOr = (row) => json(201, (req.headers()['accept'] || '').includes('vnd.pgrst.object') ? row : [row]);
+  const shopCard = (b) => ({ id: b.id, trade_name: b.trade_name, address: b.address, phone: b.phone, lat: b.lat ?? null, lng: b.lng ?? null, open: b.circle_open !== false && (b.status === 'approved' || (b.status === 'trial' && new Date(b.trial_ends_at) > new Date())) });
+  if (p === '/rest/v1/rpc/circle_shop') { const b = businesses.find((x) => x.id === body.p_business); return json(200, b ? [shopCard(b)] : []); }
+  if (p === '/rest/v1/rpc/find_circle_shop') return json(200, businesses.filter((b) => b.phone === body.p_phone && shopCard(b).open).map((b) => ({ id: b.id, trade_name: b.trade_name, address: b.address })));
+  if (p === '/rest/v1/rpc/join_circle') {
+    const b = businesses.find((x) => x.id === body.p_business); if (!b || !shopCard(b).open) return json(400, { message: 'This shop is not taking customers now', code: '22023' });
+    const ex = circleMembers.find((c) => c.business_id === b.id && c.user_id === u.id); const row = { business_id: b.id, user_id: u.id, name: body.p_name, phone: body.p_phone, account_type: body.p_account_type, profession: body.p_profession, created_at: new Date().toISOString() };
+    if (ex) Object.assign(ex, row); else circleMembers.push(row); return noContent();
   }
-  if (p.startsWith('/storage/v1/object/authenticated/shop-photos/')) { const key = decodeURIComponent(p.slice('/storage/v1/object/authenticated/shop-photos/'.length)); return objects[key] ? route.fulfill({ status: 200, contentType: 'application/octet-stream', headers: { 'access-control-allow-origin': '*' }, body: objects[key] }) : json(404, { message: 'not found' }); }
-  if (p === '/storage/v1/object/shop-photos' && req.method() === 'DELETE') { for (const x of body.prefixes) delete objects[x]; return json(200, []); }
-  if (p.startsWith('/storage/v1/object/shop-photos/')) { const key = decodeURIComponent(p.slice('/storage/v1/object/shop-photos/'.length)); if (req.method() === 'GET') return objects[key] ? route.fulfill({ status: 200, contentType: 'application/octet-stream', headers: { 'access-control-allow-origin': '*' }, body: objects[key] }) : json(404, { message: 'not found' }); objects[key] = req.postDataBuffer(); return json(200, { Key: 'shop-photos/' + key, Id: uuid() }); }
+  if (p === '/rest/v1/rpc/my_circle_shops') return json(200, circleMembers.filter((c) => u && c.user_id === u.id).map((c) => ({ ...shopCard(businesses.find((b) => b.id === c.business_id)), name: c.name, member_phone: c.phone, account_type: c.account_type, profession: c.profession })));
+  if (p === '/rest/v1/rpc/circle_stock_search') {
+    if (!circleMembers.some((c) => c.business_id === body.p_business && c.user_id === u.id)) return json(403, { message: 'Join this shop first', code: '42501' });
+    const q = body.p_query.toLowerCase();
+    return json(200, catalog.filter((m) => m.brand_name.toLowerCase().startsWith(q) || m.salt_composition.toLowerCase().includes(q)).map((m) => ({ sku_id: m.id, brand_name: m.brand_name, pack_label: m.pack_label, available: stock.some((s) => s.business_id === body.p_business && s.sku_id === m.id && s.stock_units > 0) })));
+  }
+  if (p === '/rest/v1/rpc/circle_request_medicine') { const c = circleMembers.find((x) => x.business_id === body.p_business && x.user_id === u.id); const m = catalog.find((x) => x.id === body.p_sku); shortage.push({ id: uuid(), business_id: body.p_business, sku_id: body.p_sku, name: m ? m.brand_name : body.p_name, qty: body.p_qty, source: 'customer', customer_name: c.name, customer_phone: c.phone, status: 'open', created_at: new Date().toISOString() }); return noContent(); }
+  if (p === '/rest/v1/rpc/set_order_status') {
+    const o = circleOrders.find((x) => x.id === body.p_order); const member = members.some((m) => m.business_id === o.business_id && m.user_id === u.id);
+    if (!member && (body.p_status !== 'cancelled' || o.status !== 'new')) return json(400, { message: 'Only a new order can be cancelled', code: '22023' });
+    o.status = body.p_status; if (body.p_shop_note) o.shop_note = body.p_shop_note; return noContent();
+  }
+  if (p === '/rest/v1/rpc/set_shop_location') { const b = businesses.find((x) => x.id === body.p_business); Object.assign(b, { lat: body.p_lat, lng: body.p_lng, circle_open: body.p_circle_open }); return noContent(); }
+  if (p === '/rest/v1/customer_files') {
+    if (req.method() === 'POST') { const row = { id: uuid(), user_id: u.id, created_at: new Date().toISOString(), ...body }; if (!row.path.startsWith(`${u.id}/${row.folder}/`)) return json(400, { message: 'check', code: '23514' }); customerFiles.push(row); return objOr(row); }
+    if (req.method() === 'DELETE') { for (const r of filterRows(customerFiles, url.searchParams)) customerFiles.splice(customerFiles.indexOf(r), 1); return noContent(); }
+    return json(200, filterRows(customerFiles.filter((r) => r.user_id === u.id), url.searchParams).slice().reverse());
+  }
+  if (p === '/rest/v1/circle_orders') {
+    if (req.method() === 'POST') { if (!circleMembers.some((c) => c.business_id === body.business_id && c.user_id === u.id)) return json(403, { message: 'new row violates row-level security policy', code: '42501' }); const row = { id: uuid(), user_id: u.id, status: 'new', shop_note: null, created_at: new Date().toISOString(), ...body }; circleOrders.push(row); return json(201, null); }
+    const head = req.method() === 'HEAD'; const rows = filterRows(circleOrders, url.searchParams).slice().reverse();
+    return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'content-range', 'content-range': `0-${rows.length}/${rows.length}` }, body: head ? '' : JSON.stringify(rows) });
+  }
+  if (p === '/rest/v1/circle_members') return table(circleMembers);
+  if (p === '/rest/v1/emergency_places') {
+    if (req.method() === 'POST') { const shopMember = members.some((m) => m.business_id === body.business_id && m.user_id === u.id); placesRows.push({ id: uuid(), created_at: new Date().toISOString(), created_by: u.id, source: shopMember ? 'shop' : 'customer', approved: shopMember, ...body }); return json(201, null); }
+    if (req.method() !== 'GET') return table(placesRows);
+    const shopMember = (bid) => members.some((m) => m.business_id === bid && m.user_id === u.id);
+    return json(200, filterRows(placesRows.filter((r) => shopMember(r.business_id) || r.approved || r.created_by === u.id), url.searchParams));
+  }
+  if (p === '/rest/v1/shop_videos') {
+    if (req.method() === 'POST') { if (body.youtube_id && !/^[A-Za-z0-9_-]{11}$/.test(body.youtube_id)) return json(400, { message: 'check', code: '23514' }); videosRows.push({ id: uuid(), created_at: new Date().toISOString(), youtube_id: null, path: null, mime: null, ...body }); return json(201, null); }
+    const one = (req.headers()['accept'] || '').includes('vnd.pgrst.object'); if (req.method() !== 'GET') return table(videosRows);
+    const rows = filterRows(videosRows, url.searchParams).slice().reverse(); return json(200, one ? rows[0] || null : rows);
+  }
   if (p === '/functions/v1/verify-certificate') {
     const row = shopPhotos.find((x) => x.id === body.photo_id); const b = businesses.find((x) => x.id === row.business_id);
     const extracted = { document: 'drug_licence', gstin: null, licence_numbers: ['TS/SDP/2025-777'], forms: ['20B'], legal_name: 'Lakshmi Medical Hall', trade_name: null, valid_upto: '2030-03-31', issuing_state: 'Telangana' };
@@ -231,7 +282,7 @@ const errorsRef = [];
   await page.fill('#email', 'owner@test.local'); await page.fill('#password', 'short'); await page.click('#authForm button[type=submit]');
   if (!(await page.textContent('#authErr')).includes('8')) throw new Error('short password not caught'); step('short password rejected');
   await page.fill('#password', 'pilot-pass-123'); await page.click('#authForm button[type=submit]');
-  await page.waitForSelector('#regForm'); step('signed up -> registration form');
+  await page.waitForSelector('#stShop'); await page.click('#stShop'); await page.waitForSelector('#regForm'); step('signed up -> shop / customer choice -> registration form');
   await page.click('#regForm button[type=submit]');
   const errs = await page.$$eval('.err', (els) => els.map((e) => e.textContent).filter(Boolean));
   if (errs.length < 3) throw new Error('expected validation errors, got ' + errs.join('|')); step('empty form shows ' + errs.length + ' errors');
@@ -262,7 +313,7 @@ const errorsRef = [];
   await page.fill('#password', 'pilot-pass-123'); await page.click('#authForm button[type=submit]');
   await page.waitForSelector('.badge.b-approved'); await page.waitForSelector('.tiles');
   const tileText = await page.$$eval('.tile b', (els) => els.map((e) => e.textContent));
-  if (tileText.length !== 9 || await page.$('.tile small, .notice, .today, details')) throw new Error('home not buttons-only: ' + tileText.join('|'));
+  if (tileText.length !== 10 || await page.$('.tile small, .notice, .today, details')) throw new Error('home not buttons-only: ' + tileText.join('|'));
   await shot('5-approved-en'); step('home shows only the 9 job buttons: ' + tileText.join(', '));
 
   // ---- billing ----
@@ -455,7 +506,8 @@ const errorsRef = [];
   await page.fill('#otpCode', '111111'); await page.click('#otpForm button[type=submit]');
   await page.waitForFunction(() => document.querySelector('#otpErr').textContent.includes('OTP')); step('wrong OTP rejected');
   await page.fill('#otpCode', '123456'); await page.click('#otpForm button[type=submit]');
-  await page.waitForSelector('#regForm'); step('OTP login -> registration');
+  await page.waitForSelector('#stShop'); await shot('29-start-te'); await page.click('#stShop');
+  await page.waitForSelector('#regForm'); step('OTP login -> shop / customer choice -> registration');
   await page.fill('#tradeName', 'Lakshmi Medical Hall'); await page.fill('#phone', '9123456780'); await page.fill('#address', 'Bus stand road, Siddipet, Telangana');
   await page.fill('#idsNote', 'Drug licence renewal pending, will add next week');
   await page.check('input[name=appMode][value=stock]');
@@ -533,6 +585,76 @@ const errorsRef = [];
   await page.click('[data-as=purchase_bill]'); await page.waitForSelector('#phSave'); await page.click('#phSave'); await page.waitForSelector('#phDown');
   if (shopPhotos[shopPhotos.length - 1].kind !== 'purchase_bill') throw new Error('dropped file not saved');
   step('desktop: file dragged onto the app → purchase bill saved');
+
+  // ---- Customer circle ----
+  await ctx.grantPermissions(['geolocation'], { origin: 'http://localhost:8765' }); await ctx.setGeolocation({ latitude: 17.385, longitude: 78.4867 });
+  const shop = businesses[0];
+  await page.click('[data-nav=more]'); await page.click('[data-go=scircle]'); await page.waitForSelector('#scLink');
+  await page.click('#scHere'); await page.waitForSelector('iframe.map'); if (shop.lat !== 17.385) throw new Error('shop location not saved ' + shop.lat);
+  const joinLink = await page.inputValue('#scLink'); if (!joinLink.includes('?join=' + shop.id)) throw new Error('join link ' + joinLink);
+  step('owner set shop location on the map; join link ready');
+  await page.click('[data-go=svideos]'); await page.fill('#svTitle', 'Inhaler use'); await page.fill('#svYt', 'https://youtu.be/dQw4w9WgXcQ?si=x'); await page.click('#svForm button[type=submit]');
+  await page.waitForSelector('.vbox iframe'); if (videosRows[0].youtube_id !== 'dQw4w9WgXcQ') throw new Error('yt id');
+  await page.fill('#svTitle', 'Bad'); await page.fill('#svYt', 'hello'); await page.click('#svForm button[type=submit]'); await page.waitForFunction(() => document.querySelector('#svErr').textContent.length > 0);
+  await page.click('[data-back=scircle]'); await page.click('[data-go=splaces]'); await page.click('details summary');
+  await page.fill('#plName', 'Area Hospital Siddipet'); await page.fill('#plPhone', '08457 220000'); await page.check('#pl24'); await page.click('#plLoc'); await page.waitForFunction(() => document.querySelector('#plLoc').textContent.includes('✓'));
+  await page.click('#plForm button[type=submit]'); await page.waitForFunction(() => document.querySelector('#spList').textContent.includes('Area Hospital'));
+  if (!placesRows[0].approved || placesRows[0].lat == null) throw new Error('place ' + JSON.stringify(placesRows[0]));
+  step('shop added a YouTube video (bad link refused) and a 24h hospital with location');
+
+  // customer joins with the link in a fresh browser
+  const cctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, permissions: ['geolocation'], geolocation: { latitude: 17.39, longitude: 78.49 } });
+  const cp = await cctx.newPage(); cp.on('pageerror', (e) => errors.push('customer pageerror: ' + e.message));
+  await cp.route('https://xeedfxkxecegmkxuqpti.supabase.co/**', handle);
+  await cp.goto(joinLink); await cp.waitForSelector('#otpPhone');
+  await cp.fill('#otpPhone', '9988776655'); await cp.click('#otpForm button[type=submit]'); await cp.waitForSelector('#otpCode'); await cp.fill('#otpCode', '123456'); await cp.click('#otpForm button[type=submit]');
+  await cp.waitForSelector('#jnForm'); await cp.fill('#jnName', 'Ravi Kumar'); await cp.check('input[name=jnType][value=professional]'); await cp.fill('#jnProf', 'Nurse');
+  await cp.click('#jnForm button[type=submit]'); await cp.waitForSelector('[data-cgo=csend]'); await cp.screenshot({ path: path.join(OUT, '30-customer-home-te.png') });
+  { const c = circleMembers.find((x) => x.name === 'Ravi Kumar'); if (!c || c.phone !== '9988776655' || c.account_type !== 'professional' || c.profession !== 'Nurse') throw new Error('member ' + JSON.stringify(c)); }
+  if (new URL(cp.url()).search) throw new Error('join param left');
+  step('customer opened the shop link → OTP → joined as professional (nurse)');
+  // stock search + request
+  await cp.click('[data-cgo=csearch]'); await cp.fill('#cqInput', 'dolo'); await cp.waitForSelector('#cqList .li');
+  if (!(await cp.textContent('#cqList')).match(/Dolo 650/)) throw new Error('search');
+  await cp.fill('#cqInput', 'zifi'); await cp.waitForFunction(() => /Zifi/.test(document.querySelector('#cqList').textContent));
+  const zifiAvail = await cp.$('#cqList [data-req]'); if (zifiAvail) { await zifiAvail.click(); await cp.waitForFunction(() => document.querySelector('#cqList [data-req]').textContent.includes('✓')); }
+  else { await cp.click('#cqReqText'); await cp.waitForFunction(() => document.querySelector('#cqReqText').textContent.includes('✓')); }
+  if (!shortage.some((x) => x.source === 'customer' && x.customer_name === 'Ravi Kumar')) throw new Error('request not in shortage book');
+  step('customer searched stock (in stock / not) and asked the shop to get a medicine → shortage book');
+  // send prescription with delivery location
+  await cp.click('[data-cback=chome]'); await cp.click('[data-cgo=csend]'); await cp.waitForSelector('#csForm');
+  await cp.setInputFiles('#csFile', { name: 'rx.png', mimeType: 'image/png', buffer: Buffer.from(rxPng, 'base64') }); await cp.waitForSelector('#csPrev img');
+  await cp.check('#csDel'); await cp.click('#csLoc'); await cp.waitForFunction(() => document.querySelector('#csLoc').textContent.includes('✓')); await cp.fill('#csAddr', 'H.No 2-31, Ganesh Nagar');
+  await cp.fill('#csNote', '5 days'); await cp.click('#csForm button[type=submit]'); await cp.waitForSelector('#coList .li');
+  { const o = circleOrders[0]; if (!o || !o.delivery || o.lat !== 17.39 || !o.photo_path.startsWith(circleMembers.find((x) => x.name === 'Ravi Kumar').user_id + '/prescription/') || customerFiles.length !== 1) throw new Error('order ' + JSON.stringify(o)); }
+  await cp.screenshot({ path: path.join(OUT, '31-customer-orders-te.png') });
+  step('customer sent prescription photo + home delivery location → order "new"; photo kept in my files');
+  // emergency
+  await cp.click('[data-cback=chome]'); await cp.click('[data-cgo=cer]'); await cp.waitForSelector('a[href="tel:108"]');
+  await cp.waitForFunction(() => document.querySelector('#erList').textContent.includes('Area Hospital')); await cp.click('#erNear'); await cp.waitForFunction(() => / కి.మీ| km/.test(document.querySelector('#erList').textContent));
+  await cp.click('details summary'); await cp.fill('#plName', 'Lions Blood Bank'); await cp.selectOption('#plKind', 'blood_bank'); await cp.click('#plForm button[type=submit]'); await cp.waitForSelector('.notice.good');
+  if (placesRows.find((x) => x.name === 'Lions Blood Bank').approved) throw new Error('customer place auto-approved');
+  await cp.screenshot({ path: path.join(OUT, '32-customer-er-te.png') });
+  step('emergency: 108/112/102/100/101 call buttons, shop hospital with distance, customer suggestion waits for approval');
+  // files
+  await cp.click('[data-cback=chome]'); await cp.click('[data-cgo=cfiles]'); await cp.click('[data-folder=hospital]'); await cp.fill('#cfTitle', 'Discharge summary');
+  await cp.setInputFiles('#cfFile', { name: 'discharge.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n' + 'x'.repeat(3000)) }); await cp.waitForFunction(() => document.querySelector('#cfList').textContent.includes('Discharge summary'));
+  { const [dl] = await Promise.all([cp.waitForEvent('download'), cp.click('[data-dl]')]); if (!dl.suggestedFilename().startsWith('hospital-Discharge')) throw new Error('file download ' + dl.suggestedFilename()); }
+  step('my files: hospital PDF saved and downloaded');
+  await cp.click('[data-cback=chome]'); await cp.click('[data-cgo=cvideos]'); await cp.waitForSelector('.vbox iframe[src*="youtube-nocookie.com/embed/dQw4w9WgXcQ"]');
+  await cp.click('[data-cback=chome]'); await cp.click('[data-cgo=cmap]'); await cp.waitForSelector('iframe.map'); if (!(await cp.getAttribute('a[href*="google.com/maps/dir"]', 'href')).includes('17.385')) throw new Error('directions');
+  step('customer: shop video plays, shop map + Google Maps directions');
+  // shop handles the order
+  await page.click('[data-nav=business]'); await page.waitForFunction(() => document.querySelector('#orderCount') && document.querySelector('#orderCount').textContent === '1');
+  await page.click('[data-go=sorders]'); await page.waitForSelector('[data-step]'); if (!(await page.textContent('#soList')).includes('Ravi Kumar')) throw new Error('order list');
+  if (!(await page.$('#soList a[href*="google.com/maps/dir/?api=1&destination=17.39,78.49"]'))) throw new Error('delivery directions missing');
+  await shot('33-shop-orders-te');
+  await page.click('[data-step][data-to=accepted]'); await page.waitForFunction(() => document.querySelector('[data-to=ready]'));
+  if (circleOrders[0].status !== 'accepted') throw new Error('status');
+  await cp.click('[data-cback=chome]'); await cp.click('[data-cgo=corders]'); await cp.waitForSelector('#coList .li'); if (await cp.$('[data-cancel]')) throw new Error('accepted order still cancellable');
+  step('shop saw the order (photo, customer, delivery directions) and accepted it; customer sees the new status');
+  { const w = await cp.evaluate(() => document.documentElement.scrollWidth); if (w > 390) throw new Error('customer overflow ' + w); }
+  await cctx.close();
   { const w = await page.evaluate(() => document.documentElement.scrollWidth); if (w > 390) throw new Error('photo buttons overflow ' + w); }
 
   console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'no console errors');
