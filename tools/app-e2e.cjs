@@ -24,6 +24,8 @@ const catalog = [
   { id: 'sku-zifi', brand_name: 'Zifi 200', salt_composition: 'Cefixime 200mg', dosage_form: 'Tab', pack_size: 10, pack_label: '10 Tab', mrp: 109.5, schedule: 'H1', category: 'branded', gst_rate: 5, hsn: null, verified: true },
 ];
 const stock = []; const bills = []; const registerRows = []; const customers = [];
+const watch = []; const staff = []; const salaryMonths = []; const adjustments = [];
+const Salary = require(ROOT + '/lib/salary.js');
 // tiny PostgREST filter: eq / neq / gt / in
 function filterRows(rows, params) {
   return rows.filter((r) => [...params.entries()].every(([k, v]) => {
@@ -53,7 +55,7 @@ async function handle(route) {
     const v = R.validateRegistration({ businessType: body.p_business_type, tradeName: body.p_trade_name, gstin: body.p_gstin, drugLicence1: body.p_drug_licence_1, drugLicence2: body.p_drug_licence_2, phone: body.p_phone, address: body.p_address, gstBilling: body.p_gst_billing, idsNote: body.p_ids_note });
     if (!v.ok) return json(400, { message: Object.values(v.errors)[0], code: '22023' });
     if (businesses.some((b) => b.drug_licence_1 && b.drug_licence_1 === v.value.drugLicence1)) return json(409, { message: 'This drug licence is already registered; contact the help desk', code: '23505' });
-    const b = { id: uuid(), business_type: v.value.businessType, trade_name: v.value.tradeName, gstin: v.value.gstin, state_code: v.value.stateCode, drug_licence_1: v.value.drugLicence1, drug_licence_2: v.value.drugLicence2, phone: v.value.phone, address: v.value.address, gst_billing: v.value.gstBilling, ids_note: v.value.idsNote, status: 'trial', trial_ends_at: new Date(Date.now() + 100 * 86400000).toISOString(), status_reason: null, created_at: new Date().toISOString() };
+    const b = { id: uuid(), business_type: v.value.businessType, trade_name: v.value.tradeName, gstin: v.value.gstin, state_code: v.value.stateCode, drug_licence_1: v.value.drugLicence1, drug_licence_2: v.value.drugLicence2, phone: v.value.phone, address: v.value.address, gst_billing: v.value.gstBilling, ids_note: v.value.idsNote, app_mode: body.p_app_mode || 'full', status: 'trial', trial_ends_at: new Date(Date.now() + 100 * 86400000).toISOString(), status_reason: null, created_at: new Date().toISOString() };
     businesses.push(b); members.push({ business_id: b.id, user_id: u.id, role: 'owner', device_code: '1', active: true }); return json(200, b.id);
   }
   if (p === '/rest/v1/rpc/update_business_ids') {
@@ -64,6 +66,57 @@ async function handle(route) {
   }
   if (p === '/rest/v1/rpc/review_business') { if (!helpdesk.has(u.id)) return json(403, { message: 'Help desk only' }); const b = businesses.find((x) => x.id === body.p_business); b.status = body.p_status; b.status_reason = body.p_reason; return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } }); }
   if (p === '/rest/v1/business_members') { const rows = members.filter((m) => m.user_id === u.id).map((m) => ({ role: m.role, device_code: m.device_code, active: m.active, business: businesses.find((b) => b.id === m.business_id) })); return json(200, rows); }
+  if (p === '/rest/v1/businesses' && req.method() === 'PATCH') {
+    const b = filterRows(businesses, url.searchParams)[0];
+    if (!members.some((m) => m.user_id === u.id && m.business_id === b.id && m.role === 'owner')) return json(403, { message: 'denied' });
+    if (!['full', 'stock'].includes(body.app_mode)) return json(400, { message: 'check constraint', code: '23514' });
+    b.app_mode = body.app_mode; return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
+  }
+  if (p === '/rest/v1/rpc/business_alerts') {
+    const today = Date.now(); const out = [];
+    for (const s of stock.filter((x) => x.business_id === body.p_business && x.stock_units > 0)) {
+      const sku = catalog.find((c) => c.id === s.sku_id); const days = (Date.parse(s.expiry) - today) / 86400000;
+      const base = { sku_id: s.sku_id, brand_name: sku.brand_name, pack_size: sku.pack_size, batch_id: s.id, batch_no: s.batch_no, expiry: s.expiry, stock_units: s.stock_units, last_out: null, received_at: new Date().toISOString() };
+      if (days < 0) out.push({ kind: 'expired', ...base }); else if (days <= (body.p_expiry_days || 90)) out.push({ kind: 'near_expiry', ...base });
+    }
+    for (const w of watch.filter((x) => x.business_id === body.p_business)) {
+      const sku = catalog.find((c) => c.id === w.sku_id); const units = stock.filter((x) => x.business_id === body.p_business && x.sku_id === w.sku_id).reduce((a, x) => a + x.stock_units, 0);
+      if (w.min_units != null && units < w.min_units) out.push({ kind: 'special_low', sku_id: w.sku_id, brand_name: sku.brand_name, pack_size: sku.pack_size, batch_id: null, batch_no: null, expiry: null, stock_units: units, min_units: w.min_units, note: w.note });
+    }
+    return json(200, out);
+  }
+  if (p === '/rest/v1/business_watch') {
+    if (req.method() === 'POST') { if (watch.some((w) => w.business_id === body.business_id && w.sku_id === body.sku_id)) return json(409, { message: 'duplicate', code: '23505' }); watch.push(body); return json(201, null); }
+    if (req.method() === 'PATCH') { Object.assign(filterRows(watch, url.searchParams)[0], body); return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } }); }
+    if (req.method() === 'DELETE') { for (const w of filterRows(watch, url.searchParams)) watch.splice(watch.indexOf(w), 1); return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } }); }
+    return json(200, filterRows(watch, url.searchParams).map((w) => ({ ...w, sku: catalog.find((c) => c.id === w.sku_id) })));
+  }
+  if (p === '/rest/v1/rpc/adjust_stock') {
+    const s = stock.find((x) => x.id === body.p_batch && x.business_id === body.p_business);
+    if (body.p_counted_units < 0) return json(400, { message: 'Counted stock cannot be negative', code: '22023' });
+    adjustments.push({ batch: s.id, diff: body.p_counted_units - s.stock_units, reason: body.p_reason }); s.stock_units = body.p_counted_units; return json(200, null);
+  }
+  if (p === '/rest/v1/rpc/stock_sales_summary') {
+    const rows = {};
+    for (const s of stock.filter((x) => x.business_id === body.p_business)) {
+      const sku = catalog.find((c) => c.id === s.sku_id); const r = rows[s.sku_id] || (rows[s.sku_id] = { sku_id: s.sku_id, brand_name: sku.brand_name, pack_size: sku.pack_size, category: sku.category, opening_units: 0, purchased_units: 0, closing_units: 0, sold_units: 0, billed_units: 0, purchased_cost_paise: 0, sold_mrp_paise: 0, sold_cost_paise: 0, closing_cost_paise: 0, closing_mrp_paise: 0, sold_90d_units: 0 });
+      const sold = s.received - s.stock_units; const per = (v, u) => Math.round(u * v / sku.pack_size);
+      r.purchased_units += s.received; r.closing_units += s.stock_units; r.sold_units += sold; r.sold_90d_units += sold;
+      r.purchased_cost_paise += per(s.cost_paise || 0, s.received); r.sold_mrp_paise += per(s.mrp_paise, sold); r.sold_cost_paise += per(s.cost_paise || 0, sold);
+      r.closing_cost_paise += per(s.cost_paise || 0, s.stock_units); r.closing_mrp_paise += per(s.mrp_paise, s.stock_units);
+    }
+    return json(200, Object.values(rows));
+  }
+  if (p === '/rest/v1/staff') {
+    if (req.method() === 'POST') { staff.push({ id: uuid(), active: true, role_title: null, phone: null, ...body }); return json(201, null); }
+    return json(200, filterRows(staff, url.searchParams));
+  }
+  if (p === '/rest/v1/salary_months') {
+    const calc = (r) => { const c = Salary.calculateSalary({ monthlySalaryPaise: r.monthly_salary_paise, workingDays: Number(r.working_days), presentDays: Number(r.present_days), paidLeaveDays: Number(r.paid_leave_days), additionsPaise: r.additions_paise, deductionsPaise: r.deductions_paise }); return Object.assign(r, { per_day_paise: c.perDayPaise, earned_paise: c.earnedPaise, net_paise: c.netPaise }); };
+    if (req.method() === 'POST') { for (const r of [].concat(body)) { if (salaryMonths.some((x) => x.staff_id === r.staff_id && x.month === r.month)) return json(409, { message: 'duplicate', code: '23505' }); salaryMonths.push(calc({ id: uuid(), paid_on: null, payment_mode: null, ...r })); } return json(201, null); }
+    if (req.method() === 'PATCH') { for (const r of filterRows(salaryMonths, url.searchParams)) calc(Object.assign(r, body)); return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } }); }
+    return json(200, filterRows(salaryMonths, url.searchParams));
+  }
   if (p === '/rest/v1/businesses') { let rows = helpdesk.has(u.id) ? businesses : businesses.filter((b) => members.some((m) => m.user_id === u.id && m.business_id === b.id)); rows = filterRows(rows, url.searchParams); return json(200, rows); }
   if (p === '/rest/v1/sales_bills') {
     if ((url.searchParams.get('select') || '').includes('invoice_number')) return json(200, bills.slice().reverse());
@@ -78,7 +131,7 @@ async function handle(route) {
   if (p === '/rest/v1/rpc/search_medicine_sku') return json(200, catalog.filter((c) => c.brand_name.toLowerCase().includes(body.search_text.toLowerCase())).map((c) => ({ sku_id: c.id, brand_name: c.brand_name })));
   if (p === '/rest/v1/medicine_master') { const rows = filterRows(catalog, url.searchParams); return json(200, (req.headers()['accept'] || '').includes('vnd.pgrst.object') ? rows[0] : rows); }
   if (p === '/rest/v1/rpc/add_medicine') { const id = 'sku-' + uuid(); catalog.push({ id, brand_name: body.p_brand_name, salt_composition: body.p_salt_composition, dosage_form: body.p_dosage_form, pack_size: body.p_pack_size, pack_label: `${body.p_pack_size} ${body.p_dosage_form}`, mrp: body.p_mrp_paise / 100, schedule: body.p_schedule, category: body.p_category, gst_rate: body.p_gst_rate, hsn: null, verified: false }); return json(200, id); }
-  if (p === '/rest/v1/rpc/receive_stock') { const b = { id: uuid(), business_id: body.p_business, sku_id: body.p_sku, batch_no: body.p_batch_no, expiry: body.p_expiry, mrp_paise: body.p_mrp_paise, cost_paise: body.p_cost_paise, stock_units: body.p_units, gst_rate: body.p_gst_rate }; stock.push(b); return json(200, b.id); }
+  if (p === '/rest/v1/rpc/receive_stock') { const b = { id: uuid(), business_id: body.p_business, sku_id: body.p_sku, batch_no: body.p_batch_no, expiry: body.p_expiry, mrp_paise: body.p_mrp_paise, cost_paise: body.p_cost_paise, stock_units: body.p_units, received: body.p_units, gst_rate: body.p_gst_rate }; stock.push(b); return json(200, b.id); }
   if (p === '/rest/v1/rpc/next_invoice_sequence') return json(200, bills.length + 1);
   if (p === '/rest/v1/customers') {
     if (req.method() === 'POST') { const c = { id: uuid(), ...body }; customers.push(c); return json(201, { id: c.id }); }
@@ -96,11 +149,12 @@ async function handle(route) {
   return json(404, { message: 'unmocked ' + p });
 }
 
+const errorsRef = [];
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
-  const errors = [];
+  const errors = errorsRef;
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   await page.route('https://xeedfxkxecegmkxuqpti.supabase.co/**', handle);
@@ -204,6 +258,53 @@ async function handle(route) {
   if (!(await page.textContent('pre.receipt')).includes('DUPLICATE')) throw new Error('reprint not marked duplicate'); step('reprint from history is marked DUPLICATE COPY');
   await page.click('[data-back=history]'); await page.click('[data-back=business]'); await page.click('[data-go=stock]'); await page.waitForSelector('#stockList .card');
   await shot('8-stock'); step('stock list shows ' + (await page.$$('#stockList .card')).length + ' batches');
+  // count a batch on the shelf: Dolo 144 -> 9 strips + 3 loose = 138 (6 sold outside the app)
+  const dolo = stock.find((x) => x.sku_id === 'sku-dolo');
+  const before = dolo.stock_units; const target = before - 6;
+  await page.click(`[data-count="${dolo.id}"]`); await page.fill('[data-countform] [data-cp]', String(Math.trunc(target / 15))); await page.fill('[data-countform] [data-cl]', String(target % 15));
+  await page.selectOption('[data-countform] [data-cr]', 'sale'); await page.click('[data-countform] [data-cs]'); await page.waitForSelector('.notice.good');
+  if (dolo.stock_units !== target || adjustments[0].diff !== -6 || adjustments[0].reason !== 'sale') throw new Error('count wrong ' + JSON.stringify(adjustments)); step(`stock count: Dolo ${before} -> ${target}, 6 tablets "sold outside", ledger diff -6`);
+  await page.click('[data-back=business]'); await page.waitForSelector('.menu');
+
+  // alerts: near-expiry batch + a special product below its minimum
+  stock.push({ id: uuid(), business_id: dolo.business_id, sku_id: 'sku-zifi', batch_no: 'OLD9', expiry: new Date(Date.now() + 20 * 86400000).toISOString().slice(0, 10), mrp_paise: 10950, cost_paise: 8000, stock_units: 20, received: 20 });
+  await page.click('[data-go=alerts]'); await page.waitForSelector('#alertList .card');
+  if (!(await page.textContent('#alertList')).includes('OLD9')) throw new Error('near expiry missing'); step('expiry alert: Zifi batch OLD9 expiring in ~20 days');
+  await page.click('[data-atab=special]'); await page.click('#addSpecialBtn'); await page.fill('#addSpecialBox input', 'Dolo'); await page.click('#addSpecialBox .result');
+  await page.fill('#spMin', '20'); await page.fill('#spNote', 'Fever season'); await page.click('#spSave');
+  await page.waitForFunction(() => document.querySelector('#alertList') && document.querySelector('#alertList').textContent.includes('Fever season'));
+  if (watch[0].min_units !== 300) throw new Error('min units ' + watch[0].min_units);
+  if (!(await page.textContent('#alertList')).match(/Below minimum|కనీసం కంటే/)) throw new Error('low not flagged'); await shot('11-alerts-special'); step(`special product Dolo min 20 strips (300 tabs) -> flagged low at ${target}`);
+  await page.click('[data-unwatch]'); await page.waitForFunction(() => !document.querySelector('[data-unwatch]')); if (watch.length) throw new Error('not removed'); step('special product removed');
+  await page.click('[data-back=business]');
+
+  // stock & sales summary
+  await page.click('[data-go=summary]'); await page.waitForSelector('#sumSales');
+  if (!(await page.textContent('#sumBody')).includes('Opening stock + Purchases')) throw new Error('formula missing');
+  const soldU = 150 - target; const soldLabel = soldU % 15 ? `Sold ${Math.trunc(soldU / 15)} + ${soldU % 15} Loose` : `Sold ${soldU / 15}`;
+  const doloCard = await page.textContent('#sumBody'); if (!doloCard.includes(soldLabel)) throw new Error('dolo sold wrong: ' + soldLabel + ' | ' + doloCard.replace(/\s+/g, ' ').slice(300, 1400));
+  await shot('12-summary'); step(`summary: formula shown, Dolo 150 bought − ${target} closing = ${soldU} sold; sales ` + (await page.textContent('#sumSales')));
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#csvBtn')]);
+  const csv = fs.readFileSync(await dl.path(), 'utf8'); if (!csv.includes(`Dolo 650,15,0,150,${target},${soldU}`)) throw new Error('csv ' + csv.slice(0, 300)); step('CSV download has the per-medicine rows');
+  await page.click('[data-back=business]');
+
+  // staff attendance + salary
+  await page.click('[data-go=staff]'); await page.waitForSelector('#nsOpen'); await page.click('#nsOpen');
+  await page.fill('#nsName', 'Ramesh'); await page.fill('#nsSalary', '12000'); await page.click('#nsSave'); await page.waitForSelector('[data-staff]');
+  await page.click('#nsOpen'); await page.fill('#nsName', 'Sita'); await page.fill('#nsSalary', '9000'); await page.click('#nsSave'); await page.waitForFunction(() => document.querySelectorAll('[data-staff]').length === 2);
+  await page.fill('#stWd', '26');
+  await page.click('details summary'); await page.fill('#pasteBox', 'Name, Present, Leave, Bonus, Advance\nramesh, 24, 1, 500, 2000\nSita, 25.5\nGopal, 20');
+  await page.click('#pasteBtn'); if (!(await page.textContent('#pasteErr')).includes('Gopal')) throw new Error('unknown name not reported');
+  const total = await page.textContent('#totalNet');
+  // Ramesh: 12000/26 = 461.54/day, 25 days -> 11538.46 +500 -2000 = 10038.46 ; Sita: 9000*25.5/26 = 8826.92
+  if (total !== '₹18,865.38') throw new Error('total ' + total); step('pasted register -> Ramesh ₹10,038.46 + Sita ₹8,826.92 = ' + total + ' (Gopal flagged)');
+  await page.click('#stSave'); await page.waitForSelector('[data-slip]');
+  if (salaryMonths.length !== 2 || salaryMonths[0].source !== 'other_system') throw new Error('salary rows ' + JSON.stringify(salaryMonths));
+  await page.fill(`[data-staff="${salaryMonths[1].staff_id}"] [data-f=present]`, '26'); await page.evaluate(() => document.querySelectorAll('.notice.good').forEach((e) => e.remove())); await page.click('#stSave'); await page.waitForSelector('.notice.good');
+  if (salaryMonths.length !== 2 || salaryMonths[1].net_paise !== 900000) throw new Error('update failed ' + JSON.stringify(salaryMonths[1])); step('saved, then corrected Sita to 26 days -> updated in place, no duplicate');
+  await page.click(`[data-slip="${salaryMonths[0].staff_id}"]`); await page.waitForSelector('[data-staff] pre.receipt');
+  if (!(await page.textContent('[data-staff] pre.receipt')).includes('10,038.46')) throw new Error('payslip'); await shot('13-salary'); step('payslip shows net ₹10,038.46');
+  await page.click('[data-pay]'); await page.waitForFunction(() => document.querySelectorAll('[data-pay]').length === 1); if (!salaryMonths.some((r) => r.paid_on)) throw new Error('not paid'); step('marked paid');
   await page.click('[data-back=business]'); await page.waitForSelector('.menu');
 
   // ---- phone OTP user: pharmacy with no GSTIN / licence yet ----
@@ -217,8 +318,10 @@ async function handle(route) {
   await page.waitForSelector('#regForm'); step('OTP login -> registration');
   await page.fill('#tradeName', 'Lakshmi Medical Hall'); await page.fill('#phone', '9123456780'); await page.fill('#address', 'Bus stand road, Siddipet, Telangana');
   await page.fill('#idsNote', 'Drug licence renewal pending, will add next week');
+  await page.check('input[name=appMode][value=stock]');
   await page.click('#regForm button[type=submit]');
   await page.waitForSelector('#idsBtn'); if (!(await page.textContent('.notice.info')).includes('100 days left')) throw new Error('trial days not shown');
+  if (await page.$('[data-go=bill]') || !(await page.$('[data-go=alerts]'))) throw new Error('stock-only menu wrong'); step('"stock + alerts only" shop: no billing button, purchase/stock/alerts/summary shown');
   await shot('10-trial-no-licence'); step('pharmacy registered without GSTIN/licence: trial + "add later" reminder with note');
   await page.click('#idsBtn'); await page.waitForSelector('#idsForm');
   await page.fill('#drugLicence1', 'ABC'); await page.click('#idsForm button[type=submit]');
@@ -227,6 +330,8 @@ async function handle(route) {
   await page.waitForSelector('.notice.good'); if (await page.$('#idsBtn')) throw new Error('reminder still shown');
   const lak = businesses.find((b) => b.trade_name === 'Lakshmi Medical Hall'); if (lak.drug_licence_1 !== 'TS/SDP/2025-777' || lak.ids_note !== null) throw new Error('ids not saved');
   step('licence added later from the shop screen');
+  await page.click('[data-go=settings]'); await page.check('input[name=mode][value=full]'); await page.click('#modeSave'); await page.waitForSelector('[data-go=bill]');
+  if (lak.app_mode !== 'full') throw new Error('mode not saved'); step('owner switched the shop to full billing from Settings');
   // trial over -> billing closed
   lak.trial_ends_at = new Date(Date.now() - 86400000).toISOString(); await page.reload(); await page.waitForSelector('.notice.error');
   if (await page.$('[data-go=bill]')) throw new Error('billing open after trial'); step('trial ended -> billing closed, help desk message');
@@ -241,4 +346,4 @@ async function handle(route) {
 
   console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'no console errors');
   await browser.close(); server.close();
-})().catch((e) => { console.error('FAILED:', e.message); process.exit(1); });
+})().catch((e) => { console.error('FAILED:', e.message); console.error(errorsRef.join('\n')); process.exit(1); });

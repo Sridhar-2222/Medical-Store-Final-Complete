@@ -106,6 +106,8 @@
 <script src="config.js"></script>
 <script src="vendor/billing-engine.js"></script>
 <script src="billing.js"></script>
+<script src="../lib/salary.js"></script>
+<script src="manage.js"></script>
 <script>
 'use strict';
 
@@ -165,7 +167,7 @@ const TEXT = {
   },
 };
 
-for (const l of ['te', 'en']) Object.assign(TEXT[l], BILL_TEXT[l]);
+for (const l of ['te', 'en']) Object.assign(TEXT[l], BILL_TEXT[l], MANAGE_TEXT[l]);
 let lang = localStorage.getItem('bharose_lang') || 'te';
 const t = (k) => (TEXT[lang] && TEXT[lang][k]) || TEXT.en[k] || k;
 
@@ -261,6 +263,10 @@ function render() {
   if (state.selected && state.view === 'history') return renderHistory();
   if (state.selected && state.view === 'receipt') return renderReceiptView();
   if (state.selected && state.view === 'ids') return renderIds();
+  if (state.selected && state.view === 'alerts') return renderAlerts();
+  if (state.selected && state.view === 'summary') return renderSummary();
+  if (state.selected && state.view === 'staff') return renderStaff();
+  if (state.selected && state.view === 'settings') return renderSettings();
   if (state.view === 'business' && state.selected) return renderBusiness();
   return renderHome();
 }
@@ -428,6 +434,10 @@ function renderRegister() {
         <textarea id="address" rows="3" maxlength="300" autocomplete="street-address"></textarea>
         <div class="err" data-err="address"></div>
         <label class="check"><input type="checkbox" id="gstBilling"><span>${esc(t('gstBilling'))}</span></label>
+        <fieldset class="card slim" style="margin-top:12px"><legend><b>${esc(t('modeLabel'))}</b></legend>
+          <label class="check"><input type="radio" name="appMode" value="full" checked><span>${esc(t('modeFull'))}</span></label>
+          <label class="check"><input type="radio" name="appMode" value="stock"><span>${esc(t('modeStock'))}<br><span class="muted">${esc(t('modeStockHint'))}</span></span></label>
+        </fieldset>
         <div class="err" id="regErr"></div>
         <button class="btn" type="submit">${esc(t('submitRegistration'))}</button>
       </form>
@@ -445,7 +455,7 @@ function renderRegister() {
   syncType();
   // Clear a field's red message as soon as the chemist edits it.
   app.querySelectorAll('#regForm input, #regForm textarea, #regForm select').forEach((el) => el.addEventListener('input', () => {
-    const errEl = app.querySelector(`[data-err=${el.id}]`);
+    const errEl = el.id ? app.querySelector(`[data-err=${el.id}]`) : null;
     if (errEl && el.id !== 'gstin') errEl.textContent = '';
     $('regErr').textContent = '';
   }));
@@ -495,7 +505,7 @@ function renderRegister() {
       const { data, error } = await db.rpc('register_business', {
         p_business_type: x.businessType, p_trade_name: x.tradeName, p_gstin: x.gstin ?? '', p_drug_licence_1: x.drugLicence1 ?? '',
         p_drug_licence_2: x.drugLicence2 ?? '', p_phone: x.phone, p_address: x.address, p_gst_billing: x.gstBilling,
-        p_ids_note: x.idsNote,
+        p_ids_note: x.idsNote, p_app_mode: (app.querySelector('input[name=appMode]:checked') || {}).value || 'full',
       });
       if (error) throw error;
       await loadMemberships();
@@ -547,6 +557,7 @@ async function renderBusiness() {
   const m = state.memberships.find((x) => x.business.id === state.selected);
   if (!m) { state.view = 'home'; return render(); }
   const b = m.business;
+  const stockMode = b.app_mode === 'stock';
   const multi = state.memberships.length > 1 || state.isHelpdesk;
   let body = '';
   const days = trialDaysLeft(b);
@@ -560,17 +571,22 @@ async function renderBusiness() {
   else body = `
     <div class="notice ${b.status === 'trial' ? 'info' : 'good'}">${esc(b.status === 'trial' ? t('trialMsg').replace('{n}', days) : t('approvedMsg'))}</div>
     <div class="stats" id="stats">
-      <div class="stat"><b id="stBills">…</b><span>${esc(t('todayBills'))}</span></div>
-      <div class="stat"><b id="stSales">…</b><span>${esc(t('todaySales'))}</span></div>
+      ${stockMode ? `<div class="stat"><b id="stAlerts">…</b><span>${esc(t('alerts'))}</span></div>` : `<div class="stat"><b id="stBills">…</b><span>${esc(t('todayBills'))}</span></div>
+      <div class="stat"><b id="stSales">…</b><span>${esc(t('todaySales'))}</span></div>`}
       <div class="stat"><b id="stBatches">…</b><span>${esc(t('batches'))}</span></div>
       <div class="stat"><b>${esc(t('r_' + m.role))}</b><span>${esc(t('role'))}</span></div>
     </div>
     ${pendingBills().filter((p) => p.businessId === b.id).length ? `<div class="notice warn" style="margin-top:14px">${esc(t('pendingSync'))} ${pendingBills().filter((p) => p.businessId === b.id).length}</div>` : ''}
+    ${stockMode ? `<div class="notice info" style="margin-top:14px">${esc(t('modeStock'))}</div>` : ''}
     <div class="menu">
-      <button class="btn" type="button" data-go="bill">🧾 ${esc(t('newBill'))}</button>
-      <button class="btn secondary" type="button" data-go="stockin">📦 ${esc(t('purchaseBill'))}</button>
+      ${stockMode ? '' : `<button class="btn" type="button" data-go="bill">🧾 ${esc(t('newBill'))}</button>`}
+      <button class="btn ${stockMode ? '' : 'secondary'}" type="button" data-go="stockin">📦 ${esc(t('purchaseBill'))}</button>
       <button class="btn secondary" type="button" data-go="stock">💊 ${esc(t('stock'))}</button>
-      <button class="btn secondary" type="button" data-go="history">📚 ${esc(t('history'))}</button>
+      <button class="btn secondary" type="button" data-go="alerts">🔔 ${esc(t('alerts'))} <span id="alertCount"></span></button>
+      <button class="btn secondary" type="button" data-go="summary">📊 ${esc(t('summary'))}</button>
+      ${stockMode ? '' : `<button class="btn secondary" type="button" data-go="history">📚 ${esc(t('history'))}</button>`}
+      ${m.role === 'owner' ? `<button class="btn secondary" type="button" data-go="staff">👥 ${esc(t('staffSalary'))}</button>
+      <button class="btn secondary" type="button" data-go="settings">⚙ ${esc(t('settings'))}</button>` : ''}
     </div>`;
   app.innerHTML = `
     ${flashHtml()}
@@ -604,12 +620,18 @@ async function renderBusiness() {
   }));
   if (canBill(b)) {
     const today = todayIST();
-    const [bills, batches] = await Promise.all([
-      db.from('sales_bills').select('payable_paise').eq('business_id', b.id).eq('business_date', today).eq('verified', true),
+    const [bills, batches, alerts] = await Promise.all([
+      stockMode ? { data: [] } : db.from('sales_bills').select('payable_paise').eq('business_id', b.id).eq('business_date', today).eq('verified', true),
       db.from('stock_batches').select('id', { count: 'exact', head: true }).eq('business_id', b.id),
+      db.rpc('business_alerts', { p_business: b.id }),
     ]);
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-    if (!bills.error) {
+    if (!alerts.error) {
+      const n = (alerts.data || []).length;
+      set('stAlerts', String(n));
+      set('alertCount', n ? `(${n})` : '');
+    }
+    if (!bills.error && !stockMode) {
       set('stBills', String(bills.data.length));
       set('stSales', rupees(bills.data.reduce((s, r) => s + r.payable_paise, 0)));
     }
