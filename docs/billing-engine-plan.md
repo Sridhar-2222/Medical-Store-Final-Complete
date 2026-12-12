@@ -50,15 +50,32 @@ rounded once per line (Rs 35.00 strip of 15, 7 tablets = Rs 16.33).
 | Every bill retrievable and reprintable | The frozen bill is stored as is; a reprint renders the same object. |
 | Minimal typing | Search plus suggested batch plus default rate (MRP) plus default quantity; staff only taps. |
 
-## Decisions the owner should confirm
+## Owner decisions (confirmed 2026-12-12)
 
-1. **Rounding.** Bills round to the nearest rupee, so the demo's Rs 121.95 becomes Rs 122.00 with a round-off of +0.05. This can be turned off.
-2. **Composition dealers.** Many small chemists are on the GST composition scheme and must issue a
-   *bill of supply* without GST. Each pharmacy's tax mode is set once at registration.
-3. **Discount limit.** Set a maximum staff discount (for example 15%). Higher discounts warn, and later they can need owner approval.
-4. **Schedule H1 / X.** These bills need a patient name and the prescriber's name and address in the register (`missingRegisterFields`).
-5. **GST rates per product** come from the catalog (most medicines are 5% since the 2025 GST revision; confirm per HSN with the CA).
-6. **E-invoicing** (IRN) applies only above Rs 5 crore turnover for B2B sales. It isn't needed for counter sales.
+1. **Rounding:** bills round to the nearest rupee.
+2. **Tax mode:** bill of supply (composition) by default. A chemist who asks for GST billing gets
+   tax invoices (`pharmacySettings({ gstBilling: true })`). Composition receipts print the required
+   declaration "Composition taxable person, not eligible to collect tax on supplies".
+3. **Automatic discount, 10 / 15 / 20%** by patient profile and product (`DEFAULT_DISCOUNT_RULES`, editable per pharmacy):
+
+   | Patient profile \ product | Branded | Generic | OTC / surgical |
+   |---|---|---|---|
+   | Walk-in | 10 | 20 | 10 |
+   | Regular, chronic, senior | 15 | 20 | 10 |
+   | Special (across all products) | 20 | 20 | 20 |
+
+   The automatic discount steps down (20, then 15, 10, 0) if it would sell below batch cost. A discount typed by staff overrides the rule.
+4. **Schedule H1 / X register is mandatory.** The bill can't be finished without the patient name and the prescriber's
+   name and address. These items can't go on handwritten estimates. Register entries are returned apart from the bill,
+   for a restricted table that never reaches AI.
+5. **GST 5% default** on sales lines (and on purchase lines) unless the product has its own rate.
+6. **Printer:** 58 mm and 80 mm receipt layout plus ESC/POS bytes (`receipt.js`). Reprints say "DUPLICATE COPY".
+7. **Handmade bills:** entered the same day as estimates and closed into a dated end-of-day
+   consolidated entry (`daybook.consolidateDay`, not for GST filing). Before handing books to the auditor or filing GST,
+   `daybook.reconcilePeriod` compares stock movement (opening + purchases - closing) with recorded
+   sales per product. The chemist then fixes the gaps, so the figures handed over are solid.
+   Handmade bills of Rs 200 or more are flagged for item-wise entry. No back-dated invoices are ever generated.
+8. **E-invoicing** (IRN) applies only above Rs 5 crore turnover for B2B sales. It isn't needed for counter sales.
 
 ## Phases
 
