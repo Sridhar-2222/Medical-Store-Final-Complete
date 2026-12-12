@@ -8,7 +8,7 @@ const PHOTO_MAX_BYTES = 4 * 1024 * 1024;
 
 const PHOTO_TEXT = {
   te: {
-    h_rx: 'ప్రిస్క్రిప్షన్ ఫోటోలు', h_pbill: 'కొనుగోలు బిల్లు ఫోటోలు', r_pbill: 'బిల్లు ఫోటో / PDF',
+    h_rx: 'ప్రిస్క్రిప్షన్ ఫోటోలు', h_pbill: 'కొనుగోలు బిల్లు ఫోటోలు', r_pbill: 'బిల్లు ఫోటో / PDF', r_aiBill: 'AI తో బిల్లు ఎక్కించండి',
     takePhoto: '📷 ఫోటో తీయండి', pickFile: '📷 ఫోటో / PDF', patient: 'రోగి', choosePatient: 'రోగి పేరు / ఫోన్',
     readRx: '📖 మందులు చదివించండి', reading: 'చదువుతోంది…', readAgain: 'మళ్లీ చదివించండి', toBill: '🧾 బిల్లులో వేయండి',
     st_auto: '✓', st_review: '?', st_manual: '✎', openPdf: 'PDF తెరవండి', delete: 'తీసేయండి', photoSaved: 'ఫోటో సేవ్ అయింది',
@@ -20,7 +20,7 @@ const PHOTO_TEXT = {
     asRx: '📄 ప్రిస్క్రిప్షన్', asPbill: '🧾 కొనుగోలు బిల్లు', discard: '✕ వద్దు',
   },
   en: {
-    h_rx: 'Prescription photos', h_pbill: 'Purchase bill photos', r_pbill: 'Bill photo / PDF',
+    h_rx: 'Prescription photos', h_pbill: 'Purchase bill photos', r_pbill: 'Bill photo / PDF', r_aiBill: 'Stock in from bill photo (AI)',
     takePhoto: '📷 Take photo', pickFile: '📷 Photo / PDF', patient: 'Patient', choosePatient: 'Patient name / phone',
     readRx: '📖 Read medicines', reading: 'Reading…', readAgain: 'Read again', toBill: '🧾 Put on bill',
     st_auto: '✓', st_review: '?', st_manual: '✎', openPdf: 'Open PDF', delete: 'Delete', photoSaved: 'Photo saved',

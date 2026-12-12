@@ -630,6 +630,11 @@ const errorsRef = [];
     await page.click('#pbSave'); await page.waitForSelector('#pbCheck');
     if (stock.length !== stockBefore + 3 || money.slice(moneyBefore).filter((x) => x.kind === 'distributor_bill').length !== 1) throw new Error('duplicate stocked');
     step('same invoice read again: "already stocked" shown, nothing ticked, nothing added');
+    await page.click('[data-nav=business]'); await page.click('[data-go=accounts]'); await page.click('[data-go=ddues]'); await page.waitForSelector('#ddList .card');
+    await page.click('[data-go=pbills]'); await page.waitForSelector('#phList');
+    if (!(await page.textContent('h2')).includes('కొనుగోలు బిల్లు')) throw new Error('ai bill button went to ' + await page.textContent('h2'));
+    await page.click('[data-back=ddues]'); await page.waitForSelector('#ddList');
+    step('distributors page: "📖 AI తో బిల్లు ఎక్కించండి" opens purchase bill upload; back returns');
   }
 
   // ---- Customer circle ----
