@@ -10,7 +10,7 @@ const MANAGE_TEXT = {
     modeFull: 'బిల్లింగ్ + స్టాక్ (పూర్తి)', modeStock: 'స్టాక్ + అలర్ట్స్ మాత్రమే (బిల్లింగ్ లేకుండా)', modeLabel: 'యాప్ ఎలా వాడతారు?',
     modeStockHint: 'కొనుగోలు ఎంట్రీ, స్టాక్, expiry / ప్రత్యేక / కదలని మందుల అలర్ట్స్, అమ్మకాల లెక్క. బిల్లులు ఇక్కడ వేయరు.',
     modeSaved: 'యాప్ విధానం మార్చబడింది', billingOff: 'ఈ షాప్ "స్టాక్ మాత్రమే" విధానంలో ఉంది. బిల్లింగ్ కావాలంటే సెట్టింగ్‌లలో మార్చండి.',
-    tabExpiry: 'Expiry', tabSpecial: 'ప్రత్యేక మందులు', tabNonMoving: 'కదలని స్టాక్', within: 'లోపు', days: 'రోజులు',
+    tabExpiry: 'Expiry', tabSpecial: 'ప్రత్యేక', tabNonMoving: 'కదలని', within: 'లోపు', days: 'రోజులు',
     noAlerts: 'అలర్ట్స్ ఏమీ లేవు. 👍', expiredOn: 'Expiry అయింది', expiresIn: 'Expiry కి', daysLeft: 'రోజులు మిగిలి',
     noMoveSince: 'చివరి కదలిక', neverMoved: 'కొన్నప్పటి నుండి ఒక్కటీ పోలేదు', lowStock: 'కనీసం కంటే తక్కువ', minimum: 'కనీసం',
     addSpecial: '+ ప్రత్యేక మందు చేర్చండి', specialHint: 'మీరు ఎప్పుడూ గమనించాల్సిన మందులు: ఫ్రిజ్ మందులు, ఖరీదైనవి, రెగ్యులర్ కస్టమర్ల మందులు, H1.',
@@ -38,7 +38,7 @@ const MANAGE_TEXT = {
     modeFull: 'Billing + stock (full)', modeStock: 'Stock + alerts only (no billing)', modeLabel: 'How will you use the app?',
     modeStockHint: 'Purchase entry, stock, expiry / special / non-moving alerts, sales summary. No bills are made here.',
     modeSaved: 'App mode changed', billingOff: 'This shop uses "stock only". Turn billing on in Settings.',
-    tabExpiry: 'Expiry', tabSpecial: 'Special products', tabNonMoving: 'Non-moving', within: 'within', days: 'days',
+    tabExpiry: 'Expiry', tabSpecial: 'Special', tabNonMoving: 'Non-moving', within: 'within', days: 'days',
     noAlerts: 'No alerts. 👍', expiredOn: 'Expired', expiresIn: 'Expires in', daysLeft: 'days left',
     noMoveSince: 'Last movement', neverMoved: 'Nothing went out since purchase', lowStock: 'Below minimum', minimum: 'Minimum',
     addSpecial: '+ Add a special product', specialHint: 'Products you always watch: fridge items, costly ones, regular customers\' medicines, H1.',
@@ -96,13 +96,15 @@ async function renderAlerts() {
     ${backButton('business')}
     <h2>${esc(t('alerts'))}</h2>
     <div class="tabs">
-      ${['expiry', 'special', 'nonmoving'].map((k) => `<button type="button" data-atab="${k}" class="${a.tab === k ? 'active' : ''}">${esc(t({ expiry: 'tabExpiry', special: 'tabSpecial', nonmoving: 'tabNonMoving' }[k]))} <span id="cnt_${k}"></span></button>`).join('')}
+      ${['expiry', 'low', 'excess', 'nonmoving', 'special'].map((k) => `<button type="button" data-atab="${k}" class="${a.tab === k ? 'active' : ''}">${esc(t({ expiry: 'tabExpiry', low: 't_low', excess: 't_excess', special: 'tabSpecial', nonmoving: 'tabNonMoving' }[k]))} <span id="cnt_${k}"></span></button>`).join('')}
     </div>
     ${a.tab === 'expiry' ? `<div class="seg">${[30, 60, 90].map((d) => `<button type="button" data-ed="${d}" class="${a.expiryDays === d ? 'active' : ''}">${d} ${esc(t('days'))}</button>`).join('')}</div>` : ''}
     ${a.tab === 'nonmoving' ? `<div class="seg">${[60, 90, 180].map((d) => `<button type="button" data-md="${d}" class="${a.moveDays === d ? 'active' : ''}">${d} ${esc(t('days'))}</button>`).join('')}</div>` : ''}
     ${a.tab === 'special' ? `<div class="card" id="addSpecialBox"><button type="button" class="linkbtn" id="addSpecialBtn">${esc(t('addSpecial'))}</button></div>` : ''}
-    <div id="alertList"><p class="muted">${esc(t('loading'))}</p></div>`;
+    <div id="alertList"><p class="muted">${esc(t('loading'))}</p></div>
+    ${navBar('stockhub')}`;
   wireBack();
+  wireNav();
   app.querySelectorAll('[data-atab]').forEach((el) => el.addEventListener('click', () => { a.tab = el.dataset.atab; renderAlerts(); }));
   app.querySelectorAll('[data-ed]').forEach((el) => el.addEventListener('click', () => { a.expiryDays = Number(el.dataset.ed); renderAlerts(); }));
   app.querySelectorAll('[data-md]').forEach((el) => el.addEventListener('click', () => { a.moveDays = Number(el.dataset.md); renderAlerts(); }));
@@ -132,6 +134,31 @@ async function renderAlerts() {
       <div>${extra.line || ''}</div>
     </div>`;
   let html = '';
+  if (a.tab === 'low' || a.tab === 'excess') {
+    const le = await lowAndExcess(ctx.b.id);
+    if (le.error) { list.innerHTML = `<div class="notice error">${esc(friendlyError(le.error))}</div>`; return; }
+    setCnt('low', le.low.length);
+    setCnt('excess', le.excess.length);
+    if (a.tab === 'low') {
+      html = le.low.map((r) => `<div class="card slim">
+        <div class="line-top"><b>${esc(r.brand_name)}</b><b class="warn">+${r.a.orderPacks}</b></div>
+        <div class="muted">${esc(t('stockNow'))} ${esc(packsOf(r.closing_units, r.pack_size))} · 30d ${esc(packsOf(Math.round(r.a.monthly), r.pack_size))}</div>
+        <button type="button" class="linkbtn" data-short="${esc(r.sku_id)}">${esc(t('toShortage'))} →</button>
+      </div>`).join('');
+    } else {
+      html = le.excess.map((r) => `<div class="card slim">
+        <div class="line-top"><b>${esc(r.brand_name)}</b><b class="out">${r.a.cover === null ? '∞' : r.a.cover + ' ' + esc(t('days'))}</b></div>
+        <div class="muted">${esc(t('stockNow'))} ${esc(packsOf(r.closing_units, r.pack_size))} · 30d ${esc(packsOf(Math.round(r.a.monthly), r.pack_size))}</div>
+      </div>`).join('');
+    }
+    list.innerHTML = html || `<p class="muted">${esc(t('noAlerts'))}</p>`;
+    list.querySelectorAll('[data-short]').forEach((el) => el.addEventListener('click', async () => {
+      const r = le.low.find((x) => x.sku_id === el.dataset.short);
+      const { error } = await db.from('shortage_items').insert({ business_id: ctx.b.id, sku_id: r.sku_id, name: r.brand_name, qty: r.a.orderPacks, source: 'low' });
+      el.outerHTML = error ? `<span class="warn-text">${esc(friendlyError(error))}</span>` : `<span class="in">✓ ${esc(t('addedShort'))}</span>`;
+    }));
+    return;
+  }
   if (a.tab === 'expiry') {
     html = expiry.map((r) => {
       const left = daysBetween(today, r.expiry);
