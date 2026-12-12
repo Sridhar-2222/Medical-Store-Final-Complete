@@ -157,6 +157,8 @@ function renderMore() {
     ${owner ? hrow('staff', '👥', 'staffSalary') : ''}
     ${owner ? hrow('settings', '⚙️', 'settings') : ''}
     ${owner ? hrow('ids', '🪪', 'r_licence', !ctx.b.gstin || !ctx.b.drug_licence_1 ? '<span class="cnt">!</span>' : '') : ''}
+    ${hrow('scircle', '🤝', 's_circle')}
+    ${state.circles && state.circles.length ? hrow('chome', '👤', 'customerAppRow') : ''}
     ${hrow('register', '🏪', 'addBusiness')}
     <button type="button" class="hrow" id="moreLogout"><span class="i">🚪</span><b>${esc(t('logoutRow'))}</b><span class="ch">›</span></button>
     ${navBar('more')}`;

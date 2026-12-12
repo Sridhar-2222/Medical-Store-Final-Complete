@@ -125,6 +125,18 @@
   .row2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
   .row2 .btn { margin:0; }
   .dropshade { position:fixed; inset:0; z-index:50; display:flex; align-items:center; justify-content:center; background:rgba(16,41,26,.85); border:3px dashed var(--accentText); color:var(--accentText); font-size:24px; font-weight:700; pointer-events:none; }
+  .seg { display:flex; gap:14px; margin:8px 0; }
+  .sos { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; }
+  .sos .btn { margin:0; text-decoration:none; text-align:center; font-size:14px; }
+  .sos .btn b { font-size:20px; display:block; }
+  iframe.map { width:100%; height:240px; border:1px solid var(--line); border-radius:12px; background:#fff; margin:6px 0; }
+  .vbox { position:relative; padding-top:56.25%; border-radius:12px; overflow:hidden; background:#000; }
+  .vbox iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+  .vcard video { width:100%; border-radius:12px; background:#000; }
+  img.mini { width:44px; height:44px; object-fit:cover; border-radius:8px; }
+  .thumb.sel { outline:3px solid var(--accentText); }
+  .tacts { display:flex; gap:6px; justify-content:center; }
+  .row2 a.btn { text-decoration:none; text-align:center; display:flex; align-items:center; justify-content:center; }
   .row3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; }
   .row3 .btn { margin:0; display:flex; align-items:center; justify-content:center; text-align:center; padding-left:4px; padding-right:4px; font-size:15px; }
   .hrow { display:flex; align-items:center; gap:12px; width:100%; text-align:left; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:15px 14px; margin-bottom:8px; color:var(--text); font-family:inherit; font-size:16px; cursor:pointer; position:relative; }
@@ -188,6 +200,7 @@
 <script src="manage.js"></script>
 <script src="hub.js"></script>
 <script src="photos.js"></script>
+<script src="circle.js"></script>
 <script>
 'use strict';
 
@@ -247,7 +260,7 @@ const TEXT = {
   },
 };
 
-for (const l of ['te', 'en']) Object.assign(TEXT[l], BILL_TEXT[l], MANAGE_TEXT[l], HUB_TEXT[l], PHOTO_TEXT[l]);
+for (const l of ['te', 'en']) Object.assign(TEXT[l], BILL_TEXT[l], MANAGE_TEXT[l], HUB_TEXT[l], PHOTO_TEXT[l], CIRCLE_TEXT[l]);
 let lang = localStorage.getItem('bharose_lang') || 'te';
 const t = (k) => (TEXT[lang] && TEXT[lang][k]) || TEXT.en[k] || k;
 
@@ -288,7 +301,7 @@ function friendlyError(err) {
 const cfg = window.BHAROSE_CONFIG;
 const db = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true } });
 const R = window.Registration;
-const state = { session: null, memberships: [], isHelpdesk: false, view: 'home', selected: null, authTab: 'otp', helpdeskTab: 'pending', flash: null, inbox: [], pendingFile: null };
+const state = { session: null, memberships: [], isHelpdesk: false, view: 'home', selected: null, authTab: 'otp', helpdeskTab: 'pending', flash: null, inbox: [], pendingFile: null, circles: [], circleShop: null, joinId: null };
 const app = document.getElementById('app');
 
 function applyStaticText() {
@@ -359,7 +372,13 @@ function render() {
   applyStaticText();
   if (!state.session) return renderAuth();
   if (state.view === 'helpdesk' && state.isHelpdesk) return renderHelpdesk();
-  if (state.view === 'register' || state.memberships.length === 0) return renderRegister();
+  if (CIRCLE_VIEWS[state.view]) return CIRCLE_VIEWS[state.view]();
+  if (state.view === 'register') return renderRegister();
+  if (state.memberships.length === 0) {
+    if (state.joinId) return renderJoin();
+    if (state.isHelpdesk) return renderRegister();
+    return state.circles.length ? renderCHome() : renderStart();
+  }
   if (state.selected && state.view === 'bill') return renderBill();
   if (state.selected && state.view === 'stockin') return renderStockIn();
   if (state.selected && state.view === 'newmed') return renderNewMedicine();
@@ -372,7 +391,7 @@ function render() {
   if (state.selected && state.view === 'staff') return renderStaff();
   if (state.selected && state.view === 'settings') return renderSettings();
   if (state.selected && state.inbox.length && !['photos', 'photo', 'ids'].includes(state.view)) return renderInbox();
-  const hub = { sales: renderSalesHub, purchase: renderPurchaseHub, stockhub: renderStockHub, accounts: renderAccountsHub, more: renderMore, cashbook: renderCashBook, cdues: renderCustomerDues, ddues: renderDistributorDues, expenses: renderExpenses, shortage: renderShortage, patients: renderPatients, patient: renderPatient, schedule: renderSchedule, photos: renderPhotos, photo: renderPhoto }[state.view];
+  const hub = { sales: renderSalesHub, purchase: renderPurchaseHub, stockhub: renderStockHub, accounts: renderAccountsHub, more: renderMore, cashbook: renderCashBook, cdues: renderCustomerDues, ddues: renderDistributorDues, expenses: renderExpenses, shortage: renderShortage, patients: renderPatients, patient: renderPatient, schedule: renderSchedule, photos: renderPhotos, photo: renderPhoto, ...SHOP_CIRCLE_VIEWS }[state.view];
   if (state.selected && hub) return hub();
   if (state.view === 'business' && state.selected) return renderBusiness();
   return renderHome();
@@ -509,7 +528,7 @@ function renderOtp(tabs) {
 
 function renderRegister() {
   const types = R.BUSINESS_TYPES;
-  const canGoBack = state.memberships.length > 0;
+  const canGoBack = !state.isHelpdesk || state.memberships.length > 0;
   app.innerHTML = `
     ${flashHtml()}
     ${canGoBack ? `<button class="btn secondary" type="button" id="backBtn" style="margin:0 0 14px">${esc(t('back'))}</button>` : ''}
@@ -682,7 +701,7 @@ async function renderBusiness() {
   else if (b.status === 'suspended') blocked = `<div class="notice error">${esc(t('suspendedMsg'))} ${esc(b.status_reason || '-')}</div>`;
   // Home = only the job buttons, one name each (in the chosen language).
   const L = (te, en) => (lang === 'te' ? te : en);
-  const tile = (go, icon, te, en, cls = '') => `<button class="tile ${cls}" type="button" data-go="${go}"><span class="ti" aria-hidden="true">${icon}</span><b>${L(te, en)}</b>${go === 'alerts' ? '<span class="cnt" id="alertCount"></span>' : ''}</button>`;
+  const tile = (go, icon, te, en, cls = '') => `<button class="tile ${cls}" type="button" data-go="${go}"><span class="ti" aria-hidden="true">${icon}</span><b>${L(te, en)}</b>${go === 'alerts' ? '<span class="cnt" id="alertCount"></span>' : go === 'sorders' ? '<span class="cnt" id="orderCount"></span>' : ''}</button>`;
   const tiles = blocked ? '' : `
     <div class="tiles">
       ${stockMode ? '' : tile('sales', '🧾', 'అమ్మకాల బిల్లులు', 'Sales bills', 'primary')}
@@ -693,6 +712,7 @@ async function renderBusiness() {
       ${tile('accounts', '📒', 'అకౌంట్ బుక్', 'Account book')}
       ${tile('patients', '👥', 'రోగుల వివరాలు', 'Patients')}
       ${tile('photos', '📸', 'ప్రిస్క్రిప్షన్ ఫోటోలు', 'Prescription photos')}
+      ${tile('sorders', '🛵', 'కస్టమర్ ఆర్డర్లు', 'Customer orders')}
       ${owner ? tile('schedule', '⚕️', 'షెడ్యూల్ మందులు', 'Schedule drugs') : ''}
     </div>`;
   app.innerHTML = `
@@ -710,6 +730,7 @@ async function renderBusiness() {
     state.view = el.dataset.go;
     render();
   }));
+  db.from('circle_orders').select('id', { count: 'exact', head: true }).eq('business_id', b.id).eq('status', 'new').then(({ count }) => { const el = document.getElementById('orderCount'); if (el && count) el.textContent = count; });
   if (canBill(b)) {
     const { data, error } = await db.rpc('business_alerts', { p_business: b.id });
     for (const id of ['alertCount', 'bellCount']) {
@@ -871,6 +892,8 @@ async function onSession(session) {
   app.innerHTML = `<p class="muted">${esc(t('loading'))}</p>`;
   try {
     await loadMemberships();
+    await loadCircles().catch(() => {});
+    if (state.joinId) state.view = 'cjoin';
     flushPendingBills();
   } catch (err) {
     state.flash = { kind: 'error', text: friendlyError(err) };
@@ -882,6 +905,7 @@ async function onSession(session) {
 applyStaticText();
 app.innerHTML = `<p class="muted">${esc(t('loading'))}</p>`;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+{ const j = new URLSearchParams(location.search).get('join'); if (j && /^[0-9a-f-]{36}$/i.test(j)) state.joinId = j; }
 (new URLSearchParams(location.search).has('shared') ? takeSharedFiles().catch(() => []) : Promise.resolve([])).then((files) => {
   if (files.length) { state.inbox = files; history.replaceState(null, '', location.pathname); }
   return db.auth.getSession();

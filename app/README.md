@@ -104,3 +104,26 @@ Database: `supabase-bharose-certificates.sql` (Mumbai migration `bharose_certifi
 - Upload: click 📁 Files, drag a file anywhere onto the app (WhatsApp Desktop / Web, Explorer, Downloads), or paste a copied image with Ctrl+V. The app asks what it is: prescription, purchase bill or certificate.
 - Download: ⬇ Download on any saved photo/PDF; Excel (CSV) on the stock summary and schedule register; receipts print or "Save as PDF" from the print dialog.
 - Chrome / Edge on Windows or Mac: 📲 Install app gives a desktop window and icon.
+
+## 18. Customer Circle (stage 1)
+
+Customers (patients) of a shop use the same link. After login, a new user picks 🏪 Shop or 👤 Customer.
+
+Shop side:
+- More → 🤝 Customer circle: join link (copy / WhatsApp), 📍 shop location (from the phone's GPS), "new customers can join" switch, members list, videos, hospitals list.
+- Home → 🛵 Customer orders: prescription photo/PDF, note, delivery address + 🧭 directions, WhatsApp; Accept → Ready → On the way → Delivered, or Cancel.
+- Videos: YouTube link or own video file (up to 50 MB, Supabase storage).
+- Hospitals / emergency: shop adds (approved at once); customer suggestions wait for approval.
+
+Customer side (`?join=<shop id>` link, or find by shop phone number):
+- Join with name, phone, Personal or Professional (with profession).
+- Send prescription (camera / gallery / files / from my files) + optional home delivery with GPS location and address.
+- "Is it in stock?": shows only in stock / not in stock; "Please get it" goes to the shop's shortage book.
+- My orders with status; a new order can be cancelled.
+- Hospitals / emergency: 108, 112, 102, 100, 101 call buttons; shop's list sorted by distance (📍 Nearest), call and directions.
+- My files: Prescriptions, Hospital files, Personal, Professional folders (private to the customer; the shop sees only a file sent with an order); download / delete.
+- Videos, shop map (OpenStreetMap) + Google Maps directions, call / WhatsApp the shop, nearest of my shops.
+
+Database: `supabase-bharose-circle.sql` (migration `bharose_circle`): circle_members, circle_orders, customer_files, emergency_places, shop_videos, buckets `circle-files` (private, 4 MB) and `shop-videos` (private, 50 MB).
+
+Stage 2 (not built yet): live tracking of the delivery person, video call with the pharmacist (needs a calling service), government hospital list import.
