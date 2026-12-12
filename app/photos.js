@@ -16,7 +16,7 @@ const PHOTO_TEXT = {
     certs: 'సర్టిఫికెట్లు', c_gst: 'GST సర్టిఫికెట్', c_dl20: 'Drug Licence 20B సర్టిఫికెట్', c_dl21: 'Drug Licence 21B సర్టిఫికెట్',
     upload: 'అప్‌లోడ్', checking: 'AI చెక్ చేస్తోంది…', recheck: 'మళ్లీ చెక్', certFailed: 'అప్‌లోడ్ కాలేదు',
     k_kind: 'పత్రం', k_number: 'నంబర్', k_number_missing: 'నంబర్ ఇవ్వలేదు', k_valid: 'గడువు', k_name: 'పేరు', aiApproved: 'AI ఆమోదించింది ✓',
-    camera: '📷 కెమెరా', gallery: '🖼️ గ్యాలరీ', files: '📁 ఫైల్స్', install: '📲 యాప్ ఇన్‌స్టాల్', shared: 'షేర్ చేసిన ఫైల్', badFile: 'ఫోటో లేదా PDF మాత్రమే',
+    camera: '📷 కెమెరా', gallery: '🖼️ గ్యాలరీ', files: '📁 ఫైల్స్', install: '📲 యాప్ ఇన్‌స్టాల్', download: '⬇ డౌన్‌లోడ్', dropHere: '⬇ ఇక్కడ వదలండి', shared: 'షేర్ చేసిన ఫైల్', badFile: 'ఫోటో లేదా PDF మాత్రమే',
     asRx: '📄 ప్రిస్క్రిప్షన్', asPbill: '🧾 కొనుగోలు బిల్లు', discard: '✕ వద్దు',
   },
   en: {
@@ -28,7 +28,7 @@ const PHOTO_TEXT = {
     certs: 'Certificates', c_gst: 'GST certificate', c_dl20: 'Drug licence 20B certificate', c_dl21: 'Drug licence 21B certificate',
     upload: 'Upload', checking: 'AI checking…', recheck: 'Check again', certFailed: 'Upload failed',
     k_kind: 'Document', k_number: 'Number', k_number_missing: 'Number not given', k_valid: 'Validity', k_name: 'Name', aiApproved: 'Approved by AI ✓',
-    camera: '📷 Camera', gallery: '🖼️ Gallery', files: '📁 Files', install: '📲 Install app', shared: 'Shared file', badFile: 'Photo or PDF only',
+    camera: '📷 Camera', gallery: '🖼️ Gallery', files: '📁 Files', install: '📲 Install app', download: '⬇ Download', dropHere: '⬇ Drop here', shared: 'Shared file', badFile: 'Photo or PDF only',
     asRx: '📄 Prescription', asPbill: '🧾 Purchase bill', discard: '✕ Discard',
   },
 };
@@ -170,6 +170,7 @@ async function renderPhoto() {
       : `<a href="${esc(url)}" target="_blank" rel="noopener"><img class="preview" alt="" src="${esc(url)}"></a>`}
     <div class="li"><span>${esc(dateIST(p.created_at))}</span>${cust.data ? `<button type="button" class="linkbtn" id="phPt">${esc(cust.data.name)}</button>` : ''}</div>
     ${p.note ? `<div class="li"><span>${esc(p.note)}</span></div>` : ''}
+    <button class="btn secondary" type="button" id="phDown">${esc(t('download'))}</button>
     <div id="rxBox">${rx ? rxHtml(p) : ''}</div>
     ${isOwner(ctx) ? `<button class="btn secondary" type="button" id="phDel">${esc(t('delete'))}</button>` : ''}
     ${navBar(rx ? 'business' : 'stockhub')}`;
@@ -177,6 +178,7 @@ async function renderPhoto() {
   const pt = app.querySelector('#phPt');
   if (pt) pt.addEventListener('click', () => { state.patientId = p.customer_id; state.view = 'patient'; render(); });
   if (rx) wireRx(ctx, p);
+  app.querySelector('#phDown').addEventListener('click', () => downloadShopFile(p));
   const del = app.querySelector('#phDel');
   if (del) del.addEventListener('click', async () => {
     if (!confirm(t('delete') + '?')) return;
@@ -428,3 +430,47 @@ function fillInstallSlot() {
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; fillInstallSlot(); });
 window.addEventListener('appinstalled', () => { installPrompt = null; fillInstallSlot(); });
 new MutationObserver(() => { const el = document.getElementById('installSlot'); if (el && !el.firstChild && installPrompt) fillInstallSlot(); }).observe(document.getElementById('app'), { childList: true });
+
+// Save a stored photo / PDF to this computer or phone.
+async function downloadShopFile(p) {
+  const { data, error } = await db.storage.from(PHOTO_BUCKET).download(p.path);
+  if (error || !data) { state.flash = { kind: 'error', text: friendlyError(error || { message: 'download' }) }; return render(); }
+  const ext = p.path.split('.').pop();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(data);
+  a.download = `${p.kind}-${(p.created_at || '').slice(0, 10)}-${p.id.slice(0, 8)}.${ext}`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+
+// Desktop: drag a file onto the app, or paste it (Ctrl+V); it goes to the same chooser as WhatsApp share.
+function acceptDropped(files) {
+  const list = Array.from(files || []).slice(0, 10);
+  if (!list.length || !state.session || !state.selected) return false;
+  state.inbox = state.inbox.concat(list);
+  state.view = 'business';
+  render();
+  return true;
+}
+function dropTargetOk(e) { return !(e.target && e.target.closest && e.target.closest('input[type=file]')) && state.session && state.selected; }
+let dropShade = null;
+function showDrop(on) {
+  if (on && !dropShade) { dropShade = document.createElement('div'); dropShade.className = 'dropshade'; dropShade.textContent = t('dropHere'); document.body.appendChild(dropShade); }
+  if (!on && dropShade) { dropShade.remove(); dropShade = null; }
+}
+window.addEventListener('dragover', (e) => {
+  if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes('Files') || !dropTargetOk(e)) return;
+  e.preventDefault(); showDrop(true);
+});
+window.addEventListener('dragleave', (e) => { if (!e.relatedTarget) showDrop(false); });
+window.addEventListener('drop', (e) => {
+  showDrop(false);
+  if (!e.dataTransfer || !e.dataTransfer.files.length || !dropTargetOk(e)) return;
+  e.preventDefault();
+  acceptDropped(e.dataTransfer.files);
+});
+window.addEventListener('paste', (e) => {
+  if (e.target && e.target.closest && e.target.closest('input,textarea')) return;
+  const files = e.clipboardData && e.clipboardData.files;
+  if (files && files.length && acceptDropped(files)) e.preventDefault();
+});
