@@ -1,7 +1,7 @@
 // Browser test of app/ with a simulated Supabase. Run: npm run test:ui (needs Playwright + Chromium).
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
-const ROOT = path.resolve(__dirname, '../..');
+const ROOT = path.resolve(__dirname, '..');
 const OUT = fs.mkdtempSync(path.join(require('os').tmpdir(), 'bharose-ui-'));
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript' };
 const server = http.createServer((req, res) => {
