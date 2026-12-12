@@ -90,3 +90,11 @@ Database: `supabase-bharose-certificates.sql` (Mumbai migration `bharose_certifi
 - Each certificate is read by Gemini (document type, numbers, names, valid-upto) and compared with what the owner typed: right document, same number, not expired, shop name matches. The result goes to `shop_photos.ai_check`, which only the service role can write.
 - `ai_review_business()` (service role only) approves the shop when: pharmacy / distributor → 20B passed, plus GST passed if a GSTIN was given; other shops → GST passed. The help desk screen shows the certificates and AI results and can still override.
 - Limit: the AI reads the document. It does not prove the document is genuine, and it does not check government records.
+
+## 16. Files from WhatsApp / file manager
+
+- Photo screens have two buttons: 📷 Camera, and 📁 Files / WhatsApp (photo or PDF from Downloads, WhatsApp media or any folder).
+- Certificate inputs take a photo or a PDF from anywhere on the phone.
+- Prescription PDFs can be read by the AI too.
+- Share from other apps (Android, Chrome): open the app → menu ⋮ → "Add to Home screen" / "Install app". After that, WhatsApp → long-press a file → Share → **Bharose**. The app asks: prescription, purchase bill, or certificate. The file is handed over by `sw.js` (share target in `manifest.webmanifest`); nothing else is cached.
+- iPhone Safari does not support sharing into web apps; use 📁 Files there.

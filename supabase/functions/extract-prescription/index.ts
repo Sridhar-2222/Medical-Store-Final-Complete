@@ -39,7 +39,7 @@ const CANDIDATE_LIMIT = 3;
 
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_LINES = 25;
-const ALLOWED_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
+const ALLOWED_MIME = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
 
 const DOSAGE_FORMS = ["Tab", "Cap", "Syp", "Inj", "Oint", "Drops", "Other"] as const;
 type DosageForm = (typeof DOSAGE_FORMS)[number];
@@ -372,7 +372,7 @@ async function loadPhoto(db: SupabaseClient, photoId: unknown): Promise<{ id: st
   if (error) throw new HttpError(500, "Could not load the photo.");
   if (!row) throw new HttpError(404, "Photo not found.");
   if (row.kind !== "prescription") throw new HttpError(400, "Only prescription photos can be read.");
-  if (!ALLOWED_MIME.has(row.mime)) throw new HttpError(415, "Only JPEG, PNG or WebP photos can be read.");
+  if (!ALLOWED_MIME.has(row.mime)) throw new HttpError(415, "Only JPEG, PNG, WebP photos or PDF can be read.");
   const { data: allowed } = await db.rpc("can_operate", { p_business: row.business_id });
   if (allowed !== true) throw new HttpError(403, "This shop cannot use prescription reading now.");
   const { data: blob, error: dlError } = await db.storage.from("shop-photos").download(row.path);
