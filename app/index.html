@@ -124,6 +124,8 @@
   .bell .cnt:empty { display:none; }
   .row2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
   .row2 .btn { margin:0; }
+  .row3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; }
+  .row3 .btn { margin:0; display:flex; align-items:center; justify-content:center; text-align:center; padding-left:4px; padding-right:4px; font-size:15px; }
   .hrow { display:flex; align-items:center; gap:12px; width:100%; text-align:left; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:15px 14px; margin-bottom:8px; color:var(--text); font-family:inherit; font-size:16px; cursor:pointer; position:relative; }
   .hrow .i { font-size:22px; width:28px; text-align:center; }
   .hrow b { flex:1; }
@@ -697,6 +699,7 @@ async function renderBusiness() {
     <div class="shopline">${multi ? `<button type="button" class="pback" id="backBtn" aria-label="${esc(t('back'))}">←</button>` : ''}<b>${esc(b.trade_name)}</b><span class="badge b-${esc(b.status)}">${esc(b.status === 'trial' && canBill(b) ? `${t('s_trial')} · ${days}` : t('s_' + b.status))}</span>${blocked ? '' : `<button type="button" class="bell" data-go="alerts" aria-label="alerts">🔔<span class="cnt" id="bellCount"></span></button>`}</div>
     ${blocked}
     ${tiles}
+    ${blocked ? '' : installSlot()}
     ${blocked ? '' : navBar('business')}`;
   const back = app.querySelector('#backBtn');
   if (back) back.addEventListener('click', () => { state.view = 'home'; state.selected = null; render(); });
@@ -742,7 +745,7 @@ function renderIds() {
     </form>
     <div class="card"><h3>${esc(t('certs'))}</h3><div id="certList"><p class="muted">${esc(t('loading'))}</p></div>
       ${certInputsHtml()}<div class="err" id="certErr"></div>
-      <button class="btn secondary" type="button" id="certSave">${esc(t('upload'))}</button></div>`;
+      <button class="btn secondary" type="button" id="certSave">${esc(t('upload'))}</button></div>${installSlot()}`;
   wireBack();
   const showCerts = async () => {
     const map = await certRows([b.id]);

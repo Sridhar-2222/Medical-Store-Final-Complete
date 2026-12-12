@@ -93,7 +93,7 @@ Database: `supabase-bharose-certificates.sql` (Mumbai migration `bharose_certifi
 
 ## 16. Files from WhatsApp / file manager
 
-- Photo screens have two buttons: 📷 Camera, and 📁 Files / WhatsApp (photo or PDF from Downloads, WhatsApp media or any folder).
+- Photo screens: 📷 Camera, 🖼️ Gallery (photo picker; WhatsApp Images album), 📁 Files (photo or PDF). An "📲 Install app" button appears when Chrome allows installing; once installed, Bharose appears in WhatsApp → Share.
 - Certificate inputs take a photo or a PDF from anywhere on the phone.
 - Prescription PDFs can be read by the AI too.
 - Share from other apps (Android, Chrome): open the app → menu ⋮ → "Add to Home screen" / "Install app". After that, WhatsApp → long-press a file → Share → **Bharose**. The app asks: prescription, purchase bill, or certificate. The file is handed over by `sw.js` (share target in `manifest.webmanifest`); nothing else is cached.

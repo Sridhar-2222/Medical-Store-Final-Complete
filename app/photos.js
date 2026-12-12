@@ -16,7 +16,7 @@ const PHOTO_TEXT = {
     certs: 'సర్టిఫికెట్లు', c_gst: 'GST సర్టిఫికెట్', c_dl20: 'Drug Licence 20B సర్టిఫికెట్', c_dl21: 'Drug Licence 21B సర్టిఫికెట్',
     upload: 'అప్‌లోడ్', checking: 'AI చెక్ చేస్తోంది…', recheck: 'మళ్లీ చెక్', certFailed: 'అప్‌లోడ్ కాలేదు',
     k_kind: 'పత్రం', k_number: 'నంబర్', k_number_missing: 'నంబర్ ఇవ్వలేదు', k_valid: 'గడువు', k_name: 'పేరు', aiApproved: 'AI ఆమోదించింది ✓',
-    camera: '📷 కెమెరా', files: '📁 ఫైల్స్ / WhatsApp', shared: 'షేర్ చేసిన ఫైల్', badFile: 'ఫోటో లేదా PDF మాత్రమే',
+    camera: '📷 కెమెరా', gallery: '🖼️ గ్యాలరీ', files: '📁 ఫైల్స్', install: '📲 యాప్ ఇన్‌స్టాల్', shared: 'షేర్ చేసిన ఫైల్', badFile: 'ఫోటో లేదా PDF మాత్రమే',
     asRx: '📄 ప్రిస్క్రిప్షన్', asPbill: '🧾 కొనుగోలు బిల్లు', discard: '✕ వద్దు',
   },
   en: {
@@ -28,7 +28,7 @@ const PHOTO_TEXT = {
     certs: 'Certificates', c_gst: 'GST certificate', c_dl20: 'Drug licence 20B certificate', c_dl21: 'Drug licence 21B certificate',
     upload: 'Upload', checking: 'AI checking…', recheck: 'Check again', certFailed: 'Upload failed',
     k_kind: 'Document', k_number: 'Number', k_number_missing: 'Number not given', k_valid: 'Validity', k_name: 'Name', aiApproved: 'Approved by AI ✓',
-    camera: '📷 Camera', files: '📁 Files / WhatsApp', shared: 'Shared file', badFile: 'Photo or PDF only',
+    camera: '📷 Camera', gallery: '🖼️ Gallery', files: '📁 Files', install: '📲 Install app', shared: 'Shared file', badFile: 'Photo or PDF only',
     asRx: '📄 Prescription', asPbill: '🧾 Purchase bill', discard: '✕ Discard',
   },
 };
@@ -85,10 +85,12 @@ async function renderPhotos() {
   const ps = state.photos || (state.photos = { kind: 'prescription' });
   const rx = ps.kind === 'prescription';
   app.innerHTML = `${hubHead(t(rx ? 'h_rx' : 'h_pbill'), ps.back || (rx ? 'business' : 'purchase'))}
-    ${canBill(ctx.b) ? `<div class="row2"><label class="btn" style="display:block;text-align:center">${esc(t('camera'))}
+    ${canBill(ctx.b) ? `<div class="row3"><label class="btn">${esc(t('camera'))}
       <input type="file" id="phCam" accept="image/*" capture="environment" hidden></label>
-      <label class="btn secondary" style="display:block;text-align:center">${esc(t('files'))}
-      <input type="file" id="phFile" accept="image/*,application/pdf" hidden></label></div>` : ''}
+      <label class="btn secondary">${esc(t('gallery'))}
+      <input type="file" id="phGal" accept="image/*" hidden></label>
+      <label class="btn secondary">${esc(t('files'))}
+      <input type="file" id="phFile" accept="image/*,application/pdf" hidden></label></div>${installSlot()}` : ''}
     <div id="phNew"></div>
     <div id="phList"><p class="muted">${esc(t('loading'))}</p></div>
     ${navBar(rx ? 'business' : 'stockhub')}`;
@@ -99,7 +101,7 @@ async function renderPhotos() {
   ]);
   const customers = cust.data || [];
   const byId = Object.fromEntries(customers.map((c) => [c.id, c.name]));
-  app.querySelectorAll('#phCam,#phFile').forEach((inp) => inp.addEventListener('change', () => { if (inp.files[0]) openNewPhoto(ctx, ps, inp.files[0], customers); }));
+  app.querySelectorAll('#phCam,#phGal,#phFile').forEach((inp) => inp.addEventListener('change', () => { if (inp.files[0]) openNewPhoto(ctx, ps, inp.files[0], customers); }));
   if (state.pendingFile && canBill(ctx.b)) { const f = state.pendingFile; state.pendingFile = null; openNewPhoto(ctx, ps, f, customers); }
   const el = document.getElementById('phList'); if (!el) return;
   if (list.error) { el.innerHTML = `<div class="notice error">${esc(friendlyError(list.error))}</div>`; return; }
@@ -407,3 +409,22 @@ async function renderInbox() {
     render();
   }));
 }
+
+// "Install app" button: once installed, Bharose shows in WhatsApp's Share list.
+let installPrompt = null;
+function installSlot() { return '<div id="installSlot"></div>'; }
+function fillInstallSlot() {
+  const el = document.getElementById('installSlot');
+  if (!el) return;
+  if (!installPrompt) { el.innerHTML = ''; return; }
+  el.innerHTML = `<button class="btn secondary" type="button" id="installBtn">${esc(t('install'))}</button>`;
+  el.querySelector('#installBtn').addEventListener('click', async () => {
+    const p = installPrompt; installPrompt = null;
+    p.prompt();
+    try { await p.userChoice; } catch { /* ignore */ }
+    fillInstallSlot();
+  });
+}
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; fillInstallSlot(); });
+window.addEventListener('appinstalled', () => { installPrompt = null; fillInstallSlot(); });
+new MutationObserver(() => { const el = document.getElementById('installSlot'); if (el && !el.firstChild && installPrompt) fillInstallSlot(); }).observe(document.getElementById('app'), { childList: true });
