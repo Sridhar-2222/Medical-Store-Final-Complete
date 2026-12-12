@@ -251,6 +251,8 @@ function renderBill() {
     ${flashHtml()}
     ${backButton('business')}
     <h2>${esc(t('newBillTitle'))} · ${esc(ctx.b.trade_name)}</h2>
+    <div class="card"><div id="searchBox"></div><div id="picker"></div></div>
+    <div class="card"><h3>${esc(t('items'))}</h3><div id="items"></div></div>
     <div class="card">
       <h3>${esc(t('customer'))}</h3>
       <label for="cTier">${esc(t('tier'))}</label>
@@ -260,8 +262,6 @@ function renderBill() {
         <div><label for="cPhone">${esc(t('custPhone'))} <span class="opt">${esc(t('optional'))}</span></label><input id="cPhone" type="tel" inputmode="numeric" value="${esc(st.customer.phone)}" maxlength="16"></div>
       </div>
     </div>
-    <div class="card"><div id="searchBox"></div><div id="picker"></div></div>
-    <div class="card"><h3>${esc(t('items'))}</h3><div id="items"></div></div>
     <div class="card" id="registerCard">
       <h3>${esc(t('h1Title'))}</h3>
       <label for="rPatient">${esc(t('patientName'))}</label><input id="rPatient" value="${esc(st.register.patientName)}" maxlength="120">

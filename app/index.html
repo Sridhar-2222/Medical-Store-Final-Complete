@@ -3,66 +3,73 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f5132">
-<title>Bharose · Chemist Circle</title>
+<meta name="theme-color" content="#000000">
+<title>భరోసే ఫార్మా · Bharose Pharma</title>
 <style>
-  :root { --green:#0f5132; --green2:#198754; --bg:#f4f6f5; --card:#fff; --text:#1d2421; --muted:#5d6b64; --line:#dfe5e2; --red:#b02a37; --amber:#a15c07; --amberbg:#fff4e0; --redbg:#fdecee; --greenbg:#e7f4ec; }
+  /* Dark theme. Text colours meet WCAG AA contrast (4.5:1 body text) on the dark surfaces. */
+  :root {
+    color-scheme: dark;
+    --bg:#0a0b0b; --card:#16191a; --card2:#1f2324; --line:#2c3234; --text:#eef2f0; --muted:#a3ada8;
+    --accent:#15803d; --accent2:#16a34a; --accentText:#4ade80; --accentSoft:#10291a;
+    --red:#f87171; --redbg:#3a1416; --amber:#fbbf24; --amberbg:#33270b; --blue:#93c5fd; --bluebg:#132235;
+  }
   * { box-sizing:border-box; }
   body { margin:0; font-family: "Noto Sans Telugu", "Noto Sans", system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--text); font-size:16px; line-height:1.45; }
-  header { background:var(--green); color:#fff; padding:14px 16px; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:5; }
-  header h1 { margin:0; font-size:18px; }
-  header small { display:block; opacity:.8; font-size:12px; }
+  header { background:#000; border-bottom:1px solid var(--line); color:#fff; padding:14px 16px; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:5; }
+  header h1 { margin:0; font-size:19px; color:var(--accentText); }
+  header small { display:block; color:var(--muted); font-size:12px; }
   .hbtns { display:flex; gap:8px; }
-  .hbtns button { background:rgba(255,255,255,.15); color:#fff; border:1px solid rgba(255,255,255,.35); border-radius:8px; padding:6px 10px; font-size:13px; }
+  .hbtns button { background:var(--card2); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 10px; font-size:13px; font-family:inherit; }
   main { max-width:560px; margin:0 auto; padding:16px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px; }
   h2 { font-size:18px; margin:0 0 12px; }
   h3 { font-size:16px; margin:0 0 8px; }
   label { display:block; font-weight:600; font-size:14px; margin:12px 0 4px; }
-  label .opt { font-weight:400; color:var(--muted); }
-  input, select, textarea { width:100%; font-size:16px; padding:12px; border:1px solid #c9d3ce; border-radius:10px; background:#fff; font-family:inherit; }
-  input:focus, select:focus, textarea:focus { outline:2px solid var(--green2); border-color:var(--green2); }
+  label .opt, .opt { font-weight:400; color:var(--muted); }
+  input, select, textarea { width:100%; font-size:16px; padding:12px; border:1px solid #3a4245; border-radius:10px; background:var(--card2); color:var(--text); font-family:inherit; }
+  input::placeholder, textarea::placeholder { color:#7d8883; }
+  input:focus, select:focus, textarea:focus { outline:2px solid var(--accent2); border-color:var(--accent2); }
   .err { color:var(--red); font-size:13px; margin-top:4px; min-height:0; }
-  .ok { color:var(--green2); font-size:13px; margin-top:4px; }
-  .btn { display:block; width:100%; padding:14px; font-size:16px; font-weight:700; border-radius:12px; border:0; background:var(--green2); color:#fff; margin-top:16px; cursor:pointer; }
-  .btn.secondary { background:#fff; color:var(--green); border:1.5px solid var(--green2); }
-  .btn.danger { background:var(--red); }
-  .btn:disabled { opacity:.55; }
+  .ok { color:var(--accentText); font-size:13px; margin-top:4px; }
+  .btn { display:block; width:100%; padding:14px; font-size:16px; font-weight:700; border-radius:12px; border:0; background:var(--accent); color:#fff; margin-top:16px; cursor:pointer; font-family:inherit; }
+  .btn.secondary { background:transparent; color:var(--accentText); border:1.5px solid var(--accent2); }
+  .btn.danger { background:#b91c1c; }
+  .btn:disabled { opacity:.5; }
   .row { display:flex; gap:10px; }
   .row > * { flex:1; }
   .tabs { display:flex; gap:6px; margin-bottom:14px; }
-  .tabs button { flex:1; padding:10px; border-radius:10px; border:1px solid var(--line); background:#fff; font-size:15px; font-weight:600; color:var(--muted); }
-  .tabs button.active { background:var(--green); color:#fff; border-color:var(--green); }
+  .tabs button { flex:1; padding:10px; border-radius:10px; border:1px solid var(--line); background:var(--card); font-size:15px; font-weight:600; color:var(--muted); font-family:inherit; }
+  .tabs button.active { background:var(--accent); color:#fff; border-color:var(--accent); }
   .badge { display:inline-block; font-size:12px; font-weight:700; border-radius:999px; padding:3px 10px; }
   .b-pending { background:var(--amberbg); color:var(--amber); }
-  .b-trial { background:#e6f0fb; color:#1d5fa8; }
-  .b-approved { background:var(--greenbg); color:var(--green); }
+  .b-trial { background:var(--bluebg); color:var(--blue); }
+  .b-approved { background:var(--accentSoft); color:var(--accentText); }
   .b-rejected, .b-suspended { background:var(--redbg); color:var(--red); }
-  .notice { border-radius:12px; padding:12px 14px; margin-bottom:14px; font-size:15px; }
-  .notice.info { background:#e8f1fb; color:#11406b; }
+  .notice { border-radius:12px; padding:12px 14px; margin-bottom:14px; font-size:15px; border:1px solid transparent; }
+  .notice.info { background:var(--bluebg); color:var(--blue); }
   .notice.warn { background:var(--amberbg); color:var(--amber); }
   .notice.error { background:var(--redbg); color:var(--red); }
-  .notice.good { background:var(--greenbg); color:var(--green); }
+  .notice.good { background:var(--accentSoft); color:var(--accentText); }
+  .notice .muted { color:inherit; opacity:.8; }
   .kv { display:grid; grid-template-columns: 120px 1fr; gap:4px 10px; font-size:14px; }
   .kv dt { color:var(--muted); }
   .kv dd { margin:0; word-break:break-word; }
   .stats { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-  .stat { background:var(--greenbg); border-radius:12px; padding:12px; }
-  .stat b { display:block; font-size:22px; color:var(--green); }
+  .stat { background:var(--card2); border:1px solid var(--line); border-radius:12px; padding:12px; }
+  .stat b { display:block; font-size:22px; color:var(--accentText); }
   .stat span { font-size:13px; color:var(--muted); }
   .check { display:flex; gap:10px; align-items:flex-start; margin-top:14px; font-weight:400; }
-  .check input { width:22px; height:22px; flex:0 0 22px; margin-top:2px; }
+  .check input { width:22px; height:22px; flex:0 0 22px; margin-top:2px; accent-color:var(--accent2); }
   .muted { color:var(--muted); font-size:14px; }
   .hidden { display:none !important; }
-  .soon { opacity:.6; }
-  .result { display:block; width:100%; text-align:left; background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin-top:8px; font-size:15px; font-family:inherit; color:var(--text); }
+  .result { display:block; width:100%; text-align:left; background:var(--card2); border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin-top:8px; font-size:15px; font-family:inherit; color:var(--text); }
   .result .muted { display:block; }
-  .linkbtn { background:none; border:0; color:var(--green2); font-weight:700; padding:10px 0; font-size:15px; font-family:inherit; }
+  .linkbtn { background:none; border:0; color:var(--accentText); font-weight:700; padding:10px 0; font-size:15px; font-family:inherit; }
   .seg { display:flex; gap:6px; margin:10px 0; flex-wrap:wrap; }
-  .seg button { flex:1; padding:10px 6px; border-radius:10px; border:1px solid var(--line); background:#fff; font-weight:700; font-size:14px; color:var(--muted); font-family:inherit; }
-  .seg button.active { background:var(--green); border-color:var(--green); color:#fff; }
+  .seg button { flex:1; padding:10px 6px; border-radius:10px; border:1px solid var(--line); background:var(--card2); font-weight:700; font-size:14px; color:var(--muted); font-family:inherit; }
+  .seg button.active { background:var(--accent); border-color:var(--accent); color:#fff; }
   .stepper { display:flex; gap:8px; }
-  .stepper button { width:52px; font-size:22px; border-radius:10px; border:1px solid var(--line); background:#fff; }
+  .stepper button { width:52px; font-size:22px; border-radius:10px; border:1px solid var(--line); background:var(--card2); color:var(--text); }
   .stepper input { text-align:center; font-size:18px; font-weight:700; }
   .check.batch { border:1px solid var(--line); border-radius:10px; padding:10px; margin-top:8px; }
   .picker { border-top:1px dashed var(--line); margin-top:12px; padding-top:8px; }
@@ -74,25 +81,46 @@
   label.inline { display:flex; align-items:center; gap:6px; margin:0; font-weight:400; font-size:13px; }
   label.inline select { width:auto; padding:6px; font-size:14px; }
   .tot { display:flex; justify-content:space-between; padding:4px 0; }
-  .tot.big { font-size:22px; font-weight:800; color:var(--green); border-top:1px solid var(--line); margin-top:6px; padding-top:10px; }
+  .tot.big { font-size:24px; font-weight:800; color:var(--accentText); border-top:1px solid var(--line); margin-top:6px; padding-top:10px; }
   .warn-text { color:var(--red); }
   .card.slim { padding:12px; margin-bottom:8px; }
-  pre.receipt { font-family: ui-monospace, Menlo, Consolas, monospace; font-size:12px; line-height:1.35; overflow-x:auto; margin:0; white-space:pre; }
-  .menu { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; }
-  .menu .btn { margin:0; padding:18px 8px; }
+  s { color:var(--muted); }
+  pre.receipt { font-family: ui-monospace, Menlo, Consolas, monospace; font-size:12px; line-height:1.35; overflow-x:auto; margin:0; white-space:pre; background:#fff; color:#000; padding:10px; border-radius:8px; }
+  .shopline { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:2px 0 14px; }
+  .shopline b { font-size:18px; }
+  .tiles { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; }
+  .tile { position:relative; display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:left; min-height:108px; padding:14px; border-radius:16px; border:1px solid var(--line); background:var(--card); color:var(--text); font-family:inherit; cursor:pointer; }
+  .tile:active { transform:scale(.98); }
+  .tile .ti { font-size:28px; line-height:1; margin-bottom:8px; }
+  .tile b { font-size:17px; line-height:1.3; }
+  .tile small { font-size:12.5px; color:var(--muted); line-height:1.3; }
+  .tile.primary { background:var(--accent); border-color:var(--accent2); color:#fff; }
+  .tile.primary small { color:#dcfce7; }
+  .tile.soon { background:transparent; border-style:dashed; }
+  .tile.soon b, .tile.soon small, .tile.soon .ti { opacity:.5; }
+  .tile .cnt { position:absolute; top:10px; right:10px; background:#dc2626; color:#fff; border-radius:999px; font-size:12px; font-weight:700; padding:2px 8px; }
+  .tile .cnt:empty { display:none; }
+  .tile .soonb { position:absolute; top:10px; right:10px; font-size:11px; background:var(--card2); color:var(--muted); border-radius:999px; padding:2px 8px; }
+  .today { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:14px; }
+  .today div { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 6px; text-align:center; }
+  .today b { display:block; font-size:18px; color:var(--accentText); }
+  .today span { font-size:12px; color:var(--muted); }
+  details.card summary { cursor:pointer; }
+  fieldset { border:1px solid var(--line); }
+  a { color:var(--accentText); }
   @media print {
     header, footer, .noprint { display:none !important; }
-    body { background:#fff; }
+    body { background:#fff; color:#000; }
     main { padding:0; }
-    .card.printable { border:0; padding:0; }
-    pre.receipt { font-size:11px; }
+    .card.printable { border:0; padding:0; background:#fff; }
+    pre.receipt { font-size:11px; padding:0; }
   }
   footer { text-align:center; color:var(--muted); font-size:12px; padding:20px 0 40px; }
 </style>
 </head>
 <body>
 <header>
-  <div><h1>Bharose · Chemist Circle</h1><small data-t="tagline"></small></div>
+  <div><h1>భరోసే ఫార్మా</h1><small>Billing Centre · బిల్లుల నిర్వహణ</small></div>
   <div class="hbtns">
     <button id="langBtn" type="button" aria-label="Change language">English</button>
     <button id="logoutBtn" type="button" class="hidden" data-t="logout"></button>
@@ -559,43 +587,54 @@ async function renderBusiness() {
   const b = m.business;
   const stockMode = b.app_mode === 'stock';
   const multi = state.memberships.length > 1 || state.isHelpdesk;
-  let body = '';
   const days = trialDaysLeft(b);
   const idsMissing = R.DRUG_SELLERS.includes(b.business_type) && (!b.gstin || !b.drug_licence_1);
-  const idsCard = idsMissing ? `<div class="notice warn" style="margin-top:14px">${esc(t('idsMissing'))}${b.ids_note ? `<br><span class="muted">${esc(b.ids_note)}</span>` : ''}
-      ${m.role === 'owner' ? `<br><button type="button" class="linkbtn" id="idsBtn">${esc(t('addIdsNow'))} →</button>` : ''}</div>` : '';
-  if (b.status === 'trial' && !canBill(b)) body = `<div class="notice error">${esc(t('trialEnded'))}${cfg.helpdeskPhone ? ' ☎ ' + esc(cfg.helpdeskPhone) : ''}</div>`;
-  else if (b.status === 'pending') body = `<div class="notice warn">${esc(t('pendingMsg'))}${cfg.helpdeskPhone ? ' ☎ ' + esc(cfg.helpdeskPhone) : ''}</div>`;
-  else if (b.status === 'rejected') body = `<div class="notice error">${esc(t('rejectedMsg'))} ${esc(b.status_reason || '-')}</div>`;
-  else if (b.status === 'suspended') body = `<div class="notice error">${esc(t('suspendedMsg'))} ${esc(b.status_reason || '-')}</div>`;
-  else body = `
-    <div class="notice ${b.status === 'trial' ? 'info' : 'good'}">${esc(b.status === 'trial' ? t('trialMsg').replace('{n}', days) : t('approvedMsg'))}</div>
-    <div class="stats" id="stats">
-      ${stockMode ? `<div class="stat"><b id="stAlerts">…</b><span>${esc(t('alerts'))}</span></div>` : `<div class="stat"><b id="stBills">…</b><span>${esc(t('todayBills'))}</span></div>
-      <div class="stat"><b id="stSales">…</b><span>${esc(t('todaySales'))}</span></div>`}
-      <div class="stat"><b id="stBatches">…</b><span>${esc(t('batches'))}</span></div>
-      <div class="stat"><b>${esc(t('r_' + m.role))}</b><span>${esc(t('role'))}</span></div>
+  const owner = m.role === 'owner';
+  const idsCard = idsMissing ? `<div class="notice warn">${esc(t('idsMissing'))}${b.ids_note ? `<br><span class="muted">${esc(b.ids_note)}</span>` : ''}
+      ${owner ? `<br><button type="button" class="linkbtn" id="idsBtn">${esc(t('addIdsNow'))} →</button>` : ''}</div>` : '';
+  let blocked = '';
+  if (b.status === 'trial' && !canBill(b)) blocked = `<div class="notice error">${esc(t('trialEnded'))}${cfg.helpdeskPhone ? ' ☎ ' + esc(cfg.helpdeskPhone) : ''}</div>`;
+  else if (b.status === 'pending') blocked = `<div class="notice warn">${esc(t('pendingMsg'))}${cfg.helpdeskPhone ? ' ☎ ' + esc(cfg.helpdeskPhone) : ''}</div>`;
+  else if (b.status === 'rejected') blocked = `<div class="notice error">${esc(t('rejectedMsg'))} ${esc(b.status_reason || '-')}</div>`;
+  else if (b.status === 'suspended') blocked = `<div class="notice error">${esc(t('suspendedMsg'))} ${esc(b.status_reason || '-')}</div>`;
+  // Tiles always show Telugu with English underneath, as in the planned Billing Centre screen.
+  const tile = (go, icon, te, en, cls = '') => `<button class="tile ${cls}" type="button" data-go="${go}"><span class="ti" aria-hidden="true">${icon}</span><b>${te}</b><small>${en}</small>${go === 'alerts' ? '<span class="cnt" id="alertCount"></span>' : ''}</button>`;
+  const soon = (key, icon, te, en) => `<button class="tile soon" type="button" data-soon="${key}"><span class="ti" aria-hidden="true">${icon}</span><b>${te}</b><small>${en}</small><span class="soonb">త్వరలో · Soon</span></button>`;
+  const tiles = blocked ? '' : `
+    <div class="tiles">
+      ${stockMode ? '' : tile('bill', '🧾', 'కొత్త బిల్లు', 'New sales bill', 'primary')}
+      ${tile('stockin', '📦', 'కొనుగోలు బిల్లు', 'Purchase bill', stockMode ? 'primary' : '')}
+      ${stockMode ? '' : tile('history', '📚', 'పాత బిల్లులు', 'Bill history')}
+      ${tile('stock', '💊', 'స్టాక్', 'Stock')}
+      ${tile('alerts', '🔔', 'అలర్ట్స్', 'Expiry · special · non-moving')}
+      ${tile('summary', '📊', 'అమ్మకాల లెక్క', 'Stock & sales summary')}
+      ${owner ? tile('staff', '👥', 'హాజరు & జీతం', 'Staff salary') : ''}
+      ${owner ? tile('settings', '⚙️', 'సెట్టింగ్‌లు', 'Settings') : ''}
+      ${soon('handwritten', '📝', 'చేతిరాత బిల్లు', 'Upload handwritten bill')}
+      ${stockMode ? '' : soon('voice', '🎙️', 'వాయిస్ బిల్లింగ్', 'Voice billing')}
+      ${stockMode ? '' : soon('returns', '↩️', 'బిల్లు రిటర్న్', 'Sales / purchase returns')}
+      ${stockMode ? '' : soon('dues', '💰', 'బాకీలు', 'Pending payments')}
     </div>
-    ${pendingBills().filter((p) => p.businessId === b.id).length ? `<div class="notice warn" style="margin-top:14px">${esc(t('pendingSync'))} ${pendingBills().filter((p) => p.businessId === b.id).length}</div>` : ''}
-    ${stockMode ? `<div class="notice info" style="margin-top:14px">${esc(t('modeStock'))}</div>` : ''}
-    <div class="menu">
-      ${stockMode ? '' : `<button class="btn" type="button" data-go="bill">🧾 ${esc(t('newBill'))}</button>`}
-      <button class="btn ${stockMode ? '' : 'secondary'}" type="button" data-go="stockin">📦 ${esc(t('purchaseBill'))}</button>
-      <button class="btn secondary" type="button" data-go="stock">💊 ${esc(t('stock'))}</button>
-      <button class="btn secondary" type="button" data-go="alerts">🔔 ${esc(t('alerts'))} <span id="alertCount"></span></button>
-      <button class="btn secondary" type="button" data-go="summary">📊 ${esc(t('summary'))}</button>
-      ${stockMode ? '' : `<button class="btn secondary" type="button" data-go="history">📚 ${esc(t('history'))}</button>`}
-      ${m.role === 'owner' ? `<button class="btn secondary" type="button" data-go="staff">👥 ${esc(t('staffSalary'))}</button>
-      <button class="btn secondary" type="button" data-go="settings">⚙ ${esc(t('settings'))}</button>` : ''}
-    </div>`;
+    <div class="today" id="stats">
+      ${stockMode ? '' : `<div><b id="stBills">…</b><span>${esc(t('todayBills'))}</span></div><div><b id="stSales">…</b><span>${esc(t('todaySales'))}</span></div>`}
+      <div><b id="stBatches">…</b><span>${esc(t('batches'))}</span></div>
+      ${stockMode ? `<div><b id="stAlerts">…</b><span>${esc(t('alerts'))}</span></div>` : ''}
+    </div>
+    ${pendingBills().filter((p) => p.businessId === b.id).length ? `<div class="notice warn">${esc(t('pendingSync'))} ${pendingBills().filter((p) => p.businessId === b.id).length}</div>` : ''}
+    ${b.status === 'trial' ? `<div class="notice info">${esc(t('trialMsg').replace('{n}', days))}</div>` : ''}`;
   app.innerHTML = `
     ${flashHtml()}
     ${multi ? `<button class="btn secondary" type="button" id="backBtn" style="margin:0 0 14px">${esc(t('back'))}</button>` : ''}
-    ${businessCard(m, false)}
-    ${body}
+    <div class="shopline">
+      <div><b>${esc(b.trade_name)}</b><div class="muted">${esc(t('t_' + b.business_type))} · ${esc(t('r_' + m.role))}${stockMode ? ' · ' + esc(t('modeStock')) : ''}</div></div>
+      <span class="badge b-${esc(b.status)}">${esc(t('s_' + b.status))}</span>
+    </div>
+    ${blocked}
+    ${tiles}
     ${idsCard}
-    <div class="card" style="margin-top:14px">
-      <dl class="kv">
+    <details class="card">
+      <summary><b>షాప్ వివరాలు · Shop details</b></summary>
+      <dl class="kv" style="margin-top:12px">
         <dt>${esc(t('gstin'))}</dt><dd>${esc(b.gstin || '-')}</dd>
         <dt>${esc(t('dl1'))}</dt><dd>${esc(b.drug_licence_1 || '-')}</dd>
         ${b.drug_licence_2 ? `<dt>${esc(t('dl2'))}</dt><dd>${esc(b.drug_licence_2)}</dd>` : ''}
@@ -604,9 +643,13 @@ async function renderBusiness() {
         <dt>${esc(t('phone'))}</dt><dd>${esc(b.phone)}</dd>
         <dt>${esc(t('address'))}</dt><dd>${esc(b.address)}</dd>
       </dl>
-      ${m.role === 'owner' && !idsMissing ? `<button type="button" class="linkbtn" id="idsBtn2">✎ ${esc(t('idsTitle'))}</button>` : ''}
-    </div>
+      ${owner && !idsMissing ? `<button type="button" class="linkbtn" id="idsBtn2">✎ ${esc(t('idsTitle'))}</button>` : ''}
+    </details>
     ${!multi ? `<button class="btn secondary" type="button" id="addBtn">${esc(t('addBusiness'))}</button>` : ''}`;
+  app.querySelectorAll('[data-soon]').forEach((el) => el.addEventListener('click', () => {
+    state.flash = { kind: 'info', text: 'త్వరలో వస్తుంది · Coming soon' };
+    renderBusiness();
+  }));
   const back = app.querySelector('#backBtn');
   if (back) back.addEventListener('click', () => { state.view = 'home'; state.selected = null; render(); });
   const add = app.querySelector('#addBtn');
@@ -629,7 +672,7 @@ async function renderBusiness() {
     if (!alerts.error) {
       const n = (alerts.data || []).length;
       set('stAlerts', String(n));
-      set('alertCount', n ? `(${n})` : '');
+      set('alertCount', n ? String(n) : '');
     }
     if (!bills.error && !stockMode) {
       set('stBills', String(bills.data.length));

@@ -216,7 +216,7 @@ const errorsRef = [];
   await page.fill('#skuSearch', 'Calpol T'); await page.waitForSelector('#addNewMed'); await page.click('#addNewMed');
   await page.waitForSelector('#medForm'); await page.fill('#mPack', '15'); await page.fill('#mMrp', '25.50'); await page.click('#medForm button[type=submit]');
   await page.waitForSelector('#stockForm'); if (!(await page.textContent('h3')).includes('Calpol T')) throw new Error('new med not carried to stock-in'); step('new medicine added to catalog -> straight to stock entry');
-  await page.click('[data-back=business]'); await page.waitForSelector('.menu');
+  await page.click('[data-back=business]'); await page.waitForSelector('.tiles');
 
   await page.click('[data-go=bill]'); await page.waitForSelector('#skuSearch');
   await page.selectOption('#cTier', 'senior');
@@ -264,7 +264,7 @@ const errorsRef = [];
   await page.click(`[data-count="${dolo.id}"]`); await page.fill('[data-countform] [data-cp]', String(Math.trunc(target / 15))); await page.fill('[data-countform] [data-cl]', String(target % 15));
   await page.selectOption('[data-countform] [data-cr]', 'sale'); await page.click('[data-countform] [data-cs]'); await page.waitForSelector('.notice.good');
   if (dolo.stock_units !== target || adjustments[0].diff !== -6 || adjustments[0].reason !== 'sale') throw new Error('count wrong ' + JSON.stringify(adjustments)); step(`stock count: Dolo ${before} -> ${target}, 6 tablets "sold outside", ledger diff -6`);
-  await page.click('[data-back=business]'); await page.waitForSelector('.menu');
+  await page.click('[data-back=business]'); await page.waitForSelector('.tiles');
 
   // alerts: near-expiry batch + a special product below its minimum
   stock.push({ id: uuid(), business_id: dolo.business_id, sku_id: 'sku-zifi', batch_no: 'OLD9', expiry: new Date(Date.now() + 20 * 86400000).toISOString().slice(0, 10), mrp_paise: 10950, cost_paise: 8000, stock_units: 20, received: 20 });
@@ -305,7 +305,7 @@ const errorsRef = [];
   await page.click(`[data-slip="${salaryMonths[0].staff_id}"]`); await page.waitForSelector('[data-staff] pre.receipt');
   if (!(await page.textContent('[data-staff] pre.receipt')).includes('10,038.46')) throw new Error('payslip'); await shot('13-salary'); step('payslip shows net ₹10,038.46');
   await page.click('[data-pay]'); await page.waitForFunction(() => document.querySelectorAll('[data-pay]').length === 1); if (!salaryMonths.some((r) => r.paid_on)) throw new Error('not paid'); step('marked paid');
-  await page.click('[data-back=business]'); await page.waitForSelector('.menu');
+  await page.click('[data-back=business]'); await page.waitForSelector('.tiles');
 
   // ---- phone OTP user: pharmacy with no GSTIN / licence yet ----
   await page.click('#logoutBtn'); await page.waitForSelector('#otpForm');
@@ -342,6 +342,10 @@ const errorsRef = [];
   // XSS check: a malicious shop name must render as text
   businesses[0].trade_name = '<img src=x onerror=alert(1)>'; await page.reload(); await page.waitForSelector('.badge');
   if (await page.$('h3 img')) throw new Error('XSS!'); step('shop name with HTML is escaped');
+  businesses[0].trade_name = 'Sri Sai Medicals'; await page.reload(); await page.waitForSelector('.tiles');
+  if ((await page.textContent('#langBtn')).includes('తెలుగు')) await page.click('#langBtn');
+  await page.waitForSelector('.tiles'); await shot('14-home-te');
+  await page.click('[data-go=bill]'); await page.waitForSelector('#searchBox'); await shot('15-bill-te'); await page.click('[data-back=business]'); await page.waitForSelector('.tiles');
   const wide = await page.evaluate(() => document.documentElement.scrollWidth); if (wide > 390) throw new Error('horizontal scroll ' + wide); step('no horizontal scroll at 390px');
 
   console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'no console errors');
