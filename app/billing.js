@@ -242,7 +242,7 @@ function paymentsFor(payable) {
 
 function renderBill() {
   const ctx = bizCtx();
-  if (!ctx || ctx.b.status !== 'approved') { state.view = 'business'; return render(); }
+  if (!ctx || !canBill(ctx.b)) { state.view = 'business'; return render(); }
   if (!state.bill) state.bill = newBillState();
   const st = state.bill;
   const tiers = ['walk_in', 'regular', 'chronic', 'senior', 'special'];
@@ -256,7 +256,7 @@ function renderBill() {
       <select id="cTier">${tiers.map((x) => `<option value="${x}" ${st.customer.tier === x ? 'selected' : ''}>${esc(t('tier_' + x))}</option>`).join('')}</select>
       <div class="row">
         <div><label for="cName">${esc(t('custName'))} <span class="opt">${esc(t('optional'))}</span></label><input id="cName" value="${esc(st.customer.name)}" maxlength="120"></div>
-        <div><label for="cPhone">${esc(t('custPhone'))} <span class="opt">${esc(t('optional'))}</span></label><input id="cPhone" type="tel" inputmode="numeric" value="${esc(st.customer.phone)}" maxlength="14"></div>
+        <div><label for="cPhone">${esc(t('custPhone'))} <span class="opt">${esc(t('optional'))}</span></label><input id="cPhone" type="tel" inputmode="numeric" value="${esc(st.customer.phone)}" maxlength="16"></div>
       </div>
     </div>
     <div class="card"><div id="searchBox"></div><div id="picker"></div></div>
@@ -559,7 +559,7 @@ function renderReceiptView() {
 // ---------------------------------------------------------------------------
 function renderStockIn() {
   const ctx = bizCtx();
-  if (!ctx || ctx.b.status !== 'approved') { state.view = 'business'; return render(); }
+  if (!ctx || !canBill(ctx.b)) { state.view = 'business'; return render(); }
   const sel = state.stockIn && state.stockIn.sku;
   const gst = ctx.b.gst_billing === true;
   app.innerHTML = `
@@ -634,7 +634,7 @@ function renderStockIn() {
 
 function renderNewMedicine() {
   const ctx = bizCtx();
-  if (!ctx || ctx.b.status !== 'approved') { state.view = 'business'; return render(); }
+  if (!ctx || !canBill(ctx.b)) { state.view = 'business'; return render(); }
   const nm = state.newMed || { name: '', returnTo: 'stockin' };
   app.innerHTML = `
     ${backButton(nm.returnTo)}

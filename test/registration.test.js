@@ -25,18 +25,23 @@ test('drug licence and mobile number', () => {
   assert.equal(r.validateIndianMobile('5876543210').ok, false);
 });
 
-test('registration: pharmacy needs GSTIN + DL; bakery may skip them', () => {
+test('registration: GSTIN + DL optional during the trial, validated when typed', () => {
   const base = { tradeName: 'Sri Sai Medicals', phone: '9876543210', address: 'Main Road, Kukatpally, Hyderabad' };
-  const missing = r.validateRegistration({ ...base, businessType: 'pharmacy' });
-  assert.equal(missing.ok, false);
-  assert.ok(missing.errors.gstin.includes('required'));
-  assert.ok(missing.errors.drugLicence1.includes('required'));
+  const later = r.validateRegistration({ ...base, businessType: 'pharmacy', idsNote: ' DL renewal pending ' });
+  assert.equal(later.ok, true);
+  assert.equal(later.value.gstin, null);
+  assert.equal(later.value.idsNote, 'DL renewal pending');
+  assert.deepEqual(later.missingIds, ['gstin', 'drugLicence1']);
+  assert.equal(r.validateRegistration({ ...base, businessType: 'pharmacy', gstBilling: true }).errors.gstin, 'GST billing needs a GSTIN');
+  assert.equal(r.validateRegistration({ ...base, businessType: 'pharmacy', drugLicence1: 'ABC' }).ok, false);
   const ok = r.validateRegistration({ ...base, businessType: 'pharmacy', gstin: '36ABCDE1234F1Z1', drugLicence1: 'TS/HYD/2024-12345', drugLicence2: 'TS/HYD/2024-12346' });
   assert.equal(ok.ok, true);
+  assert.deepEqual(ok.missingIds, []);
   assert.equal(ok.value.gstBilling, false); // composition unless asked
   assert.equal(r.validateRegistration({ ...base, businessType: 'pharmacy', gstin: '36ABCDE1234F1Z1', drugLicence1: 'TS/HYD/2024-12345', drugLicence2: 'ts/hyd/2024-12345' }).errors.drugLicence2, 'Second licence is the same as the first');
   const bakery = r.validateRegistration({ ...base, tradeName: 'Fresh Bakes', businessType: 'bakery' });
   assert.equal(bakery.ok, true);
-  assert.equal(bakery.value.gstin, null);
+  assert.deepEqual(bakery.missingIds, []);
   assert.equal(r.validateRegistration({ ...base, businessType: 'bakery', gstin: 'WRONG' }).errors.gstin, 'GSTIN must be 15 characters');
+  assert.equal(r.validateIds({ gstin: '36ABCDE1234F1Z1' }).ok, true);
 });

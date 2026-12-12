@@ -12,9 +12,10 @@ const server = http.createServer((req, res) => {
 
 // ---- in-memory fake Supabase ----
 const users = {}; const businesses = []; const members = []; const helpdesk = new Set();
-let current = null; let offline = false;
+let current = null; let offline = false; let smsOn = false; const otps = {};
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
-const session = (u) => ({ access_token: `${b64({alg:'HS256'})}.${b64({ sub: u.id, exp: Math.floor(Date.now()/1000)+3600, role:'authenticated', email:u.email })}.sig`, token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now()/1000)+3600, refresh_token: 'r-' + u.id, user: { id: u.id, email: u.email, aud: 'authenticated', role: 'authenticated' } });
+const session = (u) => (u.phone ? { access_token: `${b64({alg:'HS256'})}.${b64({ sub: u.id, exp: Math.floor(Date.now()/1000)+3600, role:'authenticated', email: u.email })}.sig`, token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now()/1000)+3600, refresh_token: 'r-' + u.id, user: { id: u.id, phone: u.phone, aud: 'authenticated', role: 'authenticated' } } : { access_token: `${b64({alg:'HS256'})}.${b64({ sub: u.id, exp: Math.floor(Date.now()/1000)+3600, role:'authenticated', email:u.email })}.sig`, token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now()/1000)+3600, refresh_token: 'r-' + u.id, user: { id: u.id, email: u.email, aud: 'authenticated', role: 'authenticated' } });
+const sessionFix = session; // phone users are keyed by a synthetic email in this fake
 const userFromAuth = (h) => { const tok = (h.authorization || '').replace('Bearer ', ''); try { return users[JSON.parse(Buffer.from(tok.split('.')[1], 'base64url')).email] || null; } catch { return null; } };
 let n = 0; const uuid = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
 const R = require(ROOT + '/lib/registration.js');
@@ -43,19 +44,27 @@ async function handle(route) {
   const u = userFromAuth(req.headers());
   if (p === '/auth/v1/signup') { if (users[body.email]) return json(422, { msg: 'User already registered', error_code: 'user_already_exists' }); const nu = { id: uuid(), email: body.email, password: body.password }; users[body.email] = nu; return json(200, session(nu)); }
   if (p === '/auth/v1/token') { const x = users[body.email]; if (!x || x.password !== body.password) return json(400, { error: 'invalid_grant', error_description: 'Invalid login credentials', error_code: 'invalid_credentials', msg: 'Invalid login credentials' }); return json(200, session(x)); }
+  if (p === '/auth/v1/otp') { if (!smsOn) return json(400, { code: 400, error_code: 'sms_send_failed', msg: 'Unsupported phone provider' }); otps[body.phone] = '123456'; return json(200, {}); }
+  if (p === '/auth/v1/verify') { if (otps[body.phone] !== body.token) return json(403, { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' }); const key = 'ph' + body.phone + '@phone.local'; if (!users[key]) users[key] = { id: uuid(), email: key, phone: body.phone.slice(1) }; return json(200, session(users[key])); }
   if (p === '/auth/v1/user') return u ? json(200, { id: u.id, email: u.email, aud: 'authenticated', role: 'authenticated' }) : json(401, { msg: 'no' });
   if (p === '/auth/v1/logout') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
   if (p === '/rest/v1/rpc/is_helpdesk') return json(200, !!u && helpdesk.has(u.id));
   if (p === '/rest/v1/rpc/register_business') {
-    const v = R.validateRegistration({ businessType: body.p_business_type, tradeName: body.p_trade_name, gstin: body.p_gstin, drugLicence1: body.p_drug_licence_1, drugLicence2: body.p_drug_licence_2, phone: body.p_phone, address: body.p_address, gstBilling: body.p_gst_billing });
+    const v = R.validateRegistration({ businessType: body.p_business_type, tradeName: body.p_trade_name, gstin: body.p_gstin, drugLicence1: body.p_drug_licence_1, drugLicence2: body.p_drug_licence_2, phone: body.p_phone, address: body.p_address, gstBilling: body.p_gst_billing, idsNote: body.p_ids_note });
     if (!v.ok) return json(400, { message: Object.values(v.errors)[0], code: '22023' });
     if (businesses.some((b) => b.drug_licence_1 && b.drug_licence_1 === v.value.drugLicence1)) return json(409, { message: 'This drug licence is already registered; contact the help desk', code: '23505' });
-    const b = { id: uuid(), business_type: v.value.businessType, trade_name: v.value.tradeName, gstin: v.value.gstin, state_code: v.value.stateCode, drug_licence_1: v.value.drugLicence1, drug_licence_2: v.value.drugLicence2, phone: v.value.phone, address: v.value.address, gst_billing: v.value.gstBilling, status: 'pending', status_reason: null, created_at: new Date().toISOString() };
+    const b = { id: uuid(), business_type: v.value.businessType, trade_name: v.value.tradeName, gstin: v.value.gstin, state_code: v.value.stateCode, drug_licence_1: v.value.drugLicence1, drug_licence_2: v.value.drugLicence2, phone: v.value.phone, address: v.value.address, gst_billing: v.value.gstBilling, ids_note: v.value.idsNote, status: 'trial', trial_ends_at: new Date(Date.now() + 100 * 86400000).toISOString(), status_reason: null, created_at: new Date().toISOString() };
     businesses.push(b); members.push({ business_id: b.id, user_id: u.id, role: 'owner', device_code: '1', active: true }); return json(200, b.id);
+  }
+  if (p === '/rest/v1/rpc/update_business_ids') {
+    const b = businesses.find((x) => x.id === body.p_business); if (!members.some((m) => m.user_id === u.id && m.business_id === b.id && m.role === 'owner')) return json(403, { message: 'Only the owner can change licence details' });
+    const v = R.validateIds({ gstin: body.p_gstin, drugLicence1: body.p_drug_licence_1, drugLicence2: body.p_drug_licence_2, idsNote: body.p_ids_note, gstBilling: b.gst_billing });
+    if (!v.ok) return json(400, { message: Object.values(v.errors)[0], code: '22023' });
+    Object.assign(b, { gstin: v.value.gstin, state_code: v.value.stateCode, drug_licence_1: v.value.drugLicence1, drug_licence_2: v.value.drugLicence2, ids_note: v.value.idsNote }); return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
   }
   if (p === '/rest/v1/rpc/review_business') { if (!helpdesk.has(u.id)) return json(403, { message: 'Help desk only' }); const b = businesses.find((x) => x.id === body.p_business); b.status = body.p_status; b.status_reason = body.p_reason; return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } }); }
   if (p === '/rest/v1/business_members') { const rows = members.filter((m) => m.user_id === u.id).map((m) => ({ role: m.role, device_code: m.device_code, active: m.active, business: businesses.find((b) => b.id === m.business_id) })); return json(200, rows); }
-  if (p === '/rest/v1/businesses') { let rows = helpdesk.has(u.id) ? businesses : businesses.filter((b) => members.some((m) => m.user_id === u.id && m.business_id === b.id)); if (url.searchParams.get('status') === 'eq.pending') rows = rows.filter((b) => b.status === 'pending'); return json(200, rows); }
+  if (p === '/rest/v1/businesses') { let rows = helpdesk.has(u.id) ? businesses : businesses.filter((b) => members.some((m) => m.user_id === u.id && m.business_id === b.id)); rows = filterRows(rows, url.searchParams); return json(200, rows); }
   if (p === '/rest/v1/sales_bills') {
     if ((url.searchParams.get('select') || '').includes('invoice_number')) return json(200, bills.slice().reverse());
     return json(200, [{ payable_paise: 12200 }, { payable_paise: 7000 }]);
@@ -99,7 +108,11 @@ async function handle(route) {
   const step = (s) => console.log('✔', s);
 
   await page.goto('http://localhost:8765/app/index.html');
-  await page.waitForSelector('#authForm'); await shot('1-login-te'); step('login screen (Telugu)');
+  await page.waitForSelector('#otpForm'); await shot('1-login-te'); step('login screen opens on mobile OTP (Telugu)');
+  await page.fill('#otpPhone', '98765'); await page.click('#otpForm button[type=submit]');
+  if (!(await page.textContent('#otpErr'))) throw new Error('bad mobile not caught');
+  await page.fill('#otpPhone', '9123456780'); await page.click('#otpForm button[type=submit]');
+  await page.waitForFunction(() => document.querySelector('#otpErr').textContent.includes('SMS')); step('SMS provider off -> tells user to use email');
   await page.click('[data-tab=signup]');
   await page.fill('#email', 'owner@test.local'); await page.fill('#password', 'short'); await page.click('#authForm button[type=submit]');
   if (!(await page.textContent('#authErr')).includes('8')) throw new Error('short password not caught'); step('short password rejected');
@@ -107,7 +120,7 @@ async function handle(route) {
   await page.waitForSelector('#regForm'); step('signed up -> registration form');
   await page.click('#regForm button[type=submit]');
   const errs = await page.$$eval('.err', (els) => els.map((e) => e.textContent).filter(Boolean));
-  if (errs.length < 4) throw new Error('expected validation errors, got ' + errs.join('|')); step('empty form shows ' + errs.length + ' errors');
+  if (errs.length < 3) throw new Error('expected validation errors, got ' + errs.join('|')); step('empty form shows ' + errs.length + ' errors');
   await page.fill('#gstin', '36abcde1234f1z2');
   if (!(await page.textContent('[data-err=gstin]')).includes('last character')) throw new Error('bad checksum not shown live'); step('wrong GSTIN check digit flagged while typing');
   await page.fill('#gstin', '36ABCDE1234F1Z1');
@@ -115,19 +128,19 @@ async function handle(route) {
   await page.fill('#tradeName', 'Sri Sai Medicals'); await page.fill('#drugLicence1', 'TS/HYD/2024-12345'); await page.fill('#phone', '98765 43210'); await page.fill('#address', 'Main Road, Kukatpally, Hyderabad');
   await shot('2-register-filled'); { const left = await page.$$eval('[data-err]', (els) => els.map((e) => e.textContent).filter(Boolean)); if (left.length) throw new Error('stale errors: ' + left.join('|')); step('errors clear as fields are fixed'); }
   await page.click('#regForm button[type=submit]');
-  await page.waitForSelector('.badge.b-pending'); await shot('3-pending'); step('registered -> pending screen');
-  await page.click('#logoutBtn'); await page.waitForSelector('#authForm'); step('logout');
+  await page.waitForSelector('.badge.b-trial'); await page.waitForSelector('[data-go=bill]'); await shot('3-trial'); step('registered -> 100-day trial, billing menu open at once');
+  await page.click('#logoutBtn'); await page.waitForSelector('#otpForm'); step('logout');
 
   // help desk
   await page.click('[data-tab=signup]'); await page.fill('#email', 'desk@test.local'); await page.fill('#password', 'desk-pass-123');
   helpdesk.add('00000000-0000-4000-8000-000000000003'); // next uuid issued to this signup
   await page.click('#authForm button[type=submit]');
   await page.waitForSelector('#hdList .card'); await shot('4-helpdesk'); step('help desk sees pending pharmacy');
-  await page.click('[data-act=approved]'); await page.waitForSelector('.notice.good'); step('help desk approved');
-  await page.click('#logoutBtn'); await page.waitForSelector('#authForm');
+  await page.click('[data-act=approved]'); await page.waitForSelector('.notice.good'); step('help desk approved the trial shop');
+  await page.click('#logoutBtn'); await page.waitForSelector('#otpForm');
 
   // owner again, English
-  await page.click('#langBtn');
+  await page.click('#langBtn'); await page.click('[data-tab=signin]');
   await page.fill('#email', 'owner@test.local'); await page.fill('#password', 'wrong-password'); await page.click('#authForm button[type=submit]');
   await page.waitForFunction(() => document.querySelector('#authErr').textContent.includes('Wrong')); step('wrong password message');
   await page.fill('#password', 'pilot-pass-123'); await page.click('#authForm button[type=submit]');
@@ -192,6 +205,34 @@ async function handle(route) {
   await page.click('[data-back=history]'); await page.click('[data-back=business]'); await page.click('[data-go=stock]'); await page.waitForSelector('#stockList .card');
   await shot('8-stock'); step('stock list shows ' + (await page.$$('#stockList .card')).length + ' batches');
   await page.click('[data-back=business]'); await page.waitForSelector('.menu');
+
+  // ---- phone OTP user: pharmacy with no GSTIN / licence yet ----
+  await page.click('#logoutBtn'); await page.waitForSelector('#otpForm');
+  smsOn = true;
+  await page.fill('#otpPhone', '+91 91234 56780'); await page.click('#otpForm button[type=submit]');
+  await page.waitForSelector('#otpCode'); if (!(await page.textContent('#otpResend')).includes('Resend in')) throw new Error('no resend timer'); await shot('9-otp');
+  await page.fill('#otpCode', '111111'); await page.click('#otpForm button[type=submit]');
+  await page.waitForFunction(() => document.querySelector('#otpErr').textContent.includes('OTP')); step('wrong OTP rejected');
+  await page.fill('#otpCode', '123456'); await page.click('#otpForm button[type=submit]');
+  await page.waitForSelector('#regForm'); step('OTP login -> registration');
+  await page.fill('#tradeName', 'Lakshmi Medical Hall'); await page.fill('#phone', '9123456780'); await page.fill('#address', 'Bus stand road, Siddipet, Telangana');
+  await page.fill('#idsNote', 'Drug licence renewal pending, will add next week');
+  await page.click('#regForm button[type=submit]');
+  await page.waitForSelector('#idsBtn'); if (!(await page.textContent('.notice.info')).includes('100 days left')) throw new Error('trial days not shown');
+  await shot('10-trial-no-licence'); step('pharmacy registered without GSTIN/licence: trial + "add later" reminder with note');
+  await page.click('#idsBtn'); await page.waitForSelector('#idsForm');
+  await page.fill('#drugLicence1', 'ABC'); await page.click('#idsForm button[type=submit]');
+  if (!(await page.textContent('[data-err=drugLicence1]'))) throw new Error('bad licence not caught');
+  await page.fill('#gstin', '36ABCDE1234F1Z1'); await page.fill('#drugLicence1', 'TS/SDP/2025-777'); await page.fill('#idsNote', ''); await page.click('#idsForm button[type=submit]');
+  await page.waitForSelector('.notice.good'); if (await page.$('#idsBtn')) throw new Error('reminder still shown');
+  const lak = businesses.find((b) => b.trade_name === 'Lakshmi Medical Hall'); if (lak.drug_licence_1 !== 'TS/SDP/2025-777' || lak.ids_note !== null) throw new Error('ids not saved');
+  step('licence added later from the shop screen');
+  // trial over -> billing closed
+  lak.trial_ends_at = new Date(Date.now() - 86400000).toISOString(); await page.reload(); await page.waitForSelector('.notice.error');
+  if (await page.$('[data-go=bill]')) throw new Error('billing open after trial'); step('trial ended -> billing closed, help desk message');
+  lak.trial_ends_at = new Date(Date.now() + 86400000 * 100).toISOString();
+  await page.click('#logoutBtn'); await page.waitForSelector('#otpForm'); await page.click('[data-tab=signin]');
+  await page.fill('#email', 'owner@test.local'); await page.fill('#password', 'pilot-pass-123'); await page.click('#authForm button[type=submit]'); await page.waitForSelector('.badge');
 
   // XSS check: a malicious shop name must render as text
   businesses[0].trade_name = '<img src=x onerror=alert(1)>'; await page.reload(); await page.waitForSelector('.badge');

@@ -35,6 +35,7 @@
   .tabs button.active { background:var(--green); color:#fff; border-color:var(--green); }
   .badge { display:inline-block; font-size:12px; font-weight:700; border-radius:999px; padding:3px 10px; }
   .b-pending { background:var(--amberbg); color:var(--amber); }
+  .b-trial { background:#e6f0fb; color:#1d5fa8; }
   .b-approved { background:var(--greenbg); color:var(--green); }
   .b-rejected, .b-suspended { background:var(--redbg); color:var(--red); }
   .notice { border-radius:12px; padding:12px 14px; margin-bottom:14px; font-size:15px; }
@@ -117,10 +118,10 @@ const TEXT = {
     signin: 'లాగిన్', signup: 'కొత్త ఖాతా', email: 'ఈమెయిల్', password: 'పాస్‌వర్డ్', passwordHint: 'కనీసం 8 అక్షరాలు',
     doSignin: 'లాగిన్ అవ్వండి', doSignup: 'ఖాతా సృష్టించండి', checkEmail: 'మీ ఈమెయిల్‌కు నిర్ధారణ లింక్ పంపాం. అది నొక్కి, తర్వాత లాగిన్ అవ్వండి.',
     badLogin: 'ఈమెయిల్ లేదా పాస్‌వర్డ్ తప్పు.', shortPassword: 'పాస్‌వర్డ్ కనీసం 8 అక్షరాలు ఉండాలి.', badEmail: 'సరైన ఈమెయిల్ ఇవ్వండి.',
-    loading: 'లోడ్ అవుతోంది…', registerTitle: 'మీ వ్యాపారాన్ని నమోదు చేయండి', registerNote: 'ఫార్మసీ / డిస్ట్రిబ్యూటర్‌కు GSTIN, Drug Licence తప్పనిసరి. హెల్ప్ డెస్క్ పరిశీలించి ఆమోదిస్తుంది.',
+    loading: 'లోడ్ అవుతోంది…', registerTitle: 'మీ వ్యాపారాన్ని నమోదు చేయండి', registerNote: '100 రోజుల ఉచిత ట్రయల్ — నమోదు అయిన వెంటనే బిల్లింగ్ మొదలుపెట్టవచ్చు. GSTIN, Drug Licence ఇప్పుడు లేకపోతే తర్వాత చేర్చవచ్చు.',
     businessType: 'వ్యాపార రకం', tradeName: 'షాప్ పేరు', gstin: 'GSTIN', dl1: 'Drug Licence నంబర్ (20B / 20)', dl2: 'రెండో Drug Licence (21B / 21)', optional: '(ఐచ్ఛికం)',
     phone: 'మొబైల్ నంబర్', address: 'షాప్ పూర్తి చిరునామా', gstBilling: 'నాకు GST టాక్స్ ఇన్వాయిస్ బిల్లులు కావాలి (లేకపోతే Composition — Bill of Supply)',
-    submitRegistration: 'నమోదు పంపండి', registered: 'నమోదు అయింది. హెల్ప్ డెస్క్ ఆమోదం కోసం వేచి ఉండండి.',
+    submitRegistration: 'నమోదు చేసి ట్రయల్ మొదలుపెట్టండి', registered: 'నమోదు అయింది. 100 రోజుల ట్రయల్ మొదలైంది — బిల్లింగ్ ప్రారంభించండి.',
     t_pharmacy: 'ఫార్మసీ', t_distributor: 'డిస్ట్రిబ్యూటర్', t_bakery: 'బేకరీ', t_restaurant: 'రెస్టారెంట్', t_hotel: 'హోటల్', t_retail: 'రిటైల్ షాప్',
     s_pending: 'ఆమోదం కోసం వేచి ఉంది', s_approved: 'ఆమోదించబడింది', s_rejected: 'తిరస్కరించబడింది', s_suspended: 'నిలిపివేయబడింది',
     pendingMsg: 'మీ నమోదు హెల్ప్ డెస్క్ పరిశీలనలో ఉంది. ఆమోదం తర్వాత బిల్లింగ్, స్టాక్ మొదలుపెట్టవచ్చు.', rejectedMsg: 'నమోదు తిరస్కరించబడింది. కారణం:', suspendedMsg: 'ఖాతా నిలిపివేయబడింది. కారణం:',
@@ -130,6 +131,11 @@ const TEXT = {
     helpdesk: 'హెల్ప్ డెస్క్', pendingList: 'ఆమోదం కోసం', allList: 'అన్నీ', approve: 'ఆమోదించు', reject: 'తిరస్కరించు', suspend: 'నిలిపివేయి',
     reasonPrompt: 'కారణం రాయండి (షాప్ యజమానికి కనిపిస్తుంది):', noPending: 'ఆమోదం కోసం ఏమీ లేవు.', registeredOn: 'నమోదు తేదీ',
     gstNote: 'GST బిల్లింగ్', composition: 'Composition (Bill of Supply)', taxInvoice: 'GST టాక్స్ ఇన్వాయిస్', stateOf: 'రాష్ట్రం',
+    s_trial: 'ఉచిత ట్రయల్', trialMsg: 'ఉచిత ట్రయల్ — ఇంకా {n} రోజులు మిగిలి ఉన్నాయి. బిల్లింగ్ పూర్తిగా పనిచేస్తుంది.', trialEnded: 'ట్రయల్ ముగిసింది. కొనసాగించడానికి హెల్ప్ డెస్క్‌ను సంప్రదించండి. మీ బిల్లులు, స్టాక్ భద్రంగా ఉన్నాయి.',
+    idsNote: 'నోట్ (ఉదా: లైసెన్స్ రెన్యువల్‌లో ఉంది, తర్వాత ఇస్తాను)', idsMissing: 'GSTIN / Drug Licence ఇంకా ఇవ్వలేదు. GST ఫైలింగ్ లేదా ఆడిట్ ముందు చేర్చండి.', addIdsNow: 'GSTIN / లైసెన్స్ చేర్చండి',
+    idsTitle: 'GSTIN / Drug Licence', saveIds: 'సేవ్ చేయి', idsSaved: 'లైసెన్స్ వివరాలు సేవ్ అయ్యాయి', trialDays: 'ట్రయల్ రోజులు మిగిలి', restartTrial: 'మళ్లీ ట్రయల్ (100 రోజులు)', newList: 'ట్రయల్ / కొత్తవి',
+    otpTab: 'మొబైల్ OTP', emailTab: 'ఈమెయిల్', sendOtp: 'OTP పంపండి', otpSent: 'OTP పంపాం:', otpCode: 'OTP (6 అంకెలు)', verifyOtp: 'లాగిన్ అవ్వండి', resendIn: 'మళ్లీ పంపడానికి', resend: 'OTP మళ్లీ పంపండి', changeNumber: 'నంబర్ మార్చండి',
+    badOtp: 'OTP తప్పు లేదా గడువు ముగిసింది.', smsOff: 'SMS OTP ఇంకా ఆన్ చేయలేదు. ప్రస్తుతానికి ఈమెయిల్‌తో లాగిన్ అవ్వండి.', emailSignup: 'కొత్త ఖాతా', emailSignin: 'లాగిన్',
     genericError: 'ఏదో తప్పు జరిగింది. మళ్లీ ప్రయత్నించండి.', offline: 'ఇంటర్నెట్ లేదు. కనెక్షన్ చూసి మళ్లీ ప్రయత్నించండి.', fixErrors: 'ఎరుపు రంగులో ఉన్న వివరాలు సరిచేయండి.',
   },
   en: {
@@ -137,10 +143,10 @@ const TEXT = {
     signin: 'Sign in', signup: 'New account', email: 'Email', password: 'Password', passwordHint: 'At least 8 characters',
     doSignin: 'Sign in', doSignup: 'Create account', checkEmail: 'We sent a confirmation link to your email. Open it, then sign in.',
     badLogin: 'Wrong email or password.', shortPassword: 'Password must be at least 8 characters.', badEmail: 'Enter a valid email.',
-    loading: 'Loading…', registerTitle: 'Register your business', registerNote: 'Pharmacies and distributors must give GSTIN and drug licence. The help desk reviews and approves.',
+    loading: 'Loading…', registerTitle: 'Register your business', registerNote: '100-day free trial — billing starts as soon as you register. No GSTIN or drug licence yet? Add them later.',
     businessType: 'Business type', tradeName: 'Shop name', gstin: 'GSTIN', dl1: 'Drug licence number (20B / 20)', dl2: 'Second drug licence (21B / 21)', optional: '(optional)',
     phone: 'Mobile number', address: 'Full shop address', gstBilling: 'I need GST tax invoice bills (otherwise composition — bill of supply)',
-    submitRegistration: 'Submit registration', registered: 'Registered. Waiting for help desk approval.',
+    submitRegistration: 'Register and start trial', registered: 'Registered. Your 100-day trial has started — start billing.',
     t_pharmacy: 'Pharmacy', t_distributor: 'Distributor', t_bakery: 'Bakery', t_restaurant: 'Restaurant', t_hotel: 'Hotel', t_retail: 'Retail shop',
     s_pending: 'Waiting for approval', s_approved: 'Approved', s_rejected: 'Rejected', s_suspended: 'Suspended',
     pendingMsg: 'Your registration is with the help desk. Billing and stock open after approval.', rejectedMsg: 'Registration rejected. Reason:', suspendedMsg: 'Account suspended. Reason:',
@@ -150,6 +156,11 @@ const TEXT = {
     helpdesk: 'Help desk', pendingList: 'Pending', allList: 'All', approve: 'Approve', reject: 'Reject', suspend: 'Suspend',
     reasonPrompt: 'Write the reason (the shop owner will see it):', noPending: 'Nothing waiting for approval.', registeredOn: 'Registered on',
     gstNote: 'GST billing', composition: 'Composition (bill of supply)', taxInvoice: 'GST tax invoice', stateOf: 'State',
+    s_trial: 'Free trial', trialMsg: 'Free trial — {n} days left. Billing works fully.', trialEnded: 'Your trial has ended. Contact the help desk to continue. Your bills and stock are safe.',
+    idsNote: 'Note (e.g. licence under renewal, will add later)', idsMissing: 'GSTIN / drug licence not added yet. Add them before GST filing or audit.', addIdsNow: 'Add GSTIN / licence',
+    idsTitle: 'GSTIN / drug licence', saveIds: 'Save', idsSaved: 'Licence details saved', trialDays: 'Trial days left', restartTrial: 'Restart trial (100 days)', newList: 'Trial / new',
+    otpTab: 'Mobile OTP', emailTab: 'Email', sendOtp: 'Send OTP', otpSent: 'OTP sent to', otpCode: 'OTP (6 digits)', verifyOtp: 'Sign in', resendIn: 'Resend in', resend: 'Resend OTP', changeNumber: 'Change number',
+    badOtp: 'Wrong or expired OTP.', smsOff: 'SMS OTP is not switched on yet. Please use email for now.', emailSignup: 'New account', emailSignin: 'Sign in',
     genericError: 'Something went wrong. Please try again.', offline: 'No internet. Check the connection and try again.', fixErrors: 'Fix the details marked in red.',
   },
 };
@@ -172,10 +183,20 @@ function dateIST(iso) {
   const d = new Date(new Date(iso).getTime() + 330 * 60000);
   return d.toISOString().slice(0, 10).split('-').reverse().join('-');
 }
+function trialDaysLeft(b) {
+  if (b.status !== 'trial' || !b.trial_ends_at) return 0;
+  return Math.max(0, Math.ceil((new Date(b.trial_ends_at).getTime() - Date.now()) / 86400000));
+}
+// Billing and stock open for approved shops and for shops inside their 100-day trial.
+function canBill(b) {
+  return b.status === 'approved' || (b.status === 'trial' && !!b.trial_ends_at && new Date(b.trial_ends_at).getTime() > Date.now());
+}
 function friendlyError(err) {
   if (!navigator.onLine) return t('offline');
   const msg = (err && (err.message || err.error_description)) || '';
   if (/Invalid login credentials/i.test(msg)) return t('badLogin');
+  if (/phone provider|sms provider|unsupported phone/i.test(msg)) return t('smsOff');
+  if (/token has expired|invalid otp|otp_expired/i.test(msg)) return t('badOtp');
   return msg || t('genericError');
 }
 
@@ -185,7 +206,7 @@ function friendlyError(err) {
 const cfg = window.BHAROSE_CONFIG;
 const db = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true } });
 const R = window.Registration;
-const state = { session: null, memberships: [], isHelpdesk: false, view: 'home', selected: null, authTab: 'signin', helpdeskTab: 'pending', flash: null };
+const state = { session: null, memberships: [], isHelpdesk: false, view: 'home', selected: null, authTab: 'otp', helpdeskTab: 'pending', flash: null };
 const app = document.getElementById('app');
 
 function applyStaticText() {
@@ -239,19 +260,25 @@ function render() {
   if (state.selected && state.view === 'stock') return renderStockList();
   if (state.selected && state.view === 'history') return renderHistory();
   if (state.selected && state.view === 'receipt') return renderReceiptView();
+  if (state.selected && state.view === 'ids') return renderIds();
   if (state.view === 'business' && state.selected) return renderBusiness();
   return renderHome();
 }
 
 function renderAuth() {
-  const signup = state.authTab === 'signup';
+  const tab = state.authTab;
+  const tabs = `
+      <div class="tabs" role="tablist">
+        <button type="button" data-tab="otp" class="${tab === 'otp' ? 'active' : ''}">${esc(t('otpTab'))}</button>
+        <button type="button" data-tab="signin" class="${tab === 'signin' ? 'active' : ''}">${esc(t('emailTab'))}</button>
+        <button type="button" data-tab="signup" class="${tab === 'signup' ? 'active' : ''}">${esc(t('emailSignup'))}</button>
+      </div>`;
+  if (tab === 'otp') return renderOtp(tabs);
+  const signup = tab === 'signup';
   app.innerHTML = `
     ${flashHtml()}
     <div class="card">
-      <div class="tabs" role="tablist">
-        <button type="button" data-tab="signin" class="${signup ? '' : 'active'}">${esc(t('signin'))}</button>
-        <button type="button" data-tab="signup" class="${signup ? 'active' : ''}">${esc(t('signup'))}</button>
-      </div>
+      ${tabs}
       <form id="authForm" novalidate>
         <label for="email">${esc(t('email'))}</label>
         <input id="email" type="email" autocomplete="email" inputmode="email" required>
@@ -261,7 +288,7 @@ function renderAuth() {
         <button class="btn" type="submit">${esc(signup ? t('doSignup') : t('doSignin'))}</button>
       </form>
     </div>`;
-  app.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { state.authTab = b.dataset.tab; render(); }));
+  wireAuthTabs();
   app.querySelector('#authForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const email = app.querySelector('#email').value.trim();
@@ -293,6 +320,80 @@ function renderAuth() {
   });
 }
 
+function wireAuthTabs() {
+  app.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { state.authTab = b.dataset.tab; render(); }));
+}
+
+// Mobile number + SMS OTP (needs an SMS provider switched on in Supabase Auth).
+let otpTimer = null;
+function renderOtp(tabs) {
+  const o = state.otp || (state.otp = { phone: '', sentAt: 0 });
+  const sent = o.sentAt > 0;
+  app.innerHTML = `
+    ${flashHtml()}
+    <div class="card">
+      ${tabs}
+      <form id="otpForm" novalidate>
+        ${sent ? `
+          <p class="muted">${esc(t('otpSent'))} <b>+91 ${esc(o.phone)}</b></p>
+          <label for="otpCode">${esc(t('otpCode'))}</label>
+          <input id="otpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" style="letter-spacing:6px;font-size:22px;text-align:center">
+          <div class="err" id="otpErr"></div>
+          <button class="btn" type="submit">${esc(t('verifyOtp'))}</button>
+          <div class="row"><button type="button" class="linkbtn" id="otpBack">${esc(t('changeNumber'))}</button><button type="button" class="linkbtn" id="otpResend" style="text-align:right"></button></div>`
+        : `
+          <label for="otpPhone">${esc(t('phone'))}</label>
+          <input id="otpPhone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="16" value="${esc(o.phone)}" placeholder="98765 43210">
+          <div class="err" id="otpErr"></div>
+          <button class="btn" type="submit">${esc(t('sendOtp'))}</button>`}
+      </form>
+    </div>`;
+  wireAuthTabs();
+  const errEl = app.querySelector('#otpErr');
+  const send = async () => {
+    const { error } = await db.auth.signInWithOtp({ phone: '+91' + o.phone });
+    if (error) throw error;
+    o.sentAt = Date.now();
+  };
+  clearInterval(otpTimer);
+  if (sent) {
+    const resend = app.querySelector('#otpResend');
+    const tick = () => {
+      const left = 60 - Math.floor((Date.now() - o.sentAt) / 1000);
+      resend.disabled = left > 0;
+      resend.textContent = left > 0 ? `${t('resendIn')} ${left}s` : t('resend');
+      if (left <= 0) clearInterval(otpTimer);
+    };
+    tick();
+    otpTimer = setInterval(tick, 1000);
+    resend.addEventListener('click', async () => {
+      try { await send(); renderOtp(tabs); } catch (err) { errEl.textContent = friendlyError(err); }
+    });
+    app.querySelector('#otpBack').addEventListener('click', () => { o.sentAt = 0; render(); });
+    app.querySelector('#otpCode').focus();
+  }
+  app.querySelector('#otpForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = e.target.querySelector('button[type=submit]');
+    errEl.textContent = '';
+    if (!sent) {
+      const p = R.validateIndianMobile(app.querySelector('#otpPhone').value);
+      if (!p.ok) { errEl.textContent = p.message; return; }
+      o.phone = p.phone;
+      btn.disabled = true;
+      try { await send(); render(); } catch (err) { errEl.textContent = friendlyError(err); btn.disabled = false; }
+      return;
+    }
+    const code = app.querySelector('#otpCode').value.replace(/\D/g, '');
+    if (code.length !== 6) { errEl.textContent = t('badOtp'); return; }
+    btn.disabled = true;
+    const { error } = await db.auth.verifyOtp({ phone: '+91' + o.phone, token: code, type: 'sms' });
+    if (error) { errEl.textContent = friendlyError(error); btn.disabled = false; return; }
+    clearInterval(otpTimer);
+    state.otp = null;
+  });
+}
+
 function renderRegister() {
   const types = R.BUSINESS_TYPES;
   const canGoBack = state.memberships.length > 0;
@@ -318,8 +419,10 @@ function renderRegister() {
         <label for="drugLicence2">${esc(t('dl2'))} <span class="opt">${esc(t('optional'))}</span></label>
         <input id="drugLicence2" maxlength="60" autocapitalize="characters" spellcheck="false">
         <div class="err" data-err="drugLicence2"></div>
+        <div id="noteBox"><label for="idsNote">${esc(t('idsNote'))} <span class="opt">${esc(t('optional'))}</span></label>
+        <input id="idsNote" maxlength="300"></div>
         <label for="phone">${esc(t('phone'))}</label>
-        <input id="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="14">
+        <input id="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="16">
         <div class="err" data-err="phone"></div>
         <label for="address">${esc(t('address'))}</label>
         <textarea id="address" rows="3" maxlength="300" autocomplete="street-address"></textarea>
@@ -334,8 +437,9 @@ function renderRegister() {
   if (state.isHelpdesk) $('hdBtn').addEventListener('click', () => { state.view = 'helpdesk'; render(); });
   const syncType = () => {
     const drug = R.DRUG_SELLERS.includes($('businessType').value);
-    $('gstOpt').textContent = drug ? '' : t('optional');
-    $('dlOpt').textContent = drug ? '' : t('optional');
+    $('gstOpt').textContent = t('optional');
+    $('dlOpt').textContent = t('optional');
+    $('noteBox').classList.toggle('hidden', !drug);
   };
   $('businessType').addEventListener('change', syncType);
   syncType();
@@ -371,6 +475,7 @@ function renderRegister() {
       phone: $('phone').value,
       address: $('address').value,
       gstBilling: $('gstBilling').checked,
+      idsNote: $('idsNote').value,
     };
     const v = R.validateRegistration(form);
     if (!v.ok) {
@@ -390,6 +495,7 @@ function renderRegister() {
       const { data, error } = await db.rpc('register_business', {
         p_business_type: x.businessType, p_trade_name: x.tradeName, p_gstin: x.gstin ?? '', p_drug_licence_1: x.drugLicence1 ?? '',
         p_drug_licence_2: x.drugLicence2 ?? '', p_phone: x.phone, p_address: x.address, p_gst_billing: x.gstBilling,
+        p_ids_note: x.idsNote,
       });
       if (error) throw error;
       await loadMemberships();
@@ -443,11 +549,16 @@ async function renderBusiness() {
   const b = m.business;
   const multi = state.memberships.length > 1 || state.isHelpdesk;
   let body = '';
-  if (b.status === 'pending') body = `<div class="notice warn">${esc(t('pendingMsg'))}${cfg.helpdeskPhone ? ' ☎ ' + esc(cfg.helpdeskPhone) : ''}</div>`;
+  const days = trialDaysLeft(b);
+  const idsMissing = R.DRUG_SELLERS.includes(b.business_type) && (!b.gstin || !b.drug_licence_1);
+  const idsCard = idsMissing ? `<div class="notice warn" style="margin-top:14px">${esc(t('idsMissing'))}${b.ids_note ? `<br><span class="muted">${esc(b.ids_note)}</span>` : ''}
+      ${m.role === 'owner' ? `<br><button type="button" class="linkbtn" id="idsBtn">${esc(t('addIdsNow'))} →</button>` : ''}</div>` : '';
+  if (b.status === 'trial' && !canBill(b)) body = `<div class="notice error">${esc(t('trialEnded'))}${cfg.helpdeskPhone ? ' ☎ ' + esc(cfg.helpdeskPhone) : ''}</div>`;
+  else if (b.status === 'pending') body = `<div class="notice warn">${esc(t('pendingMsg'))}${cfg.helpdeskPhone ? ' ☎ ' + esc(cfg.helpdeskPhone) : ''}</div>`;
   else if (b.status === 'rejected') body = `<div class="notice error">${esc(t('rejectedMsg'))} ${esc(b.status_reason || '-')}</div>`;
   else if (b.status === 'suspended') body = `<div class="notice error">${esc(t('suspendedMsg'))} ${esc(b.status_reason || '-')}</div>`;
   else body = `
-    <div class="notice good">${esc(t('approvedMsg'))}</div>
+    <div class="notice ${b.status === 'trial' ? 'info' : 'good'}">${esc(b.status === 'trial' ? t('trialMsg').replace('{n}', days) : t('approvedMsg'))}</div>
     <div class="stats" id="stats">
       <div class="stat"><b id="stBills">…</b><span>${esc(t('todayBills'))}</span></div>
       <div class="stat"><b id="stSales">…</b><span>${esc(t('todaySales'))}</span></div>
@@ -466,28 +577,32 @@ async function renderBusiness() {
     ${multi ? `<button class="btn secondary" type="button" id="backBtn" style="margin:0 0 14px">${esc(t('back'))}</button>` : ''}
     ${businessCard(m, false)}
     ${body}
+    ${idsCard}
     <div class="card" style="margin-top:14px">
       <dl class="kv">
         <dt>${esc(t('gstin'))}</dt><dd>${esc(b.gstin || '-')}</dd>
         <dt>${esc(t('dl1'))}</dt><dd>${esc(b.drug_licence_1 || '-')}</dd>
         ${b.drug_licence_2 ? `<dt>${esc(t('dl2'))}</dt><dd>${esc(b.drug_licence_2)}</dd>` : ''}
         <dt>${esc(t('gstNote'))}</dt><dd>${esc(b.gst_billing ? t('taxInvoice') : t('composition'))}</dd>
+        ${b.status === 'trial' ? `<dt>${esc(t('trialDays'))}</dt><dd>${days}</dd>` : ''}
         <dt>${esc(t('phone'))}</dt><dd>${esc(b.phone)}</dd>
         <dt>${esc(t('address'))}</dt><dd>${esc(b.address)}</dd>
       </dl>
+      ${m.role === 'owner' && !idsMissing ? `<button type="button" class="linkbtn" id="idsBtn2">✎ ${esc(t('idsTitle'))}</button>` : ''}
     </div>
     ${!multi ? `<button class="btn secondary" type="button" id="addBtn">${esc(t('addBusiness'))}</button>` : ''}`;
   const back = app.querySelector('#backBtn');
   if (back) back.addEventListener('click', () => { state.view = 'home'; state.selected = null; render(); });
   const add = app.querySelector('#addBtn');
   if (add) add.addEventListener('click', () => { state.view = 'register'; render(); });
+  for (const id of ['idsBtn', 'idsBtn2']) { const el = app.querySelector('#' + id); if (el) el.addEventListener('click', () => { state.view = 'ids'; render(); }); }
   app.querySelectorAll('[data-go]').forEach((el) => el.addEventListener('click', () => {
     if (el.dataset.go === 'bill' && !state.bill) state.bill = newBillState();
     if (el.dataset.go === 'stockin') state.stockIn = null;
     state.view = el.dataset.go;
     render();
   }));
-  if (b.status === 'approved') {
+  if (canBill(b)) {
     const today = todayIST();
     const [bills, batches] = await Promise.all([
       db.from('sales_bills').select('payable_paise').eq('business_id', b.id).eq('business_date', today).eq('verified', true),
@@ -502,6 +617,52 @@ async function renderBusiness() {
   }
 }
 
+// Owner adds GSTIN / drug licence later (or corrects them), with a note.
+function renderIds() {
+  const m = state.memberships.find((x) => x.business.id === state.selected);
+  if (!m || m.role !== 'owner') { state.view = 'business'; return render(); }
+  const b = m.business;
+  app.innerHTML = `
+    <button class="btn secondary" type="button" data-back="business" style="margin:0 0 14px">${esc(t('back'))}</button>
+    <form class="card" id="idsForm" novalidate>
+      <h2>${esc(t('idsTitle'))} · ${esc(b.trade_name)}</h2>
+      <label for="gstin">${esc(t('gstin'))} <span class="opt">${esc(t('optional'))}</span></label>
+      <input id="gstin" maxlength="15" autocapitalize="characters" spellcheck="false" value="${esc(b.gstin || '')}">
+      <div class="err" data-err="gstin"></div>
+      <label for="drugLicence1">${esc(t('dl1'))} <span class="opt">${esc(t('optional'))}</span></label>
+      <input id="drugLicence1" maxlength="60" autocapitalize="characters" spellcheck="false" value="${esc(b.drug_licence_1 || '')}">
+      <div class="err" data-err="drugLicence1"></div>
+      <label for="drugLicence2">${esc(t('dl2'))} <span class="opt">${esc(t('optional'))}</span></label>
+      <input id="drugLicence2" maxlength="60" autocapitalize="characters" spellcheck="false" value="${esc(b.drug_licence_2 || '')}">
+      <div class="err" data-err="drugLicence2"></div>
+      <label for="idsNote">${esc(t('idsNote'))} <span class="opt">${esc(t('optional'))}</span></label>
+      <input id="idsNote" maxlength="300" value="${esc(b.ids_note || '')}">
+      <div class="err" data-err="idsNote"></div>
+      <div class="err" id="idsErr"></div>
+      <button class="btn" type="submit">${esc(t('saveIds'))}</button>
+    </form>`;
+  wireBack();
+  app.querySelector('#idsForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const $ = (id) => app.querySelector('#' + id);
+    app.querySelectorAll('[data-err]').forEach((el) => { el.textContent = ''; });
+    const v = R.validateIds({ gstin: $('gstin').value, drugLicence1: $('drugLicence1').value, drugLicence2: $('drugLicence2').value, idsNote: $('idsNote').value, gstBilling: b.gst_billing === true });
+    if (!v.ok) {
+      for (const [k, msg] of Object.entries(v.errors)) { const el = app.querySelector(`[data-err=${k}]`); if (el) el.textContent = msg; }
+      return;
+    }
+    const btn = e.target.querySelector('button[type=submit]');
+    btn.disabled = true;
+    const x = v.value;
+    const { error } = await db.rpc('update_business_ids', { p_business: b.id, p_gstin: x.gstin ?? '', p_drug_licence_1: x.drugLicence1 ?? '', p_drug_licence_2: x.drugLicence2 ?? '', p_ids_note: x.idsNote ?? '' });
+    if (error) { $('idsErr').textContent = friendlyError(error); btn.disabled = false; return; }
+    await loadMemberships();
+    state.flash = { kind: 'good', text: `${t('idsSaved')} ✓` };
+    state.view = 'business';
+    render();
+  });
+}
+
 async function renderHelpdesk() {
   const pendingOnly = state.helpdeskTab === 'pending';
   app.innerHTML = `
@@ -509,14 +670,14 @@ async function renderHelpdesk() {
     <button class="btn secondary" type="button" id="backBtn" style="margin:0 0 14px">${esc(t('back'))}</button>
     <h2>${esc(t('helpdesk'))}</h2>
     <div class="tabs">
-      <button type="button" data-hd="pending" class="${pendingOnly ? 'active' : ''}">${esc(t('pendingList'))}</button>
+      <button type="button" data-hd="pending" class="${pendingOnly ? 'active' : ''}">${esc(t('newList'))}</button>
       <button type="button" data-hd="all" class="${pendingOnly ? '' : 'active'}">${esc(t('allList'))}</button>
     </div>
     <div id="hdList"><p class="muted">${esc(t('loading'))}</p></div>`;
   app.querySelector('#backBtn').addEventListener('click', () => { state.view = 'home'; render(); });
   app.querySelectorAll('[data-hd]').forEach((el) => el.addEventListener('click', () => { state.helpdeskTab = el.dataset.hd; render(); }));
   let q = db.from('businesses').select('*').order('created_at', { ascending: !pendingOnly }).limit(200);
-  if (pendingOnly) q = q.eq('status', 'pending');
+  if (pendingOnly) q = q.in('status', ['trial', 'pending']);
   const { data, error } = await q;
   const list = document.getElementById('hdList');
   if (!list) return;
@@ -536,18 +697,21 @@ async function renderHelpdesk() {
         <dt>${esc(t('phone'))}</dt><dd><a href="tel:${esc(b.phone)}">${esc(b.phone)}</a></dd>
         <dt>${esc(t('address'))}</dt><dd>${esc(b.address)}</dd>
         <dt>${esc(t('gstNote'))}</dt><dd>${esc(b.gst_billing ? t('taxInvoice') : t('composition'))}</dd>
+        ${b.status === 'trial' ? `<dt>${esc(t('trialDays'))}</dt><dd>${trialDaysLeft(b)}</dd>` : ''}
+        ${b.ids_note ? `<dt>✎</dt><dd>${esc(b.ids_note)}</dd>` : ''}
         ${b.status_reason ? `<dt>⚠</dt><dd>${esc(b.status_reason)}</dd>` : ''}
       </dl>
       <div class="row">
         ${b.status !== 'approved' ? `<button class="btn" type="button" data-act="approved" data-id="${esc(b.id)}">${esc(t('approve'))}</button>` : ''}
         ${b.status === 'pending' ? `<button class="btn danger" type="button" data-act="rejected" data-id="${esc(b.id)}">${esc(t('reject'))}</button>` : ''}
-        ${b.status === 'approved' ? `<button class="btn danger" type="button" data-act="suspended" data-id="${esc(b.id)}">${esc(t('suspend'))}</button>` : ''}
+        ${['approved', 'trial'].includes(b.status) ? `<button class="btn danger" type="button" data-act="suspended" data-id="${esc(b.id)}">${esc(t('suspend'))}</button>` : ''}
+        ${['suspended', 'rejected'].includes(b.status) || (b.status === 'trial' && !canBill(b)) ? `<button class="btn secondary" type="button" data-act="trial" data-id="${esc(b.id)}">${esc(t('restartTrial'))}</button>` : ''}
       </div>
     </div>`).join('');
   list.querySelectorAll('[data-act]').forEach((btn) => btn.addEventListener('click', async () => {
     const status = btn.dataset.act;
     let reason = null;
-    if (status !== 'approved') {
+    if (status === 'rejected' || status === 'suspended') {
       reason = window.prompt(t('reasonPrompt'));
       if (!reason || !reason.trim()) return;
     }
@@ -569,7 +733,8 @@ async function onSession(session) {
     state.isHelpdesk = false;
     state.view = 'home';
     state.selected = null;
-    state.authTab = 'signin';
+    state.authTab = 'otp';
+    state.otp = null;
     return render();
   }
   app.innerHTML = `<p class="muted">${esc(t('loading'))}</p>`;

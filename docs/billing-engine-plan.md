@@ -83,3 +83,12 @@ rounded once per line (Rs 35.00 strip of 15, 7 tablets = Rs 16.33).
 2. **Phone app:** counter billing screen (Telugu/English), offline storage and sync, Wi-Fi/Bluetooth printing, bill history and reprint, pending payments.
 3. **AI helpers:** voice billing and handwritten bills, both feeding the same draft screen.
 4. **Accounting and store:** purchase returns, supplier dues, GST reports for the CA, Bharose Store customer link.
+
+## Owner decision: 100-day trial (2026-12-12)
+
+- Trial bills are normal bills, but nothing is filed for GST, so GSTIN and drug licence are optional at
+  registration. They can be added later from the shop screen with a note ("licence under renewal").
+- Every new business starts as `trial` for 100 days and can bill straight away; the help desk can approve,
+  suspend, or restart the trial. After the trial ends, billing stops until the help desk acts; data is kept.
+- Login by mobile OTP, with email + password as a backup. SMS OTP needs an SMS provider and DLT registration.
+- Database: `supabase-bharose-trial.sql` (applied to the Mumbai project as migration `bharose_trial_mode`).
