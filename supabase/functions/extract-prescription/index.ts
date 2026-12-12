@@ -10,12 +10,16 @@
 //   SUPABASE_URL              provided automatically by Supabase
 //   SUPABASE_ANON_KEY         provided automatically by Supabase
 //
-// Request : POST { "image_base64": "<base64 or data URL>", "mime_type": "image/jpeg" }
+// Request : POST { "photo_id": "<shop_photos.id>" }
 //           Authorization: Bearer <signed-in user's access token>
+//           The photo is read from the private "shop-photos" bucket with the
+//           caller's own rights; the shop must be operating (can_operate).
+//           The medicine lines (no patient details) are saved on the photo row.
 // Response: 200 ExtractResponse (see bottom of SKILL.md for the contract)
 // =====================================================================
 
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
+import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 
 // ---------------------------------------------------------------------
 // Fixed configuration — the deterministic gate. Change only together
@@ -134,6 +138,18 @@ OUTPUT:
 const USER_PROMPT =
   "Transcribe the medicine lines from this prescription image following the rules exactly. Return only the JSON object.";
 
+const LINE_FIELDS = [
+  "raw_drug_name",
+  "strength",
+  "dosage_form",
+  "frequency",
+  "daily_doses",
+  "duration_days",
+  "prescribed_quantity",
+  "calculated_units",
+  "ai_confidence",
+];
+
 const RESPONSE_SCHEMA = {
   type: "OBJECT",
   properties: {
@@ -153,28 +169,8 @@ const RESPONSE_SCHEMA = {
           calculated_units: { type: "INTEGER", nullable: true },
           ai_confidence: { type: "NUMBER" },
         },
-        required: [
-          "raw_drug_name",
-          "strength",
-          "dosage_form",
-          "frequency",
-          "daily_doses",
-          "duration_days",
-          "prescribed_quantity",
-          "calculated_units",
-          "ai_confidence",
-        ],
-        propertyOrdering: [
-          "raw_drug_name",
-          "strength",
-          "dosage_form",
-          "frequency",
-          "daily_doses",
-          "duration_days",
-          "prescribed_quantity",
-          "calculated_units",
-          "ai_confidence",
-        ],
+        required: LINE_FIELDS,
+        propertyOrdering: LINE_FIELDS,
       },
     },
   },
@@ -367,36 +363,24 @@ export function routeLine(
   };
 }
 
-function decodeImage(body: Record<string, unknown>): { data: string; mimeType: string } {
-  const input = body.image_base64;
-  if (typeof input !== "string" || input.length === 0) {
-    throw new HttpError(400, "image_base64 is required.");
-  }
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-  let mimeType = typeof body.mime_type === "string" ? body.mime_type.toLowerCase() : "image/jpeg";
-  let data = input.trim();
-
-  const dataUrl = data.match(/^data:([a-z/+.-]+);base64,(.*)$/is);
-  if (dataUrl) {
-    mimeType = dataUrl[1].toLowerCase();
-    data = dataUrl[2];
-  }
-  data = data.replace(/\s+/g, "");
-
-  if (!ALLOWED_MIME.has(mimeType)) {
-    throw new HttpError(415, `Unsupported image type ${mimeType}. Use JPEG, PNG or WebP.`);
-  }
-  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(data)) {
-    throw new HttpError(400, "image_base64 is not valid base64.");
-  }
-  const approxBytes = Math.floor((data.length * 3) / 4);
-  if (approxBytes > MAX_IMAGE_BYTES) {
-    throw new HttpError(413, "Image is larger than 4 MB. Compress it before upload.");
-  }
-  if (approxBytes < 2_000) {
-    throw new HttpError(400, "Image is too small to contain a readable prescription.");
-  }
-  return { data, mimeType };
+/** Loads a stored prescription photo the caller may use, as base64. */
+async function loadPhoto(db: SupabaseClient, photoId: unknown): Promise<{ id: string; image: { data: string; mimeType: string } }> {
+  if (typeof photoId !== "string" || !UUID_RE.test(photoId)) throw new HttpError(400, "photo_id is required.");
+  const { data: row, error } = await db.from("shop_photos").select("id,business_id,kind,path,mime").eq("id", photoId).maybeSingle();
+  if (error) throw new HttpError(500, "Could not load the photo.");
+  if (!row) throw new HttpError(404, "Photo not found.");
+  if (row.kind !== "prescription") throw new HttpError(400, "Only prescription photos can be read.");
+  if (!ALLOWED_MIME.has(row.mime)) throw new HttpError(415, "Only JPEG, PNG or WebP photos can be read.");
+  const { data: allowed } = await db.rpc("can_operate", { p_business: row.business_id });
+  if (allowed !== true) throw new HttpError(403, "This shop cannot use prescription reading now.");
+  const { data: blob, error: dlError } = await db.storage.from("shop-photos").download(row.path);
+  if (dlError || !blob) throw new HttpError(404, "Photo file not found.");
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  if (bytes.length > MAX_IMAGE_BYTES) throw new HttpError(413, "Image is larger than 4 MB.");
+  if (bytes.length < 2_000) throw new HttpError(400, "Image is too small to contain a readable prescription.");
+  return { id: row.id, image: { data: encodeBase64(bytes), mimeType: row.mime } };
 }
 
 // ---------------------------------------------------------------------
@@ -514,7 +498,7 @@ async function matchLine(db: SupabaseClient, line: ExtractedLine): Promise<SkuCa
   });
   if (error) {
     console.error(`match_medicine_sku failed: ${error.message}`);
-    throw new HttpError(500, "Catalog lookup failed. Run 01_supabase_schema.sql and retry.");
+    throw new HttpError(500, "Catalog lookup failed.");
   }
   return ((data ?? []) as SkuCandidate[]).map((c) => ({
     ...c,
@@ -559,7 +543,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
     } catch {
       throw new HttpError(400, "Request body must be JSON.");
     }
-    const image = decodeImage(body);
+    const photo = await loadPhoto(db, body.photo_id);
+    const image = photo.image;
 
     const geminiStart = performance.now();
     const extraction = await extractWithGemini(image, geminiApiKey);
@@ -600,6 +585,16 @@ Deno.serve(async (req: Request): Promise<Response> => {
         total: Math.round(performance.now() - startedAt),
       },
     };
+
+    // Keep what was read on the photo row: medicine lines and matches only.
+    const saved = items.map((i) => ({
+      line_no: i.line_no, raw_drug_name: i.raw_drug_name, strength: i.strength, dosage_form: i.dosage_form,
+      frequency: i.frequency, duration_days: i.duration_days, prescribed_quantity: i.prescribed_quantity,
+      calculated_units: i.calculated_units, status: i.status, selected_sku_id: i.selected_sku_id,
+      candidates: i.candidates.map((c) => ({ sku_id: c.sku_id, brand_name: c.brand_name, pack_label: c.pack_label, similarity_score: c.similarity_score })),
+    }));
+    const { error: saveError } = await db.from("shop_photos").update({ ai_items: saved, ai_read_at: new Date().toISOString() }).eq("id", photo.id);
+    if (saveError) result.warnings.push("Result could not be saved on the photo.");
 
     // Log counts and timings only: never the image or medicine text.
     console.log(

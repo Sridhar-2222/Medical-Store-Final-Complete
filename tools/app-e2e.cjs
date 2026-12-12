@@ -24,6 +24,7 @@ const catalog = [
   { id: 'sku-zifi', brand_name: 'Zifi 200', salt_composition: 'Cefixime 200mg', dosage_form: 'Tab', pack_size: 10, pack_label: '10 Tab', mrp: 109.5, schedule: 'H1', category: 'branded', gst_rate: 5, hsn: null, verified: true },
 ];
 const stock = []; const bills = []; const registerRows = []; const customers = [];
+const shopPhotos = []; const objects = {}; const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const distributors = []; const shortage = []; const money = []; const schedRows = [];
 const watch = []; const staff = []; const salaryMonths = []; const adjustments = [];
 const Salary = require(ROOT + '/lib/salary.js');
@@ -44,7 +45,7 @@ function filterRows(rows, params) {
 }
 
 async function handle(route) {
-  const req = route.request(); const url = new URL(req.url()); const p = url.pathname; const body = req.postData() ? JSON.parse(req.postData()) : null;
+  const req = route.request(); const url = new URL(req.url()); const p = url.pathname; let body = null; try { body = req.postData() ? JSON.parse(req.postData()) : null; } catch { body = null; }
   const json = (status, data, headers = {}) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', ...headers }, body: JSON.stringify(data) });
   if (req.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
   const u = userFromAuth(req.headers());
@@ -146,6 +147,28 @@ async function handle(route) {
     return json(200, filterRows(list, url.searchParams));
   };
   if (p === '/rest/v1/distributors') return table(distributors);
+  if (p === '/rest/v1/shop_photos') {
+    const one = (req.headers()['accept'] || '').includes('vnd.pgrst.object');
+    if (req.method() === 'POST') { const row = { id: uuid(), created_at: new Date().toISOString(), customer_id: null, note: null, ai_items: null, ai_read_at: null, ...body }; if (!row.path.startsWith(row.business_id + '/')) return json(400, { message: 'check', code: '23514' }); shopPhotos.push(row); return json(201, one ? row : [row]); }
+    if (req.method() === 'DELETE') { for (const r of filterRows(shopPhotos, url.searchParams)) shopPhotos.splice(shopPhotos.indexOf(r), 1); return noContent(); }
+    const rows = filterRows(shopPhotos, url.searchParams).slice().reverse(); return json(200, one ? rows[0] || null : rows);
+  }
+  if (p.startsWith('/storage/v1/object/sign/shop-photos')) {
+    if (req.method() === 'POST') return json(200, body.paths.map((x) => ({ path: x, signedURL: `/object/sign/shop-photos/${x}?token=t`, error: null })));
+    return route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: PNG });
+  }
+  if (p === '/storage/v1/object/shop-photos' && req.method() === 'DELETE') { for (const x of body.prefixes) delete objects[x]; return json(200, []); }
+  if (p.startsWith('/storage/v1/object/shop-photos/')) { const key = decodeURIComponent(p.slice('/storage/v1/object/shop-photos/'.length)); objects[key] = req.postDataBuffer(); return json(200, { Key: 'shop-photos/' + key, Id: uuid() }); }
+  if (p === '/functions/v1/extract-prescription') {
+    const row = shopPhotos.find((x) => x.id === body.photo_id); if (!row) return json(404, { error: 'Photo not found.' });
+    const items = [
+      { line_no: 1, raw_drug_name: 'Dolo 650', strength: null, dosage_form: 'Tab', frequency: '1-0-1', duration_days: 5, prescribed_quantity: null, calculated_units: 10, status: 'auto_matched', selected_sku_id: 'sku-dolo', candidates: [{ sku_id: 'sku-dolo', brand_name: 'Dolo 650', pack_label: '15 Tab', similarity_score: 1 }] },
+      { line_no: 2, raw_drug_name: 'Zifi', strength: '200', dosage_form: 'Tab', frequency: 'BD', duration_days: 5, prescribed_quantity: null, calculated_units: 10, status: 'needs_review', selected_sku_id: null, candidates: [{ sku_id: 'sku-zifi', brand_name: 'Zifi 200', pack_label: '10 Tab', similarity_score: 0.8 }] },
+      { line_no: 3, raw_drug_name: 'Becosul', strength: null, dosage_form: 'Cap', frequency: 'OD', duration_days: 10, prescribed_quantity: null, calculated_units: 10, status: 'manual_required', selected_sku_id: null, candidates: [] },
+    ];
+    row.ai_items = items; row.ai_read_at = new Date().toISOString();
+    return json(200, { request_id: 'r1', model: 'gemini-2.5-flash', is_prescription: true, items, summary: { total: 3, auto_matched: 1, needs_review: 1, manual_required: 1 }, warnings: [], timings_ms: { gemini: 1, matching: 1, total: 2 } });
+  }
   if (p === '/rest/v1/shortage_items') return table(shortage, (r) => (r.qty < 1 ? 'qty' : null), { status: 'open', distributor_id: null, sku_id: null });
   if (p === '/rest/v1/money_entries') {
     if (req.method() === 'POST') body.entry_date = body.entry_date || new Date(Date.now() + 19800000).toISOString().slice(0, 10);
@@ -224,8 +247,8 @@ const errorsRef = [];
   await page.fill('#password', 'pilot-pass-123'); await page.click('#authForm button[type=submit]');
   await page.waitForSelector('.badge.b-approved'); await page.waitForSelector('.tiles');
   const tileText = await page.$$eval('.tile b', (els) => els.map((e) => e.textContent));
-  if (tileText.length !== 8 || await page.$('.tile small, .notice, .today, details')) throw new Error('home not buttons-only: ' + tileText.join('|'));
-  await shot('5-approved-en'); step('home shows only the 8 job buttons: ' + tileText.join(', '));
+  if (tileText.length !== 9 || await page.$('.tile small, .notice, .today, details')) throw new Error('home not buttons-only: ' + tileText.join('|'));
+  await shot('5-approved-en'); step('home shows only the 9 job buttons: ' + tileText.join(', '));
 
   // ---- billing ----
   await page.click('[data-go=purchase]'); await page.click('[data-go=stockin]'); await page.waitForSelector('#skuSearch');
@@ -382,6 +405,32 @@ const errorsRef = [];
   const [rdl] = await Promise.all([page.waitForEvent('download'), page.click('#scCsv')]); if (!fs.readFileSync(await rdl.path(), 'utf8').includes('Zifi 200')) throw new Error('register csv');
   await page.click('[data-tab=alerts]'); await page.waitForSelector('#scList .notice.warn'); step('schedule register: 2 rows, "again within 7 days" alert, Excel download');
   await page.click('[data-back=business]'); await page.waitForSelector('.tiles');
+
+  // ---- prescription photo -> Gemini reading -> bill; purchase bill PDF ----
+  page.on('dialog', (d) => d.accept());
+  const rxPng = await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = 1200; c.height = 1600; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1200, 1600); g.fillStyle = '#000'; g.font = '60px sans-serif'; g.fillText('Rx Dolo 650 1-0-1 x 5d', 80, 200); return c.toDataURL('image/png').split(',')[1]; });
+  await page.click('[data-go=photos]'); await page.waitForSelector('#phList');
+  await page.setInputFiles('#phFile', { name: 'rx.png', mimeType: 'image/png', buffer: Buffer.from(rxPng, 'base64') });
+  await page.waitForSelector('#phSave'); await page.fill('#phPatient', 'Lakshmi · 9876500002'); await page.click('#phSave');
+  await page.waitForSelector('#rxRead');
+  const ph = shopPhotos[0]; if (ph.customer_id !== lk.id || ph.mime !== 'image/jpeg' || !ph.path.startsWith(biz + '/prescription/') || !objects[ph.path] || objects[ph.path].length > 4194304) throw new Error('photo ' + JSON.stringify(ph));
+  step(`prescription photo saved (${Math.round(objects[ph.path].length / 1024)} KB JPEG) to private storage, linked to Lakshmi`);
+  await page.click('#rxRead'); await page.waitForFunction(() => document.querySelectorAll('#rxBox .li').length === 3); await shot('24-rx-read');
+  if (!ph.ai_read_at) throw new Error('not read'); step('read medicines: Dolo 650 ✓, Zifi 200 ?, Becosul ✎');
+  await page.click('#rxBill'); await page.waitForSelector('.rxchip'); if ((await page.$$('.rxchip')).length !== 3) throw new Error('chips');
+  await page.click('.rxchip[data-sku=sku-dolo]'); await page.waitForSelector('#pkAdd'); await page.click('#pkAdd'); await page.waitForSelector('.line');
+  if (!(await page.textContent('.line')).includes('Dolo 650')) throw new Error('dolo not on bill');
+  await page.click('.rxchip[data-text]'); if ((await page.inputValue('#skuSearch')) !== 'Becosul') throw new Error('manual chip'); await shot('25-rx-bill');
+  step('"put on bill": Dolo 650 added from the chip; unread name goes to the search box');
+  await page.evaluate(() => { state.bill = null; }); await page.click('[data-back=business]');
+  await page.click('[data-nav=patients]'); await page.fill('#ptSearch', 'laks'); await page.click('[data-pt]'); await page.waitForSelector('#ptPhotos .thumb'); step('photo shows on the patient page');
+  await page.click('[data-nav=business]'); await page.click('[data-go=purchase]'); await page.click('[data-go=pbills]'); await page.waitForSelector('#phList');
+  await page.setInputFiles('#phFile', { name: 'bill.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n' + 'x'.repeat(3000)) }); await page.click('#phSave');
+  await page.waitForFunction(() => /PDF/.test(document.querySelector('#app').textContent) && !document.querySelector('#phSave'));
+  const pdf = shopPhotos.find((x) => x.kind === 'purchase_bill'); if (!pdf || pdf.mime !== 'application/pdf' || await page.$('#rxRead')) throw new Error('pdf ' + JSON.stringify(pdf));
+  await page.click('#phDel'); await page.waitForSelector('#phList'); if (shopPhotos.some((x) => x.kind === 'purchase_bill') || objects[pdf.path]) throw new Error('not deleted');
+  step('purchase bill PDF saved (no AI reading), owner deleted it from storage and list');
+  await page.click('[data-nav=business]'); await page.waitForSelector('.tiles');
 
   // ---- phone OTP user: pharmacy with no GSTIN / licence yet ----
   await page.click('#logoutBtn'); await page.waitForSelector('#otpForm');

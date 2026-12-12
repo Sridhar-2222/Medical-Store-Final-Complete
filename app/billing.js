@@ -251,6 +251,7 @@ function renderBill() {
     ${flashHtml()}
     ${backButton('business')}
     <h2>${esc(t('newBillTitle'))} · ${esc(ctx.b.trade_name)}</h2>
+    ${rxChipsHtml(st)}
     <div class="card"><div id="searchBox"></div><div id="picker"></div></div>
     <div class="card"><h3>${esc(t('items'))}</h3><div id="items"></div></div>
     <div class="card">
@@ -299,6 +300,7 @@ function renderBill() {
     onPick: (sku) => openPicker(sku, search),
     onAddNew: (q) => { state.newMed = { name: q, returnTo: 'bill' }; state.view = 'newmed'; render(); },
   });
+  wireRxChips(st, search);
   refreshBill();
 }
 

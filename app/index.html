@@ -135,6 +135,16 @@
   .chip-warn { color:#fbbf24; border-color:#92400e; }
   button.x { border:0; background:var(--redbg); color:var(--red); width:32px; height:32px; border-radius:8px; font-size:20px; }
   select { width:100%; }
+  .thumbs { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin:10px 0 14px; }
+  .thumb { position:relative; display:flex; flex-direction:column; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:0; overflow:hidden; color:var(--text); font-family:inherit; }
+  .thumb img { width:100%; aspect-ratio:3/4; object-fit:cover; display:block; background:#000; }
+  .thumb .pdf { display:flex; align-items:center; justify-content:center; aspect-ratio:3/4; font-weight:800; color:var(--red); }
+  .thumb small { font-size:11.5px; color:var(--muted); padding:4px 6px; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .thumb .ok { position:absolute; top:6px; right:6px; background:var(--accent); color:#fff; border-radius:999px; font-size:11px; padding:1px 6px; }
+  img.preview { width:100%; border-radius:12px; display:block; margin-bottom:10px; background:#000; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .rxchip { background:var(--card2); color:var(--text); border:1px solid var(--accent2); border-radius:999px; padding:7px 12px; font-family:inherit; font-size:14px; }
+  .rxchip.done { opacity:.45; border-color:var(--line); }
   details.card summary { cursor:pointer; }
   fieldset { border:1px solid var(--line); }
   a { color:var(--accentText); }
@@ -167,6 +177,7 @@
 <script src="../lib/salary.js"></script>
 <script src="manage.js"></script>
 <script src="hub.js"></script>
+<script src="photos.js"></script>
 <script>
 'use strict';
 
@@ -226,7 +237,7 @@ const TEXT = {
   },
 };
 
-for (const l of ['te', 'en']) Object.assign(TEXT[l], BILL_TEXT[l], MANAGE_TEXT[l], HUB_TEXT[l]);
+for (const l of ['te', 'en']) Object.assign(TEXT[l], BILL_TEXT[l], MANAGE_TEXT[l], HUB_TEXT[l], PHOTO_TEXT[l]);
 let lang = localStorage.getItem('bharose_lang') || 'te';
 const t = (k) => (TEXT[lang] && TEXT[lang][k]) || TEXT.en[k] || k;
 
@@ -326,7 +337,7 @@ function render() {
   if (state.selected && state.view === 'summary') return renderSummary();
   if (state.selected && state.view === 'staff') return renderStaff();
   if (state.selected && state.view === 'settings') return renderSettings();
-  const hub = { sales: renderSalesHub, purchase: renderPurchaseHub, stockhub: renderStockHub, accounts: renderAccountsHub, more: renderMore, cashbook: renderCashBook, cdues: renderCustomerDues, ddues: renderDistributorDues, expenses: renderExpenses, shortage: renderShortage, patients: renderPatients, patient: renderPatient, schedule: renderSchedule }[state.view];
+  const hub = { sales: renderSalesHub, purchase: renderPurchaseHub, stockhub: renderStockHub, accounts: renderAccountsHub, more: renderMore, cashbook: renderCashBook, cdues: renderCustomerDues, ddues: renderDistributorDues, expenses: renderExpenses, shortage: renderShortage, patients: renderPatients, patient: renderPatient, schedule: renderSchedule, photos: renderPhotos, photo: renderPhoto }[state.view];
   if (state.selected && hub) return hub();
   if (state.view === 'business' && state.selected) return renderBusiness();
   return renderHome();
@@ -639,6 +650,7 @@ async function renderBusiness() {
       ${tile('alerts', '🔔', 'స్టాక్ అలర్ట్స్', 'Stock alerts')}
       ${tile('accounts', '📒', 'అకౌంట్ బుక్', 'Account book')}
       ${tile('patients', '👥', 'రోగుల వివరాలు', 'Patients')}
+      ${tile('photos', '📸', 'ప్రిస్క్రిప్షన్ ఫోటోలు', 'Prescription photos')}
       ${owner ? tile('schedule', '⚕️', 'షెడ్యూల్ మందులు', 'Schedule drugs') : ''}
     </div>`;
   app.innerHTML = `
@@ -651,6 +663,7 @@ async function renderBusiness() {
   if (back) back.addEventListener('click', () => { state.view = 'home'; state.selected = null; render(); });
   wireNav();
   app.querySelectorAll('[data-go]').forEach((el) => el.addEventListener('click', () => {
+    if (el.dataset.go === 'photos') state.photos = { kind: 'prescription' };
     state.view = el.dataset.go;
     render();
   }));
