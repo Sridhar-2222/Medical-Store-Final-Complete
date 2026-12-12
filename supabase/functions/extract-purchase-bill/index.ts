@@ -39,26 +39,33 @@ class HttpError extends Error {
 
 const SYSTEM_INSTRUCTION = `You read one Indian pharmaceutical distributor's purchase invoice (GST tax invoice from a wholesaler/stockist to a retail pharmacy), as a photo or PDF, and transcribe it into JSON that matches the provided schema.
 
+LAYOUTS DIFFER between distributors (dot-matrix/thermal prints, computer invoices, column order changes such as Qty first or MFG before the name). Read the column header row first and map every value by its column, never by position alone.
+
 HEADER:
-- supplier_name: the seller (distributor) name printed at the top, not the buyer. supplier_gstin: the seller's 15-character GSTIN, else null.
+- supplier_name: the seller (distributor) name printed at the top, not the buyer. supplier_gstin: the seller's 15-character GSTIN, else null. The buyer ("To", "Party Name", "Customer") is the pharmacy itself: never use the buyer's name or GSTIN.
 - invoice_no as printed. invoice_date as YYYY-MM-DD (Indian dates are day first: 05/03/26 -> 2026-03-05), else null.
 
 LINES (one per product row, in order; skip headers, sub-totals, scheme/discount summary rows, tax summary tables, and blank rows):
-- product_name: exactly as printed, including strength and suffix (e.g. "DOLO 650 TAB", "PAN-D CAP", "AZITHRAL 500"). Do not correct or expand.
+- product_name: exactly as printed, including strength and suffix (e.g. "DOLO 650 TAB", "PAN-D CAP", "AZITHRAL 500"). Do not correct or expand. Leave out the manufacturer/company column (short codes such as "ULT", "ROM", "CIST", "CIPLA" in an MFG/Mfr column) and put it in mfg, else mfg null.
 - pack: the pack column as printed ("10'S", "1X15", "15 TAB", "100ML", "1*10"), else null.
-- hsn, batch_no as printed, else null.
-- expiry: as printed, normalised to MM/YY (e.g. "08/27", "8-2027" -> "08/27", "AUG-27" -> "08/27"), else null.
+- hsn, batch_no as printed, else null. A batch printed as "0", "00" or "-" means no batch: null.
+- expiry: as printed, normalised to MM/YY (e.g. "08/27", "8-2027" -> "08/27", "7/28" -> "07/28", "AUG-27" -> "08/27"), else null. Surgical items (cotton, bandage, belt, pads) often have no expiry: null.
 - qty: billed quantity (number of packs/strips/bottles) as an integer. free_qty: free/scheme quantity as an integer (0 if none). If written as "10+2", qty=10, free_qty=2.
-- mrp: MRP per pack in rupees. rate: purchase rate per pack in rupees BEFORE GST (the "Rate" / "PTR" column). Never use the line amount as the rate.
-- discount_percent: trade/cash discount % on the line, else 0. gst_percent: total GST % on the line (CGST+SGST, or IGST), else null.
-- amount: the line amount as printed, else null.
+- mrp: MRP per pack in rupees; 0.00 or blank means not printed: null. rate: purchase rate per pack in rupees BEFORE GST (the "Rate" / "PTR" column). Never use the line amount as the rate.
+- discount_percent: trade/cash discount % on the line, else 0. gst_percent: total GST % on the line, else null. If SGST and CGST rates are separate columns (2.50 and 2.50) add them (5). In thermal prints a "GST% HSN" column such as "5 3004" or "18 360" is GST 5 / 18 followed by the HSN.
+- amount: the line amount before GST as printed, else null. If a row has both "Amount" and "Net Amount", amount is the one before GST.
 - ai_confidence: 0..1, your confidence that the product name and numbers are read correctly.
 
 TOTALS: taxable (total before GST), gst (total GST), grand_total (net payable), each in rupees, else null.
 
+CHECKS:
+- amount is normally qty x rate (less discount). Product names and their numbers can be printed slightly out of line on dot-matrix bills: use qty x rate = amount to keep each product with its own numbers.
+- Handwritten corrections replace the printed value they correct (a struck-out expiry with a new one written beside it: use the written one). Ignore tick marks, signatures, stamps and notes.
+- Read every row; the count printed as "No. of Items" / "Total Item" tells how many product rows there are.
+
 Never invent rows or numbers that are not printed. If the document is not a purchase invoice, set is_invoice to false and return no lines.`;
 
-const LINE_FIELDS = ["product_name", "pack", "hsn", "batch_no", "expiry", "qty", "free_qty", "mrp", "rate", "discount_percent", "gst_percent", "amount", "ai_confidence"];
+const LINE_FIELDS = ["product_name", "mfg", "pack", "hsn", "batch_no", "expiry", "qty", "free_qty", "mrp", "rate", "discount_percent", "gst_percent", "amount", "ai_confidence"];
 const RESPONSE_SCHEMA = {
   type: "OBJECT",
   properties: {
@@ -73,6 +80,7 @@ const RESPONSE_SCHEMA = {
         type: "OBJECT",
         properties: {
           product_name: { type: "STRING" },
+          mfg: { type: "STRING", nullable: true },
           pack: { type: "STRING", nullable: true },
           hsn: { type: "STRING", nullable: true },
           batch_no: { type: "STRING", nullable: true },
@@ -140,17 +148,20 @@ function normGstin(v: unknown): string | null {
 function cleanLine(raw: unknown) {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
-  const name = text(r.product_name, 120);
+  const name = text(r.product_name, 120)?.replace(/[#*]+$/, "").trim() ?? null;
   if (!name || name.length < 2) return null;
+  const batch = text(r.batch_no, 30)?.toUpperCase() ?? null;
+  const mrp = num(r.mrp, 0, 1000000);
   return {
     product_name: name,
+    mfg: text(r.mfg, 30),
     pack: text(r.pack, 30),
     hsn: text(r.hsn, 12),
-    batch_no: text(r.batch_no, 30)?.toUpperCase() ?? null,
+    batch_no: batch && !/^[0\-.]+$/.test(batch) ? batch : null,
     expiry: normExpiry(r.expiry),
     qty: int(r.qty, 0, 100000),
     free_qty: int(r.free_qty, 0, 100000) ?? 0,
-    mrp: num(r.mrp, 0, 1000000),
+    mrp: mrp && mrp > 0 ? mrp : null,
     rate: num(r.rate, 0, 1000000),
     discount_percent: num(r.discount_percent, 0, 100) ?? 0,
     gst_percent: num(r.gst_percent, 0, 40),
@@ -235,6 +246,18 @@ export function routeMatch(name: string, cands: Candidate[]) {
   return { status: "needs_review", selected_sku_id: null };
 }
 
+// Sum of line amounts plus their GST (null when any line has no amount).
+export function billTotal(lines: { qty: number | null; rate: number | null; discount_percent: number; gst_percent: number | null; amount: number | null }[]): number | null {
+  if (!lines.length) return null;
+  let sum = 0;
+  for (const l of lines) {
+    const amt = l.amount ?? (l.qty != null && l.rate != null ? l.qty * l.rate * (1 - l.discount_percent / 100) : null);
+    if (amt == null) return null;
+    sum += amt * (1 + (l.gst_percent ?? 0) / 100);
+  }
+  return Math.round(sum * 100) / 100;
+}
+
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 }
@@ -283,6 +306,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
       lines: matched,
       warnings,
     };
+    const calc = billTotal(lines);
+    if (result.totals.grand_total && calc && Math.abs(calc - result.totals.grand_total) > Math.max(2, result.totals.grand_total * 0.01)) {
+      warnings.push(`Lines add up to ₹${calc.toFixed(2)} but the bill total is ₹${result.totals.grand_total.toFixed(2)}: a line may be missing or misread.`);
+    }
     if (!result.is_invoice) warnings.push("This does not look like a purchase bill.");
     else if (!matched.length) warnings.push("No product lines could be read. Retake the photo closer and in good light.");
 
