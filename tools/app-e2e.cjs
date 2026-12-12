@@ -516,9 +516,11 @@ const errorsRef = [];
   { const r = shopPhotos[shopPhotos.length - 1]; if (shopPhotos.length !== nPhotos + 1 || r.kind !== 'prescription' || r.business_id !== businesses[0].id) throw new Error('shared file not saved ' + JSON.stringify(r)); }
   step('file shared from WhatsApp → "prescription" → saved to the shop');
   await page.click('[data-back]'); await page.waitForSelector('#phList');
-  if (!(await page.$('#phCam[capture]')) || await page.$('#phFile[capture]') || !(await page.getAttribute('#phFile', 'accept')).includes('pdf')) throw new Error('camera / files buttons wrong');
+  if (!(await page.$('#phCam[capture]')) || await page.$('#phFile[capture]') || await page.$('#phGal[capture]') || (await page.getAttribute('#phGal', 'accept')) !== 'image/*' || !(await page.getAttribute('#phFile', 'accept')).includes('pdf')) throw new Error('camera / files buttons wrong');
   await page.setInputFiles('#phFile', { name: 'rx-scan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n' + 'x'.repeat(3000)) }); await page.click('#phSave'); await page.waitForSelector('#rxRead');
   step('prescription PDF picked from files → saved, "read medicines" offered');
+  await page.click('[data-back]'); await page.waitForSelector('#phList'); await shot('28-photo-buttons-te');
+  { const w = await page.evaluate(() => document.documentElement.scrollWidth); if (w > 390) throw new Error('photo buttons overflow ' + w); }
 
   console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'no console errors');
   await browser.close(); server.close();
