@@ -76,7 +76,8 @@ function packsLabel(units, packSize) {
   if (packSize <= 1) return String(units);
   const p = Math.trunc(units / packSize);
   const r = units % packSize;
-  return r ? `${p} + ${r} ${t('loose')}` : String(p);
+  if (!r) return String(p);
+  return p ? `${p} + ${r} ${t('loose')}` : `${r} ${t('loose')}`;
 }
 function looseAllowed(sku) { return ['Tab', 'Cap'].includes(sku.dosage_form) && sku.pack_size > 1; }
 function parsePaise(text) {
@@ -242,7 +243,7 @@ function paymentsFor(payable) {
 
 function renderBill() {
   const ctx = bizCtx();
-  if (!ctx || !canBill(ctx.b)) { state.view = 'business'; return render(); }
+  if (!ctx || !canBill(ctx.b) || ctx.b.app_mode === 'stock') { state.view = 'business'; return render(); }
   if (!state.bill) state.bill = newBillState();
   const st = state.bill;
   const tiers = ['walk_in', 'regular', 'chronic', 'senior', 'special'];
@@ -691,7 +692,7 @@ function renderNewMedicine() {
 async function renderStockList() {
   const ctx = bizCtx();
   if (!ctx) { state.view = 'home'; return render(); }
-  app.innerHTML = `${backButton('business')}<h2>${esc(t('stockTitle'))}</h2><div id="stockList"><p class="muted">${esc(t('loading'))}</p></div>`;
+  app.innerHTML = `${flashHtml()}${backButton('business')}<h2>${esc(t('stockTitle'))}</h2><div id="stockList"><p class="muted">${esc(t('loading'))}</p></div>`;
   wireBack();
   const { data, error } = await db.from('stock_batches')
     .select('id,batch_no,expiry,mrp_paise,stock_units,sku:medicine_master(brand_name,pack_size,pack_label)')
@@ -706,8 +707,10 @@ async function renderStockList() {
     const tag = days === null ? '' : days < 0 ? `<span class="badge b-rejected">${esc(t('expired'))}</span>` : days <= 90 ? `<span class="badge b-pending">${esc(t('nearExpiry'))}</span>` : '';
     return `<div class="card slim"><div class="line-top"><b>${esc(r.sku ? r.sku.brand_name : '-')}</b>${tag}</div>
       <div class="muted">B:${esc(r.batch_no || '-')} · Exp ${esc(mmyy(r.expiry))} · MRP ${esc(rupees(r.mrp_paise))} · ${esc(r.sku ? r.sku.pack_label : '')}</div>
-      <div><b class="${r.stock_units < 0 ? 'warn-text' : ''}">${esc(packsLabel(r.stock_units, r.sku ? r.sku.pack_size : 1))}</b> <span class="muted">(${r.stock_units} ${esc(t('units'))})</span></div></div>`;
+      <div><b class="${r.stock_units < 0 ? 'warn-text' : ''}">${esc(packsLabel(r.stock_units, r.sku ? r.sku.pack_size : 1))}</b> <span class="muted">(${r.stock_units} ${esc(t('units'))})</span>
+      ${canBill(ctx.b) ? `<button type="button" class="linkbtn" data-count="${esc(r.id)}">${esc(t('count'))}</button>` : ''}</div></div>`;
   }).join('');
+  wireCountForms(el, Object.fromEntries(data.map((r) => [r.id, r])), ctx.b.id, renderStockList);
 }
 
 async function renderHistory() {

@@ -18,6 +18,21 @@ Level Security (see `../supabase-bharose-core-schema.sql`).
 5. **Receipt:** print (58/80 mm), thermal printer through the RawBT Android app, WhatsApp; reprints say DUPLICATE COPY.
 6. **Purchase / stock entry, new catalog medicine, stock list, bill history.**
 7. **Help desk:** trial / new list with full details; Approve, Suspend (with reason), Restart trial.
+8. **Two ways to use the app** (chosen at registration, owner can change in **Settings**):
+   *Billing + stock (full)*, or *Stock + alerts only* for chemists who keep their own billing system:
+   purchase entry, stock list, stock count, alerts and the sales summary, with no billing buttons.
+9. **Stock count:** on the stock list, enter the packs + loose counted on the shelf and why
+   (counted / sold outside the app / expired / returned). The difference goes into the stock ledger.
+10. **Alerts:** Expiry (30/60/90 days, expired first), Special products (the shop's own watch list with a
+    minimum stock, e.g. fridge items, costly or regular customers' medicines), Non-moving (nothing out for 60/90/180 days).
+11. **Stock & sales summary:** Opening stock + Purchases − Closing stock = Sales, for this month, last month,
+    last 3 months or any dates. Plain sentences (purchases, sales, closing stock, excess stock in ₹), and per medicine:
+    sold, days of stock left, next month's estimate (last 90 days ÷ 3), suggested order, excess (more than 90 days of stock
+    or no sale in 90 days). Download as Excel (CSV).
+12. **Staff attendance & salary (owner only):** add staff with monthly salary; each month enter days present, paid leave,
+    bonus and advance from the register book, or paste lines from another system (`name, present, leave, bonus, advance`).
+    Per day = salary ÷ working days (default: days in month − Sundays); earned = per day × (present + leave), capped at
+    working days; net = earned + bonus − advance. Half days are allowed. Payslip to print or send on WhatsApp; mark paid.
 
 ## Supabase settings (dashboard, one time)
 
