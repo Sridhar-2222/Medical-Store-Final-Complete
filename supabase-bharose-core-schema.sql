@@ -3,6 +3,8 @@
 -- distributor businesses (Chemist Circle is the first user). Each business sees only its own data.
 -- Run AFTER prescription-skill/01_supabase_schema.sql (shared medicine_master catalog).
 -- Idempotent: safe to run again. Table names do not clash with the existing rx-fingertip-care tables.
+-- Applied to rx-fingertip-care (Mumbai, ap-south-1) on 2026-12-12 as migrations
+-- "medicine_catalog" (01 schema) and "bharose_business_core" (this file).
 --
 -- Rules:
 --  * A user signs up (Supabase Auth), then registers a business. Pharmacies and distributors
@@ -88,6 +90,8 @@ create table if not exists public.businesses (
 create unique index if not exists businesses_dl1_uidx on public.businesses (upper(drug_licence_1)) where status <> 'rejected' and drug_licence_1 is not null;
 create index if not exists businesses_gstin_idx on public.businesses (gstin);
 create index if not exists businesses_status_idx on public.businesses (status);
+create index if not exists businesses_created_by_idx on public.businesses (created_by);
+create index if not exists businesses_reviewed_by_idx on public.businesses (reviewed_by);
 
 create table if not exists public.business_members (
   business_id uuid not null references public.businesses (id) on delete cascade,
@@ -115,6 +119,7 @@ create table if not exists public.stock_batches (
   unique (business_id, sku_id, batch_no)
 );
 create index if not exists stock_batches_sku_idx on public.stock_batches (business_id, sku_id, expiry);
+create index if not exists stock_batches_sku_fk_idx on public.stock_batches (sku_id);
 
 create table if not exists public.customers (
   id uuid primary key default gen_random_uuid(),
@@ -125,6 +130,7 @@ create table if not exists public.customers (
   created_at timestamptz not null default now()
 );
 create unique index if not exists customers_phone_uidx on public.customers (business_id, phone) where phone is not null;
+create index if not exists customers_business_idx on public.customers (business_id);
 
 create table if not exists public.sales_bills (
   id uuid primary key default gen_random_uuid(),
@@ -159,6 +165,8 @@ create table if not exists public.sales_bills (
 );
 create index if not exists sales_bills_day_idx on public.sales_bills (business_id, business_date);
 create index if not exists sales_bills_fp_idx on public.sales_bills (business_id, fingerprint);
+create index if not exists sales_bills_customer_idx on public.sales_bills (customer_id);
+create index if not exists sales_bills_created_by_idx on public.sales_bills (created_by);
 
 create table if not exists public.stock_ledger (
   id bigint generated always as identity primary key,
@@ -171,6 +179,9 @@ create table if not exists public.stock_ledger (
   created_at timestamptz not null default now()
 );
 create index if not exists stock_ledger_batch_idx on public.stock_ledger (business_id, batch_id, created_at);
+create index if not exists stock_ledger_batch_fk_idx on public.stock_ledger (batch_id);
+create index if not exists stock_ledger_bill_idx on public.stock_ledger (sales_bill_id);
+create index if not exists stock_ledger_created_by_idx on public.stock_ledger (created_by);
 
 -- Schedule H1 / X register: patient data, owner-only, never sent to AI.
 create table if not exists public.schedule_register (
@@ -189,6 +200,7 @@ create table if not exists public.schedule_register (
   created_at timestamptz not null default now()
 );
 create index if not exists schedule_register_idx on public.schedule_register (business_id, created_at);
+create index if not exists schedule_register_bill_idx on public.schedule_register (sales_bill_id);
 
 -- Handmade bills entered as estimates; closed into one consolidated entry per day.
 create table if not exists public.daily_estimates (
@@ -203,6 +215,7 @@ create table if not exists public.daily_estimates (
   created_at timestamptz not null default now()
 );
 create index if not exists daily_estimates_day_idx on public.daily_estimates (business_id, business_date);
+create index if not exists daily_estimates_created_by_idx on public.daily_estimates (created_by);
 
 -- ---------------------------------------------------------------------------
 -- Membership helpers (SECURITY DEFINER so RLS policies do not recurse)
