@@ -232,9 +232,11 @@ const errorsRef = [];
   const errs = await page.$$eval('.err', (els) => els.map((e) => e.textContent).filter(Boolean));
   if (errs.length < 3) throw new Error('expected validation errors, got ' + errs.join('|')); step('empty form shows ' + errs.length + ' errors');
   await page.fill('#gstin', '36abcde1234f1z2');
-  if (!(await page.textContent('[data-err=gstin]')).includes('last character')) throw new Error('bad checksum not shown live'); step('wrong GSTIN check digit flagged while typing');
+  if (!(await page.textContent('[data-err=gstin]')).includes('చివరి అక్షరం')) throw new Error('bad checksum not shown live (Telugu)'); step('wrong GSTIN check digit flagged while typing, in Telugu');
+  if (await page.isVisible('#gstBillRow')) throw new Error('GST billing offered without a valid GSTIN');
   await page.fill('#gstin', '36ABCDE1234F1Z1');
   if (!(await page.textContent('#gstOk')).includes('Telangana')) throw new Error('state not shown'); step('valid GSTIN shows state Telangana');
+  if (!(await page.isVisible('#gstBillRow'))) throw new Error('GST billing not offered for valid GSTIN'); step('"GST billing" tick appears only after a valid GSTIN');
   await page.fill('#tradeName', 'Sri Sai Medicals'); await page.fill('#drugLicence1', 'TS/HYD/2024-12345'); await page.fill('#phone', '98765 43210'); await page.fill('#address', 'Main Road, Kukatpally, Hyderabad');
   await shot('2-register-filled'); { const left = await page.$$eval('[data-err]', (els) => els.map((e) => e.textContent).filter(Boolean)); if (left.length) throw new Error('stale errors: ' + left.join('|')); step('errors clear as fields are fixed'); }
   await page.click('#regForm button[type=submit]');

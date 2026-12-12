@@ -293,7 +293,7 @@ async function renderDistributorDues() {
       const raw = app.querySelector('#ddPhone').value.trim();
       let phone = null;
       if (name.length < 2) { app.querySelector('#ddErr').textContent = t('name'); return; }
-      if (raw) { const p = R.validateIndianMobile(raw); if (!p.ok) { app.querySelector('#ddErr').textContent = p.message; return; } phone = p.phone; }
+      if (raw) { const p = R.validateIndianMobile(raw); if (!p.ok) { app.querySelector('#ddErr').textContent = vmsg(p.message); return; } phone = p.phone; }
       const { error } = await db.from('distributors').insert({ business_id: ctx.b.id, name, phone });
       if (error) { app.querySelector('#ddErr').textContent = friendlyError(error); return; }
       renderDistributorDues();
@@ -458,7 +458,7 @@ function openShortageAdd(ctx) {
       const cust = box.querySelector('#shCust').value.trim() || null;
       const raw = box.querySelector('#shPhone').value.trim();
       let phone = null;
-      if (raw) { const p = R.validateIndianMobile(raw); if (!p.ok) { box.querySelector('#shAddErr').textContent = p.message; return; } phone = p.phone; }
+      if (raw) { const p = R.validateIndianMobile(raw); if (!p.ok) { box.querySelector('#shAddErr').textContent = vmsg(p.message); return; } phone = p.phone; }
       const { error } = await db.from('shortage_items').insert({ business_id: ctx.b.id, sku_id: sku ? sku.id : null, name, qty, source: cust || phone ? 'customer' : 'manual', customer_name: cust, customer_phone: phone });
       if (error) { box.querySelector('#shAddErr').textContent = friendlyError(error); return; }
       renderShortage();
@@ -553,7 +553,7 @@ async function renderPatient() {
     const ageText = app.querySelector('#pAge').value.trim();
     if (name.length < 1) { err.textContent = t('name'); return; }
     let phone = null;
-    if (raw) { const v = R.validateIndianMobile(raw); if (!v.ok) { err.textContent = v.message; return; } phone = v.phone; }
+    if (raw) { const v = R.validateIndianMobile(raw); if (!v.ok) { err.textContent = vmsg(v.message); return; } phone = v.phone; }
     const age = ageText === '' ? null : Number(ageText);
     if (age !== null && !(Number.isInteger(age) && age >= 0 && age <= 120)) { err.textContent = t('age'); return; }
     const row = { name, phone, age, conditions: app.querySelector('#pCond').value.trim() || null, regular_medicines: app.querySelector('#pMeds').value.trim() || null, refill_on: app.querySelector('#pRefill').value || null };
