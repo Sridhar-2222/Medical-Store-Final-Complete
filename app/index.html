@@ -137,6 +137,9 @@
   .thumb.sel { outline:3px solid var(--accentText); }
   .tacts { display:flex; gap:6px; justify-content:center; }
   .row2 a.btn { text-decoration:none; text-align:center; display:flex; align-items:center; justify-content:center; }
+  .pbline.off { opacity:.55; }
+  .pbline.done { opacity:.7; }
+  .pbline select { width:100%; }
   .row3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; }
   .row3 .btn { margin:0; display:flex; align-items:center; justify-content:center; text-align:center; padding-left:4px; padding-right:4px; font-size:15px; }
   .hrow { display:flex; align-items:center; gap:12px; width:100%; text-align:left; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:15px 14px; margin-bottom:8px; color:var(--text); font-family:inherit; font-size:16px; cursor:pointer; position:relative; }
@@ -201,6 +204,7 @@
 <script src="hub.js"></script>
 <script src="photos.js"></script>
 <script src="circle.js"></script>
+<script src="pbill.js"></script>
 <script>
 'use strict';
 
@@ -260,7 +264,7 @@ const TEXT = {
   },
 };
 
-for (const l of ['te', 'en']) Object.assign(TEXT[l], BILL_TEXT[l], MANAGE_TEXT[l], HUB_TEXT[l], PHOTO_TEXT[l], CIRCLE_TEXT[l]);
+for (const l of ['te', 'en']) Object.assign(TEXT[l], BILL_TEXT[l], MANAGE_TEXT[l], HUB_TEXT[l], PHOTO_TEXT[l], CIRCLE_TEXT[l], PB_TEXT[l]);
 let lang = localStorage.getItem('bharose_lang') || 'te';
 const t = (k) => (TEXT[lang] && TEXT[lang][k]) || TEXT.en[k] || k;
 
@@ -391,7 +395,7 @@ function render() {
   if (state.selected && state.view === 'staff') return renderStaff();
   if (state.selected && state.view === 'settings') return renderSettings();
   if (state.selected && state.inbox.length && !['photos', 'photo', 'ids'].includes(state.view)) return renderInbox();
-  const hub = { sales: renderSalesHub, purchase: renderPurchaseHub, stockhub: renderStockHub, accounts: renderAccountsHub, more: renderMore, cashbook: renderCashBook, cdues: renderCustomerDues, ddues: renderDistributorDues, expenses: renderExpenses, shortage: renderShortage, patients: renderPatients, patient: renderPatient, schedule: renderSchedule, photos: renderPhotos, photo: renderPhoto, ...SHOP_CIRCLE_VIEWS }[state.view];
+  const hub = { sales: renderSalesHub, purchase: renderPurchaseHub, stockhub: renderStockHub, accounts: renderAccountsHub, more: renderMore, cashbook: renderCashBook, cdues: renderCustomerDues, ddues: renderDistributorDues, expenses: renderExpenses, shortage: renderShortage, patients: renderPatients, patient: renderPatient, schedule: renderSchedule, photos: renderPhotos, photo: renderPhoto, pbreview: renderPbReview, ...SHOP_CIRCLE_VIEWS }[state.view];
   if (state.selected && hub) return hub();
   if (state.view === 'business' && state.selected) return renderBusiness();
   return renderHome();

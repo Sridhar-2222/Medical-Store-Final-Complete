@@ -682,6 +682,13 @@ function renderNewMedicine() {
     const { data: sku, error: e2 } = await db.from('medicine_master').select('id,brand_name,salt_composition,dosage_form,pack_size,pack_label,mrp,schedule,category,gst_rate,hsn,verified').eq('id', id).single();
     if (e2) { err.textContent = friendlyError(e2); btn.disabled = false; return; }
     state.newMed = null;
+    if (nm.returnTo === 'pbreview' && state.pb && state.pbNewLine != null) {
+      const l = state.pb.ai.lines[state.pbNewLine];
+      if (l) { l.sku = sku; l.include = true; if (l.mrp == null || l.mrp === '') l.mrp = Number(sku.mrp); }
+      state.pbNewLine = null;
+      state.view = 'pbreview';
+      return render();
+    }
     state.stockIn = { sku };
     state.view = 'stockin';
     render();

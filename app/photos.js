@@ -171,13 +171,13 @@ async function renderPhoto() {
     <div class="li"><span>${esc(dateIST(p.created_at))}</span>${cust.data ? `<button type="button" class="linkbtn" id="phPt">${esc(cust.data.name)}</button>` : ''}</div>
     ${p.note ? `<div class="li"><span>${esc(p.note)}</span></div>` : ''}
     <button class="btn secondary" type="button" id="phDown">${esc(t('download'))}</button>
-    <div id="rxBox">${rx ? rxHtml(p) : ''}</div>
+    <div id="rxBox">${rx ? rxHtml(p) : pbActionsHtml(p, ctx)}</div>
     ${isOwner(ctx) ? `<button class="btn secondary" type="button" id="phDel">${esc(t('delete'))}</button>` : ''}
     ${navBar(rx ? 'business' : 'stockhub')}`;
   finish();
   const pt = app.querySelector('#phPt');
   if (pt) pt.addEventListener('click', () => { state.patientId = p.customer_id; state.view = 'patient'; render(); });
-  if (rx) wireRx(ctx, p);
+  if (rx) wireRx(ctx, p); else wirePbActions(p);
   app.querySelector('#phDown').addEventListener('click', () => downloadShopFile(p));
   const del = app.querySelector('#phDel');
   if (del) del.addEventListener('click', async () => {

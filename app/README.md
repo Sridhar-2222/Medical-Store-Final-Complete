@@ -127,3 +127,12 @@ Customer side (`?join=<shop id>` link, or find by shop phone number):
 Database: `supabase-bharose-circle.sql` (migration `bharose_circle`): circle_members, circle_orders, customer_files, emergency_places, shop_videos, buckets `circle-files` (private, 4 MB) and `shop-videos` (private, 50 MB).
 
 Stage 2 (not built yet): live tracking of the delivery person, video call with the pharmacist (needs a calling service), government hospital list import.
+
+## 19. AI reads distributor bills → stock in
+
+- Purchase → Bill photo / PDF → open a saved bill → **📖 Read bill**. The `extract-purchase-bill` function (Gemini) reads distributor, GSTIN, invoice no/date, total and each line (product, pack, batch, expiry, qty + free, MRP, rate, discount, GST) and matches each line to the medicine list.
+- **✅ Check and stock in** shows every line: ✓ matched, ? check, ✎ not found (left unticked). Change the medicine, search another, or add a new medicine; fix any number.
+- **Stock in**: nothing is saved until every ticked line is valid (medicine chosen, expiry MM/YY not past, packs ≥ 1, MRP, GST). Each line goes in with `receive_stock` (units = (packs + free) × pack size; expiry = last day of that month; cost per pack = rate after discount spread over free packs, plus GST for non-GST shops).
+- The distributor is found by name / GSTIN or added, and the bill total goes into the account book as distributor due (once).
+- Saved lines are remembered on the bill, so opening it again does not add stock twice.
+- Free Gemini tier: Google may use the bill content (prices, distributor names). Turn on billing before using it with real bills.

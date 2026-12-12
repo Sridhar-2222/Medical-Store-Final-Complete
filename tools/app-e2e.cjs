@@ -144,7 +144,7 @@ async function handle(route) {
   if (p === '/rest/v1/rpc/next_invoice_sequence') return json(200, bills.length + 1);
   const noContent = () => route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
   const table = (list, check, defaults = {}) => {
-    if (req.method() === 'POST') { for (const r of [].concat(body)) { const e = check && check(r); if (e) return json(400, { message: e, code: '23514' }); list.push({ id: uuid(), created_at: new Date().toISOString(), ...defaults, ...r }); } return json(201, null); }
+    if (req.method() === 'POST') { let last = null; for (const r of [].concat(body)) { const e = check && check(r); if (e) return json(400, { message: e, code: '23514' }); last = { id: uuid(), created_at: new Date().toISOString(), ...defaults, ...r }; list.push(last); } return json(201, (req.headers()['accept'] || '').includes('vnd.pgrst.object') ? last : null); }
     if (req.method() === 'PATCH') { for (const r of filterRows(list, url.searchParams)) Object.assign(r, body); return noContent(); }
     if (req.method() === 'DELETE') { for (const r of filterRows(list, url.searchParams)) list.splice(list.indexOf(r), 1); return noContent(); }
     return json(200, filterRows(list, url.searchParams));
@@ -154,6 +154,7 @@ async function handle(route) {
     const one = (req.headers()['accept'] || '').includes('vnd.pgrst.object');
     if (req.method() === 'POST') { const row = { id: uuid(), created_at: new Date().toISOString(), customer_id: null, note: null, ai_items: null, ai_read_at: null, ...body }; if (!row.path.startsWith(row.business_id + '/')) return json(400, { message: 'check', code: '23514' }); shopPhotos.push(row); return json(201, one ? row : [row]); }
     if (req.method() === 'DELETE') { for (const r of filterRows(shopPhotos, url.searchParams)) shopPhotos.splice(shopPhotos.indexOf(r), 1); return noContent(); }
+    if (req.method() === 'PATCH') { for (const r of filterRows(shopPhotos, url.searchParams)) Object.assign(r, body); return noContent(); }
     const rows = filterRows(shopPhotos, url.searchParams).slice().reverse(); return json(200, one ? rows[0] || null : rows);
   }
   { const m = p.match(/^\/storage\/v1\/object\/(sign\/|authenticated\/)?(shop-photos|circle-files|shop-videos)(?:\/(.*))?$/); if (m) {
@@ -221,6 +222,16 @@ async function handle(route) {
     row.ai_check = { ok, checks, extracted };
     if (ok && b.status === 'trial') { b.status = 'approved'; b.status_reason = 'AI verified certificates'; }
     return json(200, { ok, checks, extracted, status: b.status });
+  }
+  if (p === '/functions/v1/extract-purchase-bill') {
+    const row = shopPhotos.find((x) => x.id === body.photo_id); if (!row || row.kind !== 'purchase_bill') return json(400, { error: 'Only purchase bills can be read here.' });
+    const cand = (id) => { const m = catalog.find((x) => x.id === id); return { sku_id: m.id, brand_name: m.brand_name, pack_label: m.pack_label, pack_size: m.pack_size, mrp: m.mrp, similarity_score: 0.9 }; };
+    const result = { kind: 'purchase_bill', is_invoice: true, supplier: { name: 'Sri Balaji Pharma Distributors', gstin: '36AABCB1234C1Z5' }, invoice: { no: 'SB/1234', date: '2026-12-10' }, totals: { taxable: 1339.29, gst: 160.71, grand_total: 1500 }, warnings: [], lines: [
+      { line_no: 1, product_name: 'DOLO 650 TAB', pack: '15 TAB', hsn: '3004', batch_no: 'DL123', expiry: '08/28', qty: 10, free_qty: 2, mrp: 30.91, rate: 22.5, discount_percent: 0, gst_percent: 12, amount: 225, ai_confidence: 0.95, status: 'auto_matched', selected_sku_id: 'sku-dolo', candidates: [cand('sku-dolo')] },
+      { line_no: 2, product_name: 'ZIFI 200 TAB', pack: '10 TAB', hsn: null, batch_no: 'ZF9', expiry: null, qty: 5, free_qty: 0, mrp: 109.5, rate: 80, discount_percent: 5, gst_percent: 12, amount: 380, ai_confidence: 0.8, status: 'needs_review', selected_sku_id: null, candidates: [cand('sku-zifi')] },
+      { line_no: 3, product_name: 'UNKNOWN XYZ 5', pack: null, hsn: null, batch_no: 'Q1', expiry: '01/29', qty: 3, free_qty: 0, mrp: 50, rate: 30, discount_percent: 0, gst_percent: 12, amount: 90, ai_confidence: 0.4, status: 'manual_required', selected_sku_id: null, candidates: [] },
+    ] };
+    row.ai_items = result; row.ai_read_at = new Date().toISOString(); return json(200, result);
   }
   if (p === '/functions/v1/extract-prescription') {
     const row = shopPhotos.find((x) => x.id === body.photo_id); if (!row) return json(404, { error: 'Photo not found.' });
@@ -585,6 +596,30 @@ const errorsRef = [];
   await page.click('[data-as=purchase_bill]'); await page.waitForSelector('#phSave'); await page.click('#phSave'); await page.waitForSelector('#phDown');
   if (shopPhotos[shopPhotos.length - 1].kind !== 'purchase_bill') throw new Error('dropped file not saved');
   step('desktop: file dragged onto the app → purchase bill saved');
+
+  // AI reads the distributor bill → check → stock in
+  { const stockBefore = stock.length; const moneyBefore = money.length;
+    await page.click('#pbRead'); await page.waitForSelector('#pbSave'); await shot('34-pb-review-te');
+    if ((await page.inputValue('#pbSup')) !== 'Sri Balaji Pharma Distributors' || (await page.inputValue('#pbNo')) !== 'SB/1234') throw new Error('pb header');
+    if (await page.isChecked('[data-line="2"] [data-f=include]')) throw new Error('unmatched line included');
+    await page.click('#pbSave'); await page.waitForFunction(() => /2/.test(document.querySelector('#pbSaveErr').textContent));
+    if (stock.length !== stockBefore) throw new Error('stock saved despite error');
+    await page.fill('[data-line="1"] [data-f=expiry]', '11/27');
+    await page.click('[data-newmed="2"]'); await page.waitForSelector('#medForm'); if ((await page.inputValue('#mName')) !== 'UNKNOWN XYZ 5') throw new Error('new med name ' + await page.inputValue('#mName'));
+    await page.fill('#mPack', '10'); await page.fill('#mMrp', '50'); await page.click('#medForm button[type=submit]'); await page.waitForSelector('#pbSave');
+    if (!(await page.isChecked('[data-line="2"] [data-f=include]')) || (await page.inputValue('[data-line="1"] [data-f=expiry]')) !== '11/27') throw new Error('new med not attached / edits lost');
+    await page.click('#pbSave'); await page.waitForSelector('#pbCheck');
+    const dolo = stock.find((x) => x.batch_no === 'DL123'); const zifi = stock.find((x) => x.batch_no === 'ZF9');
+    if (!dolo || dolo.stock_units !== 180 || dolo.expiry !== '2028-08-31' || dolo.mrp_paise !== 3091 || !dolo.cost_paise) throw new Error('dolo ' + JSON.stringify(dolo));
+    if (!zifi || zifi.stock_units !== 50 || stock.length !== stockBefore + 3 || stock.find((x) => x.batch_no === 'Q1').stock_units !== 30) throw new Error('zifi ' + JSON.stringify(zifi));
+    const d = distributors.find((x) => x.name === 'Sri Balaji Pharma Distributors'); const bill = money.slice(moneyBefore).find((x) => x.kind === 'distributor_bill');
+    if (!d || d.gstin !== '36AABCB1234C1Z5' || !bill || bill.amount_paise !== 150000 || bill.distributor_id !== d.id || bill.note !== 'SB/1234' || bill.entry_date !== '2026-12-10') throw new Error('book ' + JSON.stringify([d, bill]));
+    step('AI read distributor bill → missing expiry caught → unknown line added as new medicine, 3 lines stocked (free packs, last day of expiry month), distributor + ₹1500 due in account book');
+    await page.click('#pbCheck'); await page.waitForSelector('#pbSave'); if ((await page.$$('.pbline.done')).length !== 3) throw new Error('saved lines not marked');
+    await page.click('#pbSave'); await page.waitForSelector('#pbCheck');
+    if (stock.length !== stockBefore + 3 || money.slice(moneyBefore).filter((x) => x.kind === 'distributor_bill').length !== 1) throw new Error('bill stocked twice');
+    step('same bill opened again: saved lines shown done, nothing added twice');
+  }
 
   // ---- Customer circle ----
   await ctx.grantPermissions(['geolocation'], { origin: 'http://localhost:8765' }); await ctx.setGeolocation({ latitude: 17.385, longitude: 78.4867 });
