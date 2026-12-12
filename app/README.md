@@ -98,3 +98,9 @@ Database: `supabase-bharose-certificates.sql` (Mumbai migration `bharose_certifi
 - Prescription PDFs can be read by the AI too.
 - Share from other apps (Android, Chrome): open the app → menu ⋮ → "Add to Home screen" / "Install app". After that, WhatsApp → long-press a file → Share → **Bharose**. The app asks: prescription, purchase bill, or certificate. The file is handed over by `sw.js` (share target in `manifest.webmanifest`); nothing else is cached.
 - iPhone Safari does not support sharing into web apps; use 📁 Files there.
+
+## 17. Desktop
+
+- Upload: click 📁 Files, drag a file anywhere onto the app (WhatsApp Desktop / Web, Explorer, Downloads), or paste a copied image with Ctrl+V. The app asks what it is: prescription, purchase bill or certificate.
+- Download: ⬇ Download on any saved photo/PDF; Excel (CSV) on the stock summary and schedule register; receipts print or "Save as PDF" from the print dialog.
+- Chrome / Edge on Windows or Mac: 📲 Install app gives a desktop window and icon.

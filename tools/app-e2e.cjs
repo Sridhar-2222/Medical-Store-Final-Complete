@@ -159,8 +159,9 @@ async function handle(route) {
     if (req.method() === 'POST') return json(200, body.paths.map((x) => ({ path: x, signedURL: `/object/sign/shop-photos/${x}?token=t`, error: null })));
     return route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: PNG });
   }
+  if (p.startsWith('/storage/v1/object/authenticated/shop-photos/')) { const key = decodeURIComponent(p.slice('/storage/v1/object/authenticated/shop-photos/'.length)); return objects[key] ? route.fulfill({ status: 200, contentType: 'application/octet-stream', headers: { 'access-control-allow-origin': '*' }, body: objects[key] }) : json(404, { message: 'not found' }); }
   if (p === '/storage/v1/object/shop-photos' && req.method() === 'DELETE') { for (const x of body.prefixes) delete objects[x]; return json(200, []); }
-  if (p.startsWith('/storage/v1/object/shop-photos/')) { const key = decodeURIComponent(p.slice('/storage/v1/object/shop-photos/'.length)); objects[key] = req.postDataBuffer(); return json(200, { Key: 'shop-photos/' + key, Id: uuid() }); }
+  if (p.startsWith('/storage/v1/object/shop-photos/')) { const key = decodeURIComponent(p.slice('/storage/v1/object/shop-photos/'.length)); if (req.method() === 'GET') return objects[key] ? route.fulfill({ status: 200, contentType: 'application/octet-stream', headers: { 'access-control-allow-origin': '*' }, body: objects[key] }) : json(404, { message: 'not found' }); objects[key] = req.postDataBuffer(); return json(200, { Key: 'shop-photos/' + key, Id: uuid() }); }
   if (p === '/functions/v1/verify-certificate') {
     const row = shopPhotos.find((x) => x.id === body.photo_id); const b = businesses.find((x) => x.id === row.business_id);
     const extracted = { document: 'drug_licence', gstin: null, licence_numbers: ['TS/SDP/2025-777'], forms: ['20B'], legal_name: 'Lakshmi Medical Hall', trade_name: null, valid_upto: '2030-03-31', issuing_state: 'Telangana' };
@@ -519,7 +520,19 @@ const errorsRef = [];
   if (!(await page.$('#phCam[capture]')) || await page.$('#phFile[capture]') || await page.$('#phGal[capture]') || (await page.getAttribute('#phGal', 'accept')) !== 'image/*' || !(await page.getAttribute('#phFile', 'accept')).includes('pdf')) throw new Error('camera / files buttons wrong');
   await page.setInputFiles('#phFile', { name: 'rx-scan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n' + 'x'.repeat(3000)) }); await page.click('#phSave'); await page.waitForSelector('#rxRead');
   step('prescription PDF picked from files → saved, "read medicines" offered');
+  { const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#phDown')]); const f = await dl.path(); if (!dl.suggestedFilename().endsWith('.pdf') || fs.statSync(f).size < 3000) throw new Error('download wrong ' + dl.suggestedFilename() + ' ' + fs.statSync(f).size); }
+  step('stored PDF downloaded to the computer');
   await page.click('[data-back]'); await page.waitForSelector('#phList'); await shot('28-photo-buttons-te');
+  // desktop: drag a file onto the app → same chooser
+  await page.evaluate((b64) => {
+    const dt = new DataTransfer(); dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'scan.png', { type: 'image/png' }));
+    document.getElementById('app').dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }));
+    document.getElementById('app').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  }, rxPng);
+  await page.waitForSelector('#inDrop'); if (await page.$('.dropshade')) throw new Error('drop shade left');
+  await page.click('[data-as=purchase_bill]'); await page.waitForSelector('#phSave'); await page.click('#phSave'); await page.waitForSelector('#phDown');
+  if (shopPhotos[shopPhotos.length - 1].kind !== 'purchase_bill') throw new Error('dropped file not saved');
+  step('desktop: file dragged onto the app → purchase bill saved');
   { const w = await page.evaluate(() => document.documentElement.scrollWidth); if (w > 390) throw new Error('photo buttons overflow ' + w); }
 
   console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'no console errors');
