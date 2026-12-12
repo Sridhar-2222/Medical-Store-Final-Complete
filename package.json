@@ -9,7 +9,8 @@
   "scripts": {
     "start": "node whatsapp-bot.js",
     "dev": "node whatsapp-bot.js",
-    "test": "node --test"
+    "test": "node --test",
+    "test:ui": "node test/ui/app-e2e.cjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.39.0",

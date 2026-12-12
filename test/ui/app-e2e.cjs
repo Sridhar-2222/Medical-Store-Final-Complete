@@ -1,0 +1,103 @@
+// Browser test of app/ with a simulated Supabase. Run: npm run test:ui (needs Playwright + Chromium).
+const { chromium } = require('playwright');
+const http = require('http'); const fs = require('fs'); const path = require('path');
+const ROOT = path.resolve(__dirname, '../..');
+const OUT = fs.mkdtempSync(path.join(require('os').tmpdir(), 'bharose-ui-'));
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript' };
+const server = http.createServer((req, res) => {
+  const p = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]));
+  if (!p.startsWith(ROOT) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'content-type': types[path.extname(p)] || 'text/plain' }); fs.createReadStream(p).pipe(res);
+}).listen(8765);
+
+// ---- in-memory fake Supabase ----
+const users = {}; const businesses = []; const members = []; const helpdesk = new Set();
+let current = null;
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const session = (u) => ({ access_token: `${b64({alg:'HS256'})}.${b64({ sub: u.id, exp: Math.floor(Date.now()/1000)+3600, role:'authenticated', email:u.email })}.sig`, token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now()/1000)+3600, refresh_token: 'r-' + u.id, user: { id: u.id, email: u.email, aud: 'authenticated', role: 'authenticated' } });
+const userFromAuth = (h) => { const tok = (h.authorization || '').replace('Bearer ', ''); try { return users[JSON.parse(Buffer.from(tok.split('.')[1], 'base64url')).email] || null; } catch { return null; } };
+let n = 0; const uuid = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
+const R = require(ROOT + '/lib/registration.js');
+
+async function handle(route) {
+  const req = route.request(); const url = new URL(req.url()); const p = url.pathname; const body = req.postData() ? JSON.parse(req.postData()) : null;
+  const json = (status, data, headers = {}) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', ...headers }, body: JSON.stringify(data) });
+  if (req.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+  const u = userFromAuth(req.headers());
+  if (p === '/auth/v1/signup') { if (users[body.email]) return json(422, { msg: 'User already registered', error_code: 'user_already_exists' }); const nu = { id: uuid(), email: body.email, password: body.password }; users[body.email] = nu; return json(200, session(nu)); }
+  if (p === '/auth/v1/token') { const x = users[body.email]; if (!x || x.password !== body.password) return json(400, { error: 'invalid_grant', error_description: 'Invalid login credentials', error_code: 'invalid_credentials', msg: 'Invalid login credentials' }); return json(200, session(x)); }
+  if (p === '/auth/v1/user') return u ? json(200, { id: u.id, email: u.email, aud: 'authenticated', role: 'authenticated' }) : json(401, { msg: 'no' });
+  if (p === '/auth/v1/logout') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
+  if (p === '/rest/v1/rpc/is_helpdesk') return json(200, !!u && helpdesk.has(u.id));
+  if (p === '/rest/v1/rpc/register_business') {
+    const v = R.validateRegistration({ businessType: body.p_business_type, tradeName: body.p_trade_name, gstin: body.p_gstin, drugLicence1: body.p_drug_licence_1, drugLicence2: body.p_drug_licence_2, phone: body.p_phone, address: body.p_address, gstBilling: body.p_gst_billing });
+    if (!v.ok) return json(400, { message: Object.values(v.errors)[0], code: '22023' });
+    if (businesses.some((b) => b.drug_licence_1 && b.drug_licence_1 === v.value.drugLicence1)) return json(409, { message: 'This drug licence is already registered; contact the help desk', code: '23505' });
+    const b = { id: uuid(), business_type: v.value.businessType, trade_name: v.value.tradeName, gstin: v.value.gstin, state_code: v.value.stateCode, drug_licence_1: v.value.drugLicence1, drug_licence_2: v.value.drugLicence2, phone: v.value.phone, address: v.value.address, gst_billing: v.value.gstBilling, status: 'pending', status_reason: null, created_at: new Date().toISOString() };
+    businesses.push(b); members.push({ business_id: b.id, user_id: u.id, role: 'owner', device_code: '1', active: true }); return json(200, b.id);
+  }
+  if (p === '/rest/v1/rpc/review_business') { if (!helpdesk.has(u.id)) return json(403, { message: 'Help desk only' }); const b = businesses.find((x) => x.id === body.p_business); b.status = body.p_status; b.status_reason = body.p_reason; return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } }); }
+  if (p === '/rest/v1/business_members') { const rows = members.filter((m) => m.user_id === u.id).map((m) => ({ role: m.role, device_code: m.device_code, active: m.active, business: businesses.find((b) => b.id === m.business_id) })); return json(200, rows); }
+  if (p === '/rest/v1/businesses') { let rows = helpdesk.has(u.id) ? businesses : businesses.filter((b) => members.some((m) => m.user_id === u.id && m.business_id === b.id)); if (url.searchParams.get('status') === 'eq.pending') rows = rows.filter((b) => b.status === 'pending'); return json(200, rows); }
+  if (p === '/rest/v1/sales_bills') return json(200, [{ payable_paise: 12200 }, { payable_paise: 7000 }]);
+  if (p === '/rest/v1/stock_batches') return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-range': '*/14', 'access-control-expose-headers': 'content-range' }, contentType: 'application/json', body: '[]' });
+  return json(404, { message: 'unmocked ' + p });
+}
+
+(async () => {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+  await page.route('https://xeedfxkxecegmkxuqpti.supabase.co/**', handle);
+  const shot = (name) => page.screenshot({ path: `${OUT}/${name}.png`, fullPage: true });
+  const step = (s) => console.log('✔', s);
+
+  await page.goto('http://localhost:8765/app/index.html');
+  await page.waitForSelector('#authForm'); await shot('1-login-te'); step('login screen (Telugu)');
+  await page.click('[data-tab=signup]');
+  await page.fill('#email', 'owner@test.local'); await page.fill('#password', 'short'); await page.click('#authForm button[type=submit]');
+  if (!(await page.textContent('#authErr')).includes('8')) throw new Error('short password not caught'); step('short password rejected');
+  await page.fill('#password', 'pilot-pass-123'); await page.click('#authForm button[type=submit]');
+  await page.waitForSelector('#regForm'); step('signed up -> registration form');
+  await page.click('#regForm button[type=submit]');
+  const errs = await page.$$eval('.err', (els) => els.map((e) => e.textContent).filter(Boolean));
+  if (errs.length < 4) throw new Error('expected validation errors, got ' + errs.join('|')); step('empty form shows ' + errs.length + ' errors');
+  await page.fill('#gstin', '36abcde1234f1z2');
+  if (!(await page.textContent('[data-err=gstin]')).includes('last character')) throw new Error('bad checksum not shown live'); step('wrong GSTIN check digit flagged while typing');
+  await page.fill('#gstin', '36ABCDE1234F1Z1');
+  if (!(await page.textContent('#gstOk')).includes('Telangana')) throw new Error('state not shown'); step('valid GSTIN shows state Telangana');
+  await page.fill('#tradeName', 'Sri Sai Medicals'); await page.fill('#drugLicence1', 'TS/HYD/2024-12345'); await page.fill('#phone', '98765 43210'); await page.fill('#address', 'Main Road, Kukatpally, Hyderabad');
+  await shot('2-register-filled'); { const left = await page.$$eval('[data-err]', (els) => els.map((e) => e.textContent).filter(Boolean)); if (left.length) throw new Error('stale errors: ' + left.join('|')); step('errors clear as fields are fixed'); }
+  await page.click('#regForm button[type=submit]');
+  await page.waitForSelector('.badge.b-pending'); await shot('3-pending'); step('registered -> pending screen');
+  await page.click('#logoutBtn'); await page.waitForSelector('#authForm'); step('logout');
+
+  // help desk
+  await page.click('[data-tab=signup]'); await page.fill('#email', 'desk@test.local'); await page.fill('#password', 'desk-pass-123');
+  helpdesk.add('00000000-0000-4000-8000-000000000003'); // next uuid issued to this signup
+  await page.click('#authForm button[type=submit]');
+  await page.waitForSelector('#hdList .card'); await shot('4-helpdesk'); step('help desk sees pending pharmacy');
+  await page.click('[data-act=approved]'); await page.waitForSelector('.notice.good'); step('help desk approved');
+  await page.click('#logoutBtn'); await page.waitForSelector('#authForm');
+
+  // owner again, English
+  await page.click('#langBtn');
+  await page.fill('#email', 'owner@test.local'); await page.fill('#password', 'wrong-password'); await page.click('#authForm button[type=submit]');
+  await page.waitForFunction(() => document.querySelector('#authErr').textContent.includes('Wrong')); step('wrong password message');
+  await page.fill('#password', 'pilot-pass-123'); await page.click('#authForm button[type=submit]');
+  await page.waitForSelector('.badge.b-approved'); await page.waitForFunction(() => document.querySelector('#stBills')?.textContent === '2');
+  const sales = await page.textContent('#stSales'); const batches = await page.textContent('#stBatches');
+  if (sales !== '₹192.00' || batches !== '14') throw new Error(`stats wrong ${sales} ${batches}`);
+  await shot('5-approved-en'); step(`approved dashboard: 2 bills, ${sales}, ${batches} batches`);
+
+  // XSS check: a malicious shop name must render as text
+  businesses[0].trade_name = '<img src=x onerror=alert(1)>'; await page.reload(); await page.waitForSelector('.badge');
+  if (await page.$('h3 img')) throw new Error('XSS!'); step('shop name with HTML is escaped');
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth); if (wide > 390) throw new Error('horizontal scroll ' + wide); step('no horizontal scroll at 390px');
+
+  console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'no console errors');
+  await browser.close(); server.close();
+})().catch((e) => { console.error('FAILED:', e.message); process.exit(1); });
