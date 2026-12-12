@@ -81,3 +81,12 @@ Database: `supabase-bharose-photos.sql` (Mumbai migration `bharose_photos`). Fun
 - **Read medicines** sends the stored photo to Google Gemini 2.5 Flash through the `extract-prescription` function, which checks the shop with `can_operate`, matches each line against the catalog (`match_medicine_sku`) and saves only medicine lines on the photo (`ai_items`), never patient details.
 - **Put on bill** opens a new bill with one chip per medicine; a tap opens the normal batch picker, and an unmatched name goes into the search box. The pharmacist always confirms.
 - Needs the secret `GEMINI_API_KEY` under Supabase → Edge Functions → Secrets. Use a Google AI project with billing on: on the free tier Google may use the content to improve its products.
+
+## 15. Certificates and AI approval
+
+Database: `supabase-bharose-certificates.sql` (Mumbai migration `bharose_certificates`). Function: `supabase/functions/verify-certificate` (deployed, JWT required).
+
+- The owner uploads the GST certificate and drug licence 20B / 21B (photo or PDF) at registration or later on the GSTIN / licence page. Files go to `shop-photos/<business_id>/certificate/…`; the owner can upload even before approval.
+- Each certificate is read by Gemini (document type, numbers, names, valid-upto) and compared with what the owner typed: right document, same number, not expired, shop name matches. The result goes to `shop_photos.ai_check`, which only the service role can write.
+- `ai_review_business()` (service role only) approves the shop when: pharmacy / distributor → 20B passed, plus GST passed if a GSTIN was given; other shops → GST passed. The help desk screen shows the certificates and AI results and can still override.
+- Limit: the AI reads the document. It does not prove the document is genuine, and it does not check government records.

@@ -131,6 +131,8 @@
   .in { color:#4ade80 !important; } .out { color:#f87171 !important; } .warn { color:#fbbf24 !important; }
   .li { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:11px 2px; border-bottom:1px solid var(--line); }
   .li small { display:block; color:var(--muted); font-size:12.5px; }
+  .li > div:first-child { flex:1; min-width:0; }
+  .li .row small { display:inline; }
   .chip { display:inline-block; margin-left:6px; font-size:11px; padding:1px 8px; border-radius:999px; background:var(--card2); color:var(--muted); border:1px solid var(--line); }
   .chip-warn { color:#fbbf24; border-color:#92400e; }
   button.x { border:0; background:var(--redbg); color:var(--red); width:32px; height:32px; border-radius:8px; font-size:20px; }
@@ -499,6 +501,7 @@ function renderRegister() {
         <div class="err" data-err="drugLicence2"></div>
         <div id="noteBox"><label for="idsNote">${esc(t('idsNote'))} <span class="opt">${esc(t('optional'))}</span></label>
         <input id="idsNote" maxlength="300"></div>
+        ${certInputsHtml()}
         <label for="phone">${esc(t('phone'))}</label>
         <input id="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="16">
         <div class="err" data-err="phone"></div>
@@ -580,10 +583,12 @@ function renderRegister() {
         p_ids_note: x.idsNote, p_app_mode: (app.querySelector('input[name=appMode]:checked') || {}).value || 'full',
       });
       if (error) throw error;
+      const certs = await uploadAndVerifyCerts(data, (name) => { btn.textContent = `${t('checking')} ${name}`; });
       await loadMemberships();
       state.selected = data;
       state.view = 'business';
-      state.flash = { kind: 'good', text: t('registered') };
+      state.flash = certs.failed.length ? { kind: 'warn', text: `${t('registered')} · ${certs.failed.join(' · ')}` }
+        : { kind: 'good', text: certs.status === 'approved' ? `${t('registered')} · ${t('aiApproved')}` : t('registered') };
       render();
     } catch (err) {
       $('regErr').textContent = friendlyError(err);
@@ -682,6 +687,7 @@ function renderIds() {
   if (!m || m.role !== 'owner') { state.view = 'business'; return render(); }
   const b = m.business;
   app.innerHTML = `
+    ${flashHtml()}
     <button class="btn secondary" type="button" data-back="settings" style="margin:0 0 14px">${esc(t('back'))}</button>
     <form class="card" id="idsForm" novalidate>
       <h2>${esc(t('idsTitle'))} · ${esc(b.trade_name)}</h2>
@@ -699,8 +705,32 @@ function renderIds() {
       <div class="err" data-err="idsNote"></div>
       <div class="err" id="idsErr"></div>
       <button class="btn" type="submit">${esc(t('saveIds'))}</button>
-    </form>`;
+    </form>
+    <div class="card"><h3>${esc(t('certs'))}</h3><div id="certList"><p class="muted">${esc(t('loading'))}</p></div>
+      ${certInputsHtml()}<div class="err" id="certErr"></div>
+      <button class="btn secondary" type="button" id="certSave">${esc(t('upload'))}</button></div>`;
   wireBack();
+  const showCerts = async () => {
+    const map = await certRows([b.id]);
+    const box = document.getElementById('certList'); if (!box) return;
+    box.innerHTML = certListHtml(map[b.id], true);
+    box.querySelectorAll('[data-recheck]').forEach((btn) => btn.addEventListener('click', async () => {
+      btn.disabled = true; btn.textContent = t('checking');
+      const v = await verifyCertificate(btn.dataset.recheck);
+      if (v.error) app.querySelector('#certErr').textContent = v.error;
+      if (v.status === 'approved') { await loadMemberships(); state.flash = { kind: 'good', text: t('aiApproved') }; return renderIds(); }
+      showCerts();
+    }));
+  };
+  showCerts();
+  app.querySelector('#certSave').addEventListener('click', async () => {
+    const btn = app.querySelector('#certSave');
+    btn.disabled = true;
+    const r = await uploadAndVerifyCerts(b.id, (name) => { btn.textContent = `${t('checking')} ${name}`; });
+    await loadMemberships();
+    state.flash = r.failed.length ? { kind: 'warn', text: r.failed.join(' · ') } : r.status === 'approved' ? { kind: 'good', text: t('aiApproved') } : null;
+    renderIds();
+  });
   app.querySelector('#idsForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const $ = (id) => app.querySelector('#' + id);
@@ -760,6 +790,7 @@ async function renderHelpdesk() {
         ${b.ids_note ? `<dt>✎</dt><dd>${esc(b.ids_note)}</dd>` : ''}
         ${b.status_reason ? `<dt>⚠</dt><dd>${esc(b.status_reason)}</dd>` : ''}
       </dl>
+      <div data-certs="${esc(b.id)}"></div>
       <div class="row">
         ${b.status !== 'approved' ? `<button class="btn" type="button" data-act="approved" data-id="${esc(b.id)}">${esc(t('approve'))}</button>` : ''}
         ${b.status === 'pending' ? `<button class="btn danger" type="button" data-act="rejected" data-id="${esc(b.id)}">${esc(t('reject'))}</button>` : ''}
@@ -767,6 +798,9 @@ async function renderHelpdesk() {
         ${['suspended', 'rejected'].includes(b.status) || (b.status === 'trial' && !canBill(b)) ? `<button class="btn secondary" type="button" data-act="trial" data-id="${esc(b.id)}">${esc(t('restartTrial'))}</button>` : ''}
       </div>
     </div>`).join('');
+  certRows(data.map((b) => b.id)).then((map) => {
+    list.querySelectorAll('[data-certs]').forEach((el) => { el.innerHTML = certListHtml(map[el.dataset.certs], false); });
+  });
   list.querySelectorAll('[data-act]').forEach((btn) => btn.addEventListener('click', async () => {
     const status = btn.dataset.act;
     let reason = null;
