@@ -75,7 +75,7 @@ function wireGo() {
     if (go === 'bill' && !state.bill) state.bill = newBillState();
     if (go === 'stockin') state.stockIn = null;
     if (go === 'newmed') state.newMed = { name: '', returnTo: 'stockhub' };
-    if (go === 'pbills') { state.photos = { kind: 'purchase_bill' }; state.view = 'photos'; return render(); }
+    if (go === 'pbills') { state.photos = { kind: 'purchase_bill', back: state.view === 'ddues' ? 'ddues' : undefined }; state.view = 'photos'; return render(); }
     state.view = go;
     render();
   }));
@@ -107,8 +107,8 @@ async function renderSalesHub() {
 function renderPurchaseHub() {
   const ctx = hubCtx(); if (!ctx) return;
   app.innerHTML = `${hubHead(t('h_purchase'))}
+    ${canBill(ctx.b) ? hrow('pbills', '📖', 'r_aiBill') : hrow('pbills', '📸', 'r_pbill')}
     ${canBill(ctx.b) ? hrow('stockin', '✍️', 'r_manualEntry') : ''}
-    ${hrow('pbills', '📸', 'r_pbill')}
     ${hrow('ddues', '🏢', 'r_distributors')}
     ${navBar('stockhub')}`;
   finish();
@@ -281,6 +281,7 @@ async function renderDistributorDues() {
   const ctx = hubCtx(); if (!ctx) return;
   const back = state.ddBack || 'accounts';
   app.innerHTML = `${hubHead(t('r_distDues'), back)}
+    ${canBill(ctx.b) ? hrow('pbills', '📖', 'r_aiBill') : ''}
     <div id="ddList"><p class="muted">${esc(t('loading'))}</p></div>
     <div class="card" id="ddAdd"><button type="button" class="linkbtn" id="ddOpen">${esc(t('addDist'))}</button></div>
     ${navBar('accounts')}`;
