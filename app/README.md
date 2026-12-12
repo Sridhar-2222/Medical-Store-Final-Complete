@@ -71,3 +71,13 @@ Database: `supabase-bharose-books.sql` (applied to Mumbai as migration `bharose_
 - Account book: today in/out, customers owe, owed to distributors; cash book (opening cash, bills by mode, payments, expenses, expected drawer, counted cash and difference); customer dues (collect, WhatsApp reminder); distributor bills/payments; expenses. Money entries are never edited; a wrong entry is deleted and entered again.
 - Patients: age, conditions, regular medicines, refill date, their bills and dues, WhatsApp refill reminder.
 - Schedule drugs (owner only): H1/X register by month, Excel/CSV, repeat within 7 days.
+
+## 14. Prescription and purchase-bill photos
+
+Database: `supabase-bharose-photos.sql` (Mumbai migration `bharose_photos`). Function: `supabase/functions/extract-prescription` (deployed, JWT required).
+
+- Photos are shrunk on the phone (≤ 1600 px JPEG) and stored in the **private** bucket `shop-photos` under `<business_id>/…`. Members of the shop can view them; members of an operating shop can add; only the owner can delete. Purchase bills can also be PDFs.
+- A prescription can be linked to a patient; it then shows on the patient page.
+- **Read medicines** sends the stored photo to Google Gemini 2.5 Flash through the `extract-prescription` function, which checks the shop with `can_operate`, matches each line against the catalog (`match_medicine_sku`) and saves only medicine lines on the photo (`ai_items`), never patient details.
+- **Put on bill** opens a new bill with one chip per medicine; a tap opens the normal batch picker, and an unmatched name goes into the search box. The pharmacist always confirms.
+- Needs the secret `GEMINI_API_KEY` under Supabase → Edge Functions → Secrets. Use a Google AI project with billing on: on the free tier Google may use the content to improve its products.

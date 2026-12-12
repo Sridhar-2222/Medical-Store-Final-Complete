@@ -75,6 +75,7 @@ function wireGo() {
     if (go === 'bill' && !state.bill) state.bill = newBillState();
     if (go === 'stockin') state.stockIn = null;
     if (go === 'newmed') state.newMed = { name: '', returnTo: 'stockhub' };
+    if (go === 'pbills') { state.photos = { kind: 'purchase_bill' }; state.view = 'photos'; return render(); }
     state.view = go;
     render();
   }));
@@ -107,6 +108,7 @@ function renderPurchaseHub() {
   const ctx = hubCtx(); if (!ctx) return;
   app.innerHTML = `${hubHead(t('h_purchase'))}
     ${canBill(ctx.b) ? hrow('stockin', '✍️', 'r_manualEntry') : ''}
+    ${hrow('pbills', '📸', 'r_pbill')}
     ${hrow('ddues', '🏢', 'r_distributors')}
     ${navBar('stockhub')}`;
   finish();
@@ -526,8 +528,18 @@ async function renderPatient() {
       ${id && p.phone ? `<a class="btn secondary" style="text-align:center;text-decoration:none" target="_blank" rel="noopener" href="${esc(waLink(p.phone, `${ctx.b.trade_name}: ${t('refill')} ${p.regular_medicines || ''}`.trim()))}">${esc(t('remind'))}</a>` : ''}
     </div>
     ${billsHtml}
+    ${id ? '<div id="ptPhotos"></div>' : ''}
     ${navBar('patients')}`;
   finish();
+  if (id) {
+    patientPhotosHtml(ctx, id).then((html) => {
+      const box = document.getElementById('ptPhotos'); if (!box) return;
+      box.innerHTML = html;
+      wireThumbs('patient');
+      const btn = box.querySelector('#ptPhoto');
+      if (btn) btn.addEventListener('click', () => { state.photos = { kind: 'prescription', customerId: id, back: 'patient' }; state.view = 'photos'; render(); });
+    });
+  }
   app.querySelectorAll('[data-pb]').forEach((b) => b.addEventListener('click', () => {
     const r = state.patientBills[Number(b.dataset.pb)];
     state.receipt = { bill: r.bill, copy: 'duplicate', queued: false, phone: p.phone };
