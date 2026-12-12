@@ -37,7 +37,8 @@
   .btn:disabled { opacity:.5; }
   .row { display:flex; gap:10px; }
   .row > * { flex:1; }
-  .tabs { display:flex; gap:6px; margin-bottom:14px; }
+  .tabs { display:flex; gap:6px; margin-bottom:14px; overflow-x:auto; }
+  .tabs button { white-space:nowrap; }
   .tabs button { flex:1; padding:10px; border-radius:10px; border:1px solid var(--line); background:var(--card); font-size:15px; font-weight:600; color:var(--muted); font-family:inherit; }
   .tabs button.active { background:var(--accent); color:#fff; border-color:var(--accent); }
   .badge { display:inline-block; font-size:12px; font-weight:700; border-radius:999px; padding:3px 10px; }
@@ -105,6 +106,35 @@
   .today div { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 6px; text-align:center; }
   .today b { display:block; font-size:18px; color:var(--accentText); }
   .today span { font-size:12px; color:var(--muted); }
+  .bnav { position:fixed; left:0; right:0; bottom:0; display:flex; justify-content:center; background:#0f1112; border-top:1px solid var(--line); z-index:20; padding-bottom:env(safe-area-inset-bottom); }
+  .bnav button { flex:1; max-width:94px; background:none; border:0; color:var(--muted); font-family:inherit; font-weight:600; font-size:11.5px; line-height:1.2; padding:8px 2px 9px; display:flex; flex-direction:column; align-items:center; gap:2px; }
+  .bnav button span { font-size:20px; }
+  .bnav button.on { color:var(--accentText); }
+  main:has(.bnav) { padding-bottom:86px; }
+  .phead { display:flex; align-items:center; gap:10px; margin:0 0 14px; }
+  .phead h2 { margin:0; font-size:20px; }
+  .pback { background:var(--card); border:1px solid var(--line); color:var(--text); width:40px; height:40px; border-radius:12px; font-size:20px; flex:0 0 40px; }
+  .shopline .pback { margin-right:auto; }
+  .shopline b { flex:1; }
+  .bell { position:relative; background:var(--card); border:1px solid var(--line); border-radius:12px; width:42px; height:42px; font-size:20px; }
+  .bell .cnt { position:absolute; top:-6px; right:-6px; background:#dc2626; color:#fff; border-radius:999px; font-size:11px; font-weight:700; padding:1px 6px; }
+  .bell .cnt:empty { display:none; }
+  .hrow { display:flex; align-items:center; gap:12px; width:100%; text-align:left; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:15px 14px; margin-bottom:8px; color:var(--text); font-family:inherit; font-size:16px; cursor:pointer; position:relative; }
+  .hrow .i { font-size:22px; width:28px; text-align:center; }
+  .hrow b { flex:1; }
+  .hrow .ch { color:var(--muted); font-size:22px; }
+  .hrow .cnt { background:#dc2626; color:#fff; border-radius:999px; font-size:12px; font-weight:700; padding:2px 8px; }
+  .boxes { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px; }
+  .boxes div { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; }
+  .boxes b { display:block; font-size:20px; color:var(--accentText); }
+  .boxes span { font-size:12.5px; color:var(--muted); }
+  .in { color:#4ade80 !important; } .out { color:#f87171 !important; } .warn { color:#fbbf24 !important; }
+  .li { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:11px 2px; border-bottom:1px solid var(--line); }
+  .li small { display:block; color:var(--muted); font-size:12.5px; }
+  .chip { display:inline-block; margin-left:6px; font-size:11px; padding:1px 8px; border-radius:999px; background:var(--card2); color:var(--muted); border:1px solid var(--line); }
+  .chip-warn { color:#fbbf24; border-color:#92400e; }
+  button.x { border:0; background:var(--redbg); color:var(--red); width:32px; height:32px; border-radius:8px; font-size:20px; }
+  select { width:100%; }
   details.card summary { cursor:pointer; }
   fieldset { border:1px solid var(--line); }
   a { color:var(--accentText); }
@@ -136,6 +166,7 @@
 <script src="billing.js"></script>
 <script src="../lib/salary.js"></script>
 <script src="manage.js"></script>
+<script src="hub.js"></script>
 <script>
 'use strict';
 
@@ -195,7 +226,7 @@ const TEXT = {
   },
 };
 
-for (const l of ['te', 'en']) Object.assign(TEXT[l], BILL_TEXT[l], MANAGE_TEXT[l]);
+for (const l of ['te', 'en']) Object.assign(TEXT[l], BILL_TEXT[l], MANAGE_TEXT[l], HUB_TEXT[l]);
 let lang = localStorage.getItem('bharose_lang') || 'te';
 const t = (k) => (TEXT[lang] && TEXT[lang][k]) || TEXT.en[k] || k;
 
@@ -295,6 +326,8 @@ function render() {
   if (state.selected && state.view === 'summary') return renderSummary();
   if (state.selected && state.view === 'staff') return renderStaff();
   if (state.selected && state.view === 'settings') return renderSettings();
+  const hub = { sales: renderSalesHub, purchase: renderPurchaseHub, stockhub: renderStockHub, accounts: renderAccountsHub, more: renderMore, cashbook: renderCashBook, cdues: renderCustomerDues, ddues: renderDistributorDues, expenses: renderExpenses, shortage: renderShortage, patients: renderPatients, patient: renderPatient, schedule: renderSchedule }[state.view];
+  if (state.selected && hub) return hub();
   if (state.view === 'business' && state.selected) return renderBusiness();
   return renderHome();
 }
@@ -588,7 +621,6 @@ async function renderBusiness() {
   const stockMode = b.app_mode === 'stock';
   const multi = state.memberships.length > 1 || state.isHelpdesk;
   const days = trialDaysLeft(b);
-  const idsMissing = R.DRUG_SELLERS.includes(b.business_type) && (!b.gstin || !b.drug_licence_1);
   const owner = m.role === 'owner';
   let blocked = '';
   if (b.status === 'trial' && !canBill(b)) blocked = `<div class="notice error">${esc(t('trialEnded'))}${cfg.helpdeskPhone ? ' ☎ ' + esc(cfg.helpdeskPhone) : ''}</div>`;
@@ -597,36 +629,37 @@ async function renderBusiness() {
   else if (b.status === 'suspended') blocked = `<div class="notice error">${esc(t('suspendedMsg'))} ${esc(b.status_reason || '-')}</div>`;
   // Home = only the job buttons, one name each (in the chosen language).
   const L = (te, en) => (lang === 'te' ? te : en);
-  const tile = (go, icon, te, en, cls = '') => `<button class="tile ${cls}" type="button" data-go="${go}"><span class="ti" aria-hidden="true">${icon}</span><b>${L(te, en)}</b>${go === 'alerts' ? '<span class="cnt" id="alertCount"></span>' : ''}${go === 'settings' && idsMissing ? '<span class="cnt">!</span>' : ''}</button>`;
+  const tile = (go, icon, te, en, cls = '') => `<button class="tile ${cls}" type="button" data-go="${go}"><span class="ti" aria-hidden="true">${icon}</span><b>${L(te, en)}</b>${go === 'alerts' ? '<span class="cnt" id="alertCount"></span>' : ''}</button>`;
   const tiles = blocked ? '' : `
     <div class="tiles">
-      ${stockMode ? '' : tile('bill', '🧾', 'కొత్త బిల్లు', 'New bill', 'primary')}
-      ${tile('stockin', '📦', 'కొనుగోలు బిల్లు', 'Purchase bill', stockMode ? 'primary' : '')}
-      ${stockMode ? '' : tile('history', '📚', 'పాత బిల్లులు', 'Bill history')}
-      ${tile('stock', '💊', 'స్టాక్', 'Stock')}
-      ${tile('alerts', '🔔', 'అలర్ట్స్', 'Alerts')}
-      ${tile('summary', '📊', 'అమ్మకాల లెక్క', 'Sales summary')}
-      ${owner ? tile('staff', '👥', 'హాజరు & జీతం', 'Staff salary') : ''}
-      ${owner ? tile('settings', '⚙️', 'సెట్టింగ్‌లు', 'Settings') : ''}
+      ${stockMode ? '' : tile('sales', '🧾', 'అమ్మకాల బిల్లులు', 'Sales bills', 'primary')}
+      ${tile('purchase', '🚚', 'కొనుగోలు బిల్లులు', 'Purchase bills', stockMode ? 'primary' : '')}
+      ${tile('shortage', '📝', 'షార్టేజ్ బుక్', 'Shortage book')}
+      ${tile('stockhub', '📦', 'స్టాక్ / ఇన్వెంటరీ', 'Stock / inventory')}
+      ${tile('alerts', '🔔', 'స్టాక్ అలర్ట్స్', 'Stock alerts')}
+      ${tile('accounts', '📒', 'అకౌంట్ బుక్', 'Account book')}
+      ${tile('patients', '👥', 'రోగుల వివరాలు', 'Patients')}
+      ${owner ? tile('schedule', '⚕️', 'షెడ్యూల్ మందులు', 'Schedule drugs') : ''}
     </div>`;
   app.innerHTML = `
     ${flashHtml()}
-    ${multi ? `<button class="btn secondary" type="button" id="backBtn" style="margin:0 0 14px">${esc(t('back'))}</button>` : ''}
-    <div class="shopline"><b>${esc(b.trade_name)}</b><span class="badge b-${esc(b.status)}">${esc(b.status === 'trial' && canBill(b) ? `${t('s_trial')} · ${days}` : t('s_' + b.status))}</span></div>
+    <div class="shopline">${multi ? `<button type="button" class="pback" id="backBtn" aria-label="${esc(t('back'))}">←</button>` : ''}<b>${esc(b.trade_name)}</b><span class="badge b-${esc(b.status)}">${esc(b.status === 'trial' && canBill(b) ? `${t('s_trial')} · ${days}` : t('s_' + b.status))}</span>${blocked ? '' : `<button type="button" class="bell" data-go="alerts" aria-label="alerts">🔔<span class="cnt" id="bellCount"></span></button>`}</div>
     ${blocked}
-    ${tiles}`;
+    ${tiles}
+    ${blocked ? '' : navBar('business')}`;
   const back = app.querySelector('#backBtn');
   if (back) back.addEventListener('click', () => { state.view = 'home'; state.selected = null; render(); });
+  wireNav();
   app.querySelectorAll('[data-go]').forEach((el) => el.addEventListener('click', () => {
-    if (el.dataset.go === 'bill' && !state.bill) state.bill = newBillState();
-    if (el.dataset.go === 'stockin') state.stockIn = null;
     state.view = el.dataset.go;
     render();
   }));
   if (canBill(b)) {
     const { data, error } = await db.rpc('business_alerts', { p_business: b.id });
-    const el = document.getElementById('alertCount');
-    if (!error && el) el.textContent = (data || []).length ? String(data.length) : '';
+    for (const id of ['alertCount', 'bellCount']) {
+      const el = document.getElementById(id);
+      if (!error && el) el.textContent = (data || []).length ? String(data.length) : '';
+    }
   }
 }
 

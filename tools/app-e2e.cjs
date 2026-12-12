@@ -24,16 +24,20 @@ const catalog = [
   { id: 'sku-zifi', brand_name: 'Zifi 200', salt_composition: 'Cefixime 200mg', dosage_form: 'Tab', pack_size: 10, pack_label: '10 Tab', mrp: 109.5, schedule: 'H1', category: 'branded', gst_rate: 5, hsn: null, verified: true },
 ];
 const stock = []; const bills = []; const registerRows = []; const customers = [];
+const distributors = []; const shortage = []; const money = []; const schedRows = [];
 const watch = []; const staff = []; const salaryMonths = []; const adjustments = [];
 const Salary = require(ROOT + '/lib/salary.js');
 // tiny PostgREST filter: eq / neq / gt / in
 function filterRows(rows, params) {
   return rows.filter((r) => [...params.entries()].every(([k, v]) => {
-    if (['select', 'order', 'limit', 'offset'].includes(k)) return true;
+    if (['select', 'order', 'limit', 'offset', 'columns'].includes(k)) return true;
     const [op, ...rest] = v.split('.'); const val = rest.join('.');
     if (op === 'eq') return String(r[k]) === val;
     if (op === 'neq') return String(r[k]) !== val;
     if (op === 'gt') return Number(r[k]) > Number(val);
+    if (op === 'gte') return String(r[k]) >= val;
+    if (op === 'lte') return String(r[k]) <= val;
+    if (op === 'lt') return String(r[k]) < val;
     if (op === 'in') return val.replace(/^\(|\)$/g, '').split(',').map((x) => x.replace(/"/g, '')).includes(String(r[k]));
     return true;
   }));
@@ -119,7 +123,8 @@ async function handle(route) {
   }
   if (p === '/rest/v1/businesses') { let rows = helpdesk.has(u.id) ? businesses : businesses.filter((b) => members.some((m) => m.user_id === u.id && m.business_id === b.id)); rows = filterRows(rows, url.searchParams); return json(200, rows); }
   if (p === '/rest/v1/sales_bills') {
-    if ((url.searchParams.get('select') || '').includes('invoice_number')) return json(200, bills.slice().reverse());
+    if ((url.searchParams.get('select') || '').includes('cash_paise')) return json(200, bills.map((b) => ({ ...b, cash_paise: b.bill.payment.cashPaise, upi_paise: b.bill.payment.upiPaise, card_paise: b.bill.payment.cardPaise })));
+    if ((url.searchParams.get('select') || '').includes('invoice_number')) return json(200, filterRows(bills, url.searchParams).slice().reverse());
     return json(200, [{ payable_paise: 12200 }, { payable_paise: 7000 }]);
   }
   if (p === '/rest/v1/stock_batches') {
@@ -133,9 +138,28 @@ async function handle(route) {
   if (p === '/rest/v1/rpc/add_medicine') { const id = 'sku-' + uuid(); catalog.push({ id, brand_name: body.p_brand_name, salt_composition: body.p_salt_composition, dosage_form: body.p_dosage_form, pack_size: body.p_pack_size, pack_label: `${body.p_pack_size} ${body.p_dosage_form}`, mrp: body.p_mrp_paise / 100, schedule: body.p_schedule, category: body.p_category, gst_rate: body.p_gst_rate, hsn: null, verified: false }); return json(200, id); }
   if (p === '/rest/v1/rpc/receive_stock') { const b = { id: uuid(), business_id: body.p_business, sku_id: body.p_sku, batch_no: body.p_batch_no, expiry: body.p_expiry, mrp_paise: body.p_mrp_paise, cost_paise: body.p_cost_paise, stock_units: body.p_units, received: body.p_units, gst_rate: body.p_gst_rate }; stock.push(b); return json(200, b.id); }
   if (p === '/rest/v1/rpc/next_invoice_sequence') return json(200, bills.length + 1);
+  const noContent = () => route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
+  const table = (list, check, defaults = {}) => {
+    if (req.method() === 'POST') { for (const r of [].concat(body)) { const e = check && check(r); if (e) return json(400, { message: e, code: '23514' }); list.push({ id: uuid(), created_at: new Date().toISOString(), ...defaults, ...r }); } return json(201, null); }
+    if (req.method() === 'PATCH') { for (const r of filterRows(list, url.searchParams)) Object.assign(r, body); return noContent(); }
+    if (req.method() === 'DELETE') { for (const r of filterRows(list, url.searchParams)) list.splice(list.indexOf(r), 1); return noContent(); }
+    return json(200, filterRows(list, url.searchParams));
+  };
+  if (p === '/rest/v1/distributors') return table(distributors);
+  if (p === '/rest/v1/shortage_items') return table(shortage, (r) => (r.qty < 1 ? 'qty' : null), { status: 'open', distributor_id: null, sku_id: null });
+  if (p === '/rest/v1/money_entries') {
+    if (req.method() === 'POST') body.entry_date = body.entry_date || new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+    return table(money, (r) => (r.amount_paise < 0 ? 'amount' : r.kind === 'customer_payment' && !r.customer_id ? 'customer' : null));
+  }
+  if (p === '/rest/v1/schedule_register') return json(200, filterRows(schedRows, url.searchParams));
+  if (p === '/rest/v1/rpc/customer_dues') return json(200, customers.filter((c) => c.business_id === body.p_business && c._credit).map((c) => { const paid = money.filter((m) => m.kind === 'customer_payment' && m.customer_id === c.id).reduce((a, m) => a + m.amount_paise, 0); return { customer_id: c.id, name: c.name, phone: c.phone, credit_paise: c._credit, paid_paise: paid, due_paise: c._credit - paid }; }));
+  if (p === '/rest/v1/rpc/distributor_dues') return json(200, distributors.filter((d) => d.business_id === body.p_business).map((d) => { const sum = (k) => money.filter((m) => m.kind === k && m.distributor_id === d.id).reduce((a, m) => a + m.amount_paise, 0); return { distributor_id: d.id, name: d.name, phone: d.phone, billed_paise: sum('distributor_bill'), paid_paise: sum('distributor_payment'), due_paise: sum('distributor_bill') - sum('distributor_payment') }; }));
   if (p === '/rest/v1/customers') {
     if (req.method() === 'POST') { const c = { id: uuid(), ...body }; customers.push(c); return json(201, { id: c.id }); }
-    const rows = filterRows(customers, url.searchParams); return json(200, rows[0] || null);
+    if (req.method() === 'PATCH') { for (const r of filterRows(customers, url.searchParams)) Object.assign(r, body); return noContent(); }
+    const rows = filterRows(customers, url.searchParams);
+    if ((url.searchParams.get('select') || '').includes('refill_on') && !(req.headers()['accept'] || '').includes('vnd.pgrst.object')) return json(200, rows);
+    return json(200, rows[0] || null);
   }
   if (p === '/rest/v1/rpc/save_sales_bill') {
     if (offline) return route.abort('internetdisconnected');
@@ -143,7 +167,7 @@ async function handle(route) {
     if (bill.lines.some((l) => ['H1', 'X'].includes(l.meta.schedule)) && !(body.p_register || []).length) return json(400, { message: 'Schedule H1/X register details required', code: '22023' });
     for (const l of bill.lines) { const s = stock.find((x) => x.business_id === body.p_business && x.sku_id === l.meta.skuId && x.batch_no === l.meta.batchNo); s.stock_units -= l.quantity; }
     registerRows.push(...(body.p_register || []));
-    const row = { id: uuid(), invoice_number: bill.invoiceNumber, billed_at: bill.createdAt, payable_paise: bill.totals.payablePaise, credit_paise: bill.payment.creditPaise, verified: bill.verified, bill };
+    const row = { id: uuid(), business_id: body.p_business, invoice_number: bill.invoiceNumber, billed_at: bill.createdAt, payable_paise: bill.totals.payablePaise, credit_paise: bill.payment.creditPaise, verified: bill.verified, bill };
     bills.push(row); return json(200, row.id);
   }
   return json(404, { message: 'unmocked ' + p });
@@ -182,7 +206,7 @@ const errorsRef = [];
   await page.fill('#tradeName', 'Sri Sai Medicals'); await page.fill('#drugLicence1', 'TS/HYD/2024-12345'); await page.fill('#phone', '98765 43210'); await page.fill('#address', 'Main Road, Kukatpally, Hyderabad');
   await shot('2-register-filled'); { const left = await page.$$eval('[data-err]', (els) => els.map((e) => e.textContent).filter(Boolean)); if (left.length) throw new Error('stale errors: ' + left.join('|')); step('errors clear as fields are fixed'); }
   await page.click('#regForm button[type=submit]');
-  await page.waitForSelector('.badge.b-trial'); await page.waitForSelector('[data-go=bill]'); await shot('3-trial'); step('registered -> 100-day trial, billing menu open at once');
+  await page.waitForSelector('.badge.b-trial'); await page.waitForSelector('[data-go=sales]'); await shot('3-trial'); step('registered -> 100-day trial, billing menu open at once');
   await page.click('#logoutBtn'); await page.waitForSelector('#otpForm'); step('logout');
 
   // help desk
@@ -204,7 +228,7 @@ const errorsRef = [];
   await shot('5-approved-en'); step('home shows only the 8 job buttons: ' + tileText.join(', '));
 
   // ---- billing ----
-  await page.click('[data-go=stockin]'); await page.waitForSelector('#skuSearch');
+  await page.click('[data-go=purchase]'); await page.click('[data-go=stockin]'); await page.waitForSelector('#skuSearch');
   await page.fill('#skuSearch', 'dolo'); await page.click('.result[data-id=sku-dolo]');
   await page.fill('#sBatch', 'DL2401'); await page.fill('#sExp', '08/28'); await page.fill('#sRate', '22.00'); await page.fill('#sPacks', '10'); await page.fill('#sFree', '0');
   await page.click('#stockForm button[type=submit]'); await page.waitForSelector('.notice.good');
@@ -218,7 +242,7 @@ const errorsRef = [];
   await page.waitForSelector('#stockForm'); if (!(await page.textContent('h3')).includes('Calpol T')) throw new Error('new med not carried to stock-in'); step('new medicine added to catalog -> straight to stock entry');
   await page.click('[data-back=business]'); await page.waitForSelector('.tiles');
 
-  await page.click('[data-go=bill]'); await page.waitForSelector('#skuSearch');
+  await page.click('[data-go=sales]'); await page.waitForSelector('#hsBills'); await page.click('[data-go=bill]'); await page.waitForSelector('#skuSearch');
   await page.selectOption('#cTier', 'senior');
   await page.fill('#skuSearch', 'dolo'); await page.waitForSelector('.result[data-id=sku-dolo]');
   if (!(await page.textContent('.result[data-id=sku-dolo]')).includes('Stock: 10')) throw new Error('stock not shown in search'); 
@@ -253,10 +277,10 @@ const errorsRef = [];
   if (bills.length !== 2) throw new Error('queued bill not synced'); step('internet back -> queued bill synced once');
   await page.evaluate(() => flushPendingBills()); if (bills.length !== 2) throw new Error('double sync');
 
-  await page.click('[data-back=business]'); await page.click('[data-go=history]'); await page.waitForSelector('#histList .result');
+  await page.click('[data-back=business]'); await page.click('[data-nav=sales]'); await page.click('[data-go=history]'); await page.waitForSelector('#histList .result');
   await page.click('#histList .result:last-child'); await page.waitForSelector('pre.receipt');
   if (!(await page.textContent('pre.receipt')).includes('DUPLICATE')) throw new Error('reprint not marked duplicate'); step('reprint from history is marked DUPLICATE COPY');
-  await page.click('[data-back=history]'); await page.click('[data-back=business]'); await page.click('[data-go=stock]'); await page.waitForSelector('#stockList .card');
+  await page.click('[data-back=history]'); await page.click('[data-back=business]'); await page.click('[data-nav=stockhub]'); await page.waitForFunction(() => /\d/.test(document.querySelector('#skValue').textContent)); await page.click('[data-go=stock]'); await page.waitForSelector('#stockList .card');
   await shot('8-stock'); step('stock list shows ' + (await page.$$('#stockList .card')).length + ' batches');
   // count a batch on the shelf: Dolo 144 -> 9 strips + 3 loose = 138 (6 sold outside the app)
   const dolo = stock.find((x) => x.sku_id === 'sku-dolo');
@@ -279,7 +303,7 @@ const errorsRef = [];
   await page.click('[data-back=business]');
 
   // stock & sales summary
-  await page.click('[data-go=summary]'); await page.waitForSelector('#sumSales');
+  await page.click('[data-go=accounts]'); await page.click('[data-go=summary]'); await page.waitForSelector('#sumSales');
   if (!(await page.textContent('#sumBody')).includes('Opening stock + Purchases')) throw new Error('formula missing');
   const soldU = 150 - target; const soldLabel = soldU % 15 ? `Sold ${Math.trunc(soldU / 15)} + ${soldU % 15} Loose` : `Sold ${soldU / 15}`;
   const doloCard = await page.textContent('#sumBody'); if (!doloCard.includes(soldLabel)) throw new Error('dolo sold wrong: ' + soldLabel + ' | ' + doloCard.replace(/\s+/g, ' ').slice(300, 1400));
@@ -289,7 +313,7 @@ const errorsRef = [];
   await page.click('[data-back=business]');
 
   // staff attendance + salary
-  await page.click('[data-go=staff]'); await page.waitForSelector('#nsOpen'); await page.click('#nsOpen');
+  await page.click('[data-nav=more]'); await page.click('[data-go=staff]'); await page.waitForSelector('#nsOpen'); await page.click('#nsOpen');
   await page.fill('#nsName', 'Ramesh'); await page.fill('#nsSalary', '12000'); await page.click('#nsSave'); await page.waitForSelector('[data-staff]');
   await page.click('#nsOpen'); await page.fill('#nsName', 'Sita'); await page.fill('#nsSalary', '9000'); await page.click('#nsSave'); await page.waitForFunction(() => document.querySelectorAll('[data-staff]').length === 2);
   await page.fill('#stWd', '26');
@@ -307,6 +331,58 @@ const errorsRef = [];
   await page.click('[data-pay]'); await page.waitForFunction(() => document.querySelectorAll('[data-pay]').length === 1); if (!salaryMonths.some((r) => r.paid_on)) throw new Error('not paid'); step('marked paid');
   await page.click('[data-back=business]'); await page.waitForSelector('.tiles');
 
+  // ---- books: distributors, shortage book, dues, expenses, cash book, patients, schedule register ----
+  const biz = businesses[0].id;
+  const money$ = (paise) => '₹' + (paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  await page.evaluate(() => { window.__wa = []; window.open = (u) => { window.__wa.push(u); return null; }; });
+  await page.click('[data-go=alerts]'); await page.click('[data-atab=excess]'); await page.waitForFunction(() => document.querySelectorAll('#alertList .card').length >= 1);
+  step('alerts → excess tab: ' + (await page.$$('#alertList .card')).length + ' medicines with > 90 days of stock');
+  await page.click('[data-nav=accounts]'); await page.waitForFunction(() => /₹/.test(document.querySelector('#acCust').textContent)); await shot('16-accounts');
+  await page.click('[data-go=ddues]'); await page.click('#ddOpen'); await page.fill('#ddName', 'Sri Ram Pharma'); await page.fill('#ddPhone', '99887 76655'); await page.click('#ddSave');
+  await page.waitForSelector('[data-dbill]'); await page.click('[data-dbill]'); await page.fill('.payform [data-amt]', '15000'); await page.fill('.payform [data-note]', 'INV-9'); await page.click('.payform [data-s]');
+  await page.waitForSelector('.notice.good'); await page.click('[data-dpay]'); await page.fill('.payform [data-amt]', '5000'); await page.selectOption('.payform select', 'upi'); await page.click('.payform [data-s]');
+  await page.waitForFunction(() => document.querySelector('#ddList').textContent.includes('10,000.00'));
+  if (distributors[0].phone !== '9988776655' || money.length !== 2 || money[0].note !== 'INV-9') throw new Error('distributor ' + JSON.stringify([distributors, money]));
+  step('distributor added; bill ₹15,000 − paid ₹5,000 (UPI) = owe ₹10,000');
+  await page.click('[data-nav=business]'); await page.click('[data-go=shortage]'); await page.click('#shAddBtn'); await page.fill('#shAdd #skuSearch', 'zifi'); await page.click('#shAdd .result[data-id=sku-zifi]');
+  await page.fill('#shQty', '3'); await page.fill('#shCust', 'Ravi'); await page.fill('#shPhone', '9000000001'); await page.click('#shAddSave');
+  await page.waitForSelector('#shList .li', { timeout: 4000 }).catch(async () => { throw new Error('shortage add: ' + await page.evaluate(() => document.querySelector('#app').innerText.slice(0, 600))); }); await page.click('#shAddBtn'); await page.fill('#shAdd #skuSearch', 'Thyronorm'); await page.waitForSelector('#addNewMed'); await page.click('#addNewMed'); await page.fill('#shQty', '2'); await page.click('#shAddSave');
+  await page.waitForFunction(() => document.querySelectorAll('#shList .li').length === 2); await shot('17-shortage');
+  if (shortage[0].source !== 'customer' || shortage[0].qty !== 3 || shortage[1].sku_id !== null) throw new Error('shortage ' + JSON.stringify(shortage));
+  await page.selectOption('#shDist', distributors[0].id); await page.click('#shSend'); await page.waitForSelector('[data-got]');
+  const wa = await page.evaluate(() => window.__wa[0]); if (!wa.includes('919988776655') || !decodeURIComponent(wa).includes('Zifi 200 × 3')) throw new Error('wa ' + wa);
+  if (!shortage.every((x) => x.status === 'ordered' && x.distributor_id === distributors[0].id)) throw new Error('not ordered');
+  await page.click('[data-got]'); await page.waitForFunction(() => document.querySelectorAll('[data-got]').length === 1); if (!shortage.some((x) => x.status === 'received')) throw new Error('not received');
+  step('shortage book: Zifi ×3 for customer Ravi + new "Thyronorm" ×2 → WhatsApp order to Sri Ram Pharma → ordered → received');
+  customers.push({ id: 'cust-1', business_id: biz, name: 'Ramesh K', phone: '9876500001', _credit: 50000 });
+  await page.click('[data-nav=accounts]'); await page.click('[data-go=cdues]'); await page.click('[data-collect]'); await page.fill('.payform [data-amt]', '200'); await page.click('.payform [data-s]');
+  await page.waitForFunction(() => document.querySelector('#cdList').textContent.includes('300.00'));
+  if (!(await page.getAttribute('#cdList a', 'href')).includes('919876500001')) throw new Error('reminder link'); step('customer dues: Ramesh ₹500 − paid ₹200 = ₹300, WhatsApp reminder link');
+  await page.click('[data-back=accounts]'); await page.click('[data-go=expenses]'); await page.selectOption('#exCat', 'power'); await page.fill('#exAmt', '1200'); await page.click('#exSave');
+  await page.waitForFunction(() => document.querySelector('#exList').textContent.includes('1,200.00'));
+  await page.fill('#exAmt', '-5'); await page.click('#exSave'); if (!(await page.textContent('#exErr'))) throw new Error('negative expense accepted'); step('expense: electricity ₹1,200 cash; negative amount refused');
+  await page.click('[data-back=accounts]'); await page.click('[data-go=cashbook]'); await page.fill('#cbOpen', '1000'); await page.click('#cbOpenSave'); await page.waitForSelector('.notice.good');
+  const cashSales = bills.reduce((a, b) => a + b.bill.payment.cashPaise, 0); const drawer = 100000 + cashSales + 20000 - 120000;
+  if ((await page.textContent('#cbDrawer')) !== money$(drawer)) throw new Error('drawer ' + (await page.textContent('#cbDrawer')) + ' vs ' + money$(drawer));
+  await page.fill('#cbCount', String(drawer / 100 - 50)); await page.click('#cbClose'); await page.waitForFunction(() => /₹-50\.00|-₹50\.00/.test(document.querySelector('#cbBody').textContent));
+  await shot('18-cashbook'); step(`cash book: opening ₹1,000 + cash sales ${money$(cashSales)} + dues ₹200 − power ₹1,200 = drawer ${money$(drawer)}; counted ₹50 short shown`);
+  await page.click('[data-nav=patients]'); await page.click('#ptNew'); await page.fill('#pName', 'Lakshmi'); await page.fill('#pPhone', '9876500002'); await page.fill('#pAge', '62');
+  await page.fill('#pCond', 'BP, Sugar'); await page.fill('#pMeds', 'Telma 40, Glycomet 500'); const refill = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10); await page.fill('#pRefill', refill);
+  await page.click('#pSave'); await page.waitForSelector('[data-pt]');
+  const lk = customers.find((c) => c.name === 'Lakshmi'); if (lk.age !== 62 || lk.refill_on !== refill || lk.conditions !== 'BP, Sugar') throw new Error('patient ' + JSON.stringify(lk));
+  await page.fill('#ptSearch', 'laks'); await page.waitForFunction(() => document.querySelectorAll('[data-pt]').length === 1); await shot('19-patients');
+  await page.click('[data-pt]'); await page.waitForSelector('#pAge'); await page.fill('#pAge', '63'); await page.click('#pSave'); await page.waitForSelector('#ptSearch'); if (lk.age !== 63) throw new Error('patient edit');
+  step('patient Lakshmi 62, BP/Sugar, regular Telma + Glycomet, refill in 3 days; edited age → 63');
+  const now = Date.now();
+  schedRows.push({ business_id: biz, invoice_number: 'SSM/1', schedule: 'H1', drug_name: 'Zifi 200', batch_no: 'ZF77', quantity: 10, patient_name: 'Ramesh K', patient_address: null, prescriber_name: 'Dr. Lakshmi', prescriber_address: 'City Clinic', created_at: new Date(now - 3 * 86400000).toISOString() },
+    { business_id: biz, invoice_number: 'SSM/5', schedule: 'H1', drug_name: 'Zifi 200', batch_no: 'ZF77', quantity: 10, patient_name: 'Ramesh K', patient_address: null, prescriber_name: 'Dr. Lakshmi', prescriber_address: 'City Clinic', created_at: new Date(now).toISOString() });
+  if (new Date(now - 3 * 86400000).getMonth() !== new Date(now).getMonth()) schedRows[0].created_at = new Date(now - 3600000).toISOString();
+  await page.click('[data-nav=business]'); await page.click('[data-go=schedule]'); await page.waitForFunction(() => document.querySelectorAll('#scList .li').length === 2);
+  if ((await page.textContent('#regAlertCount')) !== '(2)') throw new Error('repeat alert');
+  const [rdl] = await Promise.all([page.waitForEvent('download'), page.click('#scCsv')]); if (!fs.readFileSync(await rdl.path(), 'utf8').includes('Zifi 200')) throw new Error('register csv');
+  await page.click('[data-tab=alerts]'); await page.waitForSelector('#scList .notice.warn'); step('schedule register: 2 rows, "again within 7 days" alert, Excel download');
+  await page.click('[data-back=business]'); await page.waitForSelector('.tiles');
+
   // ---- phone OTP user: pharmacy with no GSTIN / licence yet ----
   await page.click('#logoutBtn'); await page.waitForSelector('#otpForm');
   smsOn = true;
@@ -321,21 +397,21 @@ const errorsRef = [];
   await page.check('input[name=appMode][value=stock]');
   await page.click('#regForm button[type=submit]');
   await page.waitForSelector('.tiles'); if (!(await page.textContent('.shopline .badge')).includes('100')) throw new Error('trial days not shown');
-  if (!(await page.textContent('[data-go=settings]')).includes('!')) throw new Error('missing licence not flagged on Settings');
-  if (await page.$('[data-go=bill]') || !(await page.$('[data-go=alerts]'))) throw new Error('stock-only menu wrong'); step('"stock + alerts only" shop: no billing button, purchase/stock/alerts/summary shown');
+  if (await page.$('[data-go=sales]') || await page.$('[data-nav=sales]') || !(await page.$('[data-go=alerts]'))) throw new Error('stock-only menu wrong'); step('"stock + alerts only" shop: no billing button, purchase/stock/alerts/summary shown');
   await shot('10-trial-no-licence'); step('pharmacy registered without GSTIN/licence: trial + "add later" reminder with note');
+  await page.click('[data-nav=more]'); if (!(await page.textContent('[data-go=ids]')).includes('!')) throw new Error('missing licence not flagged');
   await page.click('[data-go=settings]'); await page.click('#idsBtn'); await page.waitForSelector('#idsForm');
   await page.fill('#drugLicence1', 'ABC'); await page.click('#idsForm button[type=submit]');
   if (!(await page.textContent('[data-err=drugLicence1]'))) throw new Error('bad licence not caught');
   await page.fill('#gstin', '36ABCDE1234F1Z1'); await page.fill('#drugLicence1', 'TS/SDP/2025-777'); await page.fill('#idsNote', ''); await page.click('#idsForm button[type=submit]');
-  await page.waitForSelector('.notice.good'); if ((await page.textContent('[data-go=settings]')).includes('!')) throw new Error('reminder still shown');
+  await page.waitForSelector('.notice.good'); await page.click('[data-nav=more]'); if ((await page.textContent('[data-go=ids]')).includes('!')) throw new Error('reminder still shown');
   const lak = businesses.find((b) => b.trade_name === 'Lakshmi Medical Hall'); if (lak.drug_licence_1 !== 'TS/SDP/2025-777' || lak.ids_note !== null) throw new Error('ids not saved');
   step('licence added later from the shop screen');
-  await page.click('[data-go=settings]'); await page.check('input[name=mode][value=full]'); await page.click('#modeSave'); await page.waitForSelector('[data-go=bill]');
+  await page.click('[data-go=settings]'); await page.check('input[name=mode][value=full]'); await page.click('#modeSave'); await page.waitForSelector('[data-go=sales]');
   if (lak.app_mode !== 'full') throw new Error('mode not saved'); step('owner switched the shop to full billing from Settings');
   // trial over -> billing closed
   lak.trial_ends_at = new Date(Date.now() - 86400000).toISOString(); await page.reload(); await page.waitForSelector('.notice.error');
-  if (await page.$('[data-go=bill]')) throw new Error('billing open after trial'); step('trial ended -> billing closed, help desk message');
+  if (await page.$('[data-go=sales]')) throw new Error('billing open after trial'); step('trial ended -> billing closed, help desk message');
   lak.trial_ends_at = new Date(Date.now() + 86400000 * 100).toISOString();
   await page.click('#logoutBtn'); await page.waitForSelector('#otpForm'); await page.click('[data-tab=signin]');
   await page.fill('#email', 'owner@test.local'); await page.fill('#password', 'pilot-pass-123'); await page.click('#authForm button[type=submit]'); await page.waitForSelector('.badge');
@@ -346,7 +422,11 @@ const errorsRef = [];
   businesses[0].trade_name = 'Sri Sai Medicals'; await page.reload(); await page.waitForSelector('.tiles');
   if ((await page.textContent('#langBtn')).includes('తెలుగు')) await page.click('#langBtn');
   await page.waitForSelector('.tiles'); await shot('14-home-te');
-  await page.click('[data-go=bill]'); await page.waitForSelector('#searchBox'); await shot('15-bill-te'); await page.click('[data-back=business]'); await page.waitForSelector('.tiles');
+  await page.click('[data-nav=accounts]'); await page.waitForFunction(() => /₹/.test(document.querySelector('#acDist').textContent)); await shot('20-accounts-te');
+  await page.click('[data-go=cashbook]'); await page.waitForSelector('#cbDrawer'); await shot('21-cashbook-te');
+  await page.click('[data-nav=business]'); await page.click('[data-go=shortage]'); await page.click('[data-stab=received]'); await page.waitForSelector('#shList .li'); await shot('22-shortage-te');
+  await page.click('[data-nav=more]'); await shot('23-more-te'); await page.click('[data-nav=business]');
+  await page.click('[data-go=sales]'); await page.click('[data-go=bill]'); await page.waitForSelector('#searchBox'); await shot('15-bill-te'); await page.click('[data-back=business]'); await page.waitForSelector('.tiles');
   const wide = await page.evaluate(() => document.documentElement.scrollWidth); if (wide > 390) throw new Error('horizontal scroll ' + wide); step('no horizontal scroll at 390px');
 
   console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'no console errors');

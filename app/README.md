@@ -59,3 +59,15 @@ to `main`. The app is then served at `<pages-url>/app/`. The Supabase library is
 `npm run test:ui` runs the whole flow in Chromium against a simulated Supabase (sign up, validation,
 registration, trial, help desk, stock entry, billing with H1 register, offline queue, reprint,
 OTP login, adding a licence later, trial expiry, HTML escaping, 390 px width).
+
+## 13. Books: hubs, shortage book, accounts, patients, schedule register
+
+Database: `supabase-bharose-books.sql` (applied to Mumbai as migration `bharose_books`).
+
+- Home: 3×3 job tiles, 🔔 alerts, bottom bar (Home · Sales · Stock · Accounts · Patients · More). Sales is hidden in stock-only mode.
+- Hubs: Sales (new bill, old bills), Purchases (manual entry, distributors), Stock (stock value, stock in shop, new medicine, shortage book, alerts).
+- Alerts gain **Low** (order = 30-day need − stock; one tap adds to the shortage book) and **Excess** (> 90 days of stock), from the last 90 days of sales.
+- Shortage book: open → ordered (WhatsApp list to a chosen distributor) → received.
+- Account book: today in/out, customers owe, owed to distributors; cash book (opening cash, bills by mode, payments, expenses, expected drawer, counted cash and difference); customer dues (collect, WhatsApp reminder); distributor bills/payments; expenses. Money entries are never edited; a wrong entry is deleted and entered again.
+- Patients: age, conditions, regular medicines, refill date, their bills and dues, WhatsApp refill reminder.
+- Schedule drugs (owner only): H1/X register by month, Excel/CSV, repeat within 7 days.
