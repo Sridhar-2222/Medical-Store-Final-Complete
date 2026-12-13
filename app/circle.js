@@ -30,6 +30,8 @@ const CIRCLE_TEXT = {
     joinLink: 'చేరే లింక్', copy: 'కాపీ', copied: '✓', circleOpen: 'కొత్త కస్టమర్లు చేరవచ్చు', members: 'సభ్యులు', leave: 'సర్కిల్ వదలండి',
     customerApp: '👤 కస్టమర్ యాప్', customerAppRow: 'కస్టమర్ యాప్', shopApp: '🏪 షాప్ యాప్', notOpen: 'ఈ షాప్ ఇప్పుడు కస్టమర్లను తీసుకోవడం లేదు', noLocation: 'లొకేషన్ పెట్టలేదు',
     videoCall: '📹 WhatsApp', joinMsg: 'మా షాప్ కస్టమర్ సర్కిల్‌లో చేరండి', status: 'స్థితి',
+    ct_joined: 'చేరినవారు', ct_listed: 'చేరనివారు', ct_declined: 'వద్దన్నవారు', fromContacts: '📇 కాంటాక్ట్స్', addNumber: '+ నంబర్', invite: 'ఆహ్వానం', invited: '✓ పంపాం',
+    inviteMsg: 'మందుల ఆర్డర్, స్టాక్ ఉందా, రీఫిల్ గుర్తు, హాస్పిటల్ నంబర్లు, మీ ఫైల్స్: ఈ లింక్ తెరిచి మీ నంబర్‌తో లాగిన్ అవ్వండి', added: 'కొత్తవి', welcomeIn: 'సర్కిల్‌లో ఉన్నారు', stay: '✓ ఉండు', noThanks: '✗ వద్దు',
   },
   en: {
     iAmShop: '🏪 Shop / business', iAmCustomer: '👤 Customer', h_circle: 'Customer circle', findShop: 'Shop phone number', find: 'Find',
@@ -48,6 +50,8 @@ const CIRCLE_TEXT = {
     joinLink: 'Join link', copy: 'Copy', copied: '✓', circleOpen: 'New customers can join', members: 'Members', leave: 'Leave circle',
     customerApp: '👤 Customer app', customerAppRow: 'Customer app', shopApp: '🏪 Shop app', notOpen: 'This shop is not taking customers now', noLocation: 'Location not set',
     videoCall: '📹 WhatsApp', joinMsg: 'Join our shop customer circle', status: 'Status',
+    ct_joined: 'Joined', ct_listed: 'Not joined', ct_declined: 'Said no', fromContacts: '📇 Contacts', addNumber: '+ Number', invite: 'Invite', invited: '✓ Sent',
+    inviteMsg: 'Medicine orders, stock check, refill reminders, hospital numbers, your files: open this link and log in with your number', added: 'new', welcomeIn: 'You are in the circle', stay: '✓ Stay', noThanks: '✗ No thanks',
   },
 };
 
@@ -190,6 +194,8 @@ function renderCHome() {
     <div class="shopline">${state.memberships.length ? `<button type="button" class="pback" id="toShop" aria-label="shop">🏪</button>` : ''}<b>${esc(s.trade_name)}</b></div>
     ${many ? `<div class="chips">${state.circles.map((c) => `<button type="button" class="rxchip ${c.id === s.id ? 'done' : ''}" data-shop="${esc(c.id)}">${esc(c.trade_name)}</button>`).join('')}</div>` : ''}
     ${!s.open ? `<div class="notice error">${esc(t('notOpen'))}</div>` : ''}
+    ${(state.newCircles || []).some((c) => c.business_id === s.id) ? `<div class="card" id="chWelcome"><b>🤝 ${esc(s.trade_name)} · ${esc(t('welcomeIn'))}</b>
+      <div class="row2"><button class="btn" type="button" id="chStay">${esc(t('stay'))}</button><button class="btn secondary" type="button" id="chNo">${esc(t('noThanks'))}</button></div></div>` : ''}
     <div class="tiles">
       ${tile('csend', '📄', 'c_send', 'primary')}${tile('csearch', '🔍', 'c_search')}${tile('corders', '📦', 'c_orders')}${tile('cer', '🏥', 'c_er')}
       ${tile('cfiles', '🗂️', 'c_files')}${tile('cvideos', '▶️', 'c_videos')}${tile('cmap', '📍', 'c_map')}${tile('cprofile', '👤', 'c_profile')}
@@ -198,6 +204,21 @@ function renderCHome() {
   wireC();
   app.querySelectorAll('[data-shop]').forEach((b) => b.addEventListener('click', () => { state.circleShop = b.dataset.shop; renderCHome(); }));
   const ts = app.querySelector('#toShop'); if (ts) ts.addEventListener('click', () => { state.view = 'home'; render(); });
+  const forget = () => { state.newCircles = (state.newCircles || []).filter((c) => c.business_id !== s.id); };
+  const stay = app.querySelector('#chStay'); if (stay) stay.addEventListener('click', () => { forget(); renderCHome(); });
+  const no = app.querySelector('#chNo');
+  if (no) no.addEventListener('click', async () => {
+    forget();
+    await db.from('circle_members').delete().eq('business_id', s.id).eq('user_id', state.session.user.id);
+    await loadCircles(); state.circleShop = null;
+    cgo(state.circles.length ? 'chome' : (state.memberships.length ? 'home' : 'start'));
+  });
+}
+
+// Right after login: numbers on a shop's list join that shop's circle.
+async function claimCircles() {
+  const { data, error } = await db.rpc('claim_circle_contacts');
+  if (!error && data && data.length) state.newCircles = data;
 }
 
 // Send prescription / order
@@ -503,7 +524,13 @@ async function renderSCircle() {
       ${owner ? `<button class="btn secondary" type="button" id="scHere">${esc(t('setHere'))}</button>
       <label class="check"><input type="checkbox" id="scOpen" ${b.circle_open !== false ? 'checked' : ''}> ${esc(t('circleOpen'))}</label>` : ''}<div class="err" id="scErr"></div></div>
     ${hrow('svideos', '▶️', 'c_videos')}${hrow('splaces', '🏥', 'c_er')}
-    <h3>${esc(t('members'))} <span id="scCount"></span></h3><div id="scMembers"></div>
+    <h3>${esc(t('members'))}</h3>
+    <div class="seg" id="scTabs">${['joined', 'listed', 'declined'].map((k) => `<button type="button" class="rxchip ${(state.scTab || 'listed') === k ? 'on' : ''}" data-cttab="${k}">${esc(t('ct_' + k))} <span data-ctn="${k}"></span></button>`).join('')}</div>
+    <div class="row2"><button class="btn secondary ${'contacts' in navigator && 'select' in (navigator.contacts || {}) ? '' : 'hidden'}" type="button" id="scContacts">${esc(t('fromContacts'))}</button>
+      <button class="btn secondary" type="button" id="scAddOpen">${esc(t('addNumber'))}</button></div>
+    <form class="card hidden" id="scAddForm" novalidate><div class="row"><div><label for="scAddName">${esc(t('name'))}</label><input id="scAddName" maxlength="80"></div>
+      <div><label for="scAddPhone">${esc(t('phone'))}</label><input id="scAddPhone" type="tel" inputmode="numeric" maxlength="16"></div></div><button class="btn" type="submit">${esc(t('save'))}</button></form>
+    <div class="err" id="scCtErr"></div><div id="scMembers"></div>
     <button class="btn secondary" type="button" id="scMe">${esc(t('customerApp'))}</button>
     ${navBar('more')}`;
   finish();
@@ -518,11 +545,49 @@ async function renderSCircle() {
   const open = app.querySelector('#scOpen');
   if (open) open.addEventListener('change', () => saveLoc(b.lat, b.lng));
   app.querySelector('#scMe').addEventListener('click', async () => { await loadCircles(); cgo(state.circles.length ? 'chome' : 'cfind'); });
-  const { data } = await db.from('circle_members').select('name,phone,account_type,profession,created_at').eq('business_id', b.id).order('created_at', { ascending: false }).limit(200);
-  const rows = data || [];
-  setText('scCount', `(${rows.length})`);
-  const el = document.getElementById('scMembers');
-  if (el) el.innerHTML = rows.map((m) => `<div class="li"><div>${esc(m.name)}<small>${esc(m.phone || '')}${m.account_type === 'professional' ? ` · ${esc(m.profession || t('acc_professional'))}` : ''}</small></div></div>`).join('');
+  const ctErr = app.querySelector('#scCtErr');
+  const addContacts = async (list, source) => {
+    const { data: n, error } = await db.rpc('add_circle_contacts', { p_business: b.id, p_contacts: list, p_source: source });
+    if (error) { ctErr.textContent = friendlyError(error); return; }
+    state.flash = { kind: 'good', text: `✓ ${n || 0} ${t('added')}` }; state.scTab = 'listed'; renderSCircle();
+  };
+  app.querySelector('#scAddOpen').addEventListener('click', () => app.querySelector('#scAddForm').classList.toggle('hidden'));
+  app.querySelector('#scAddForm').addEventListener('submit', (e) => {
+    e.preventDefault(); ctErr.textContent = '';
+    const phone = app.querySelector('#scAddPhone').value.replace(/\D/g, '').slice(-10);
+    if (!/^[6-9]\d{9}$/.test(phone)) { ctErr.textContent = vmsg('Enter a 10-digit mobile number'); return; }
+    addContacts([{ name: app.querySelector('#scAddName').value.trim(), phone }], 'manual');
+  });
+  app.querySelector('#scContacts').addEventListener('click', async () => {
+    try {
+      const picked = await navigator.contacts.select(['name', 'tel'], { multiple: true });
+      const list = [];
+      for (const c of picked || []) for (const tel of c.tel || []) list.push({ name: (c.name || [])[0] || '', phone: tel });
+      if (list.length) addContacts(list.slice(0, 2000), 'contact');
+    } catch { /* cancelled */ }
+  });
+  app.querySelectorAll('[data-cttab]').forEach((x) => x.addEventListener('click', () => { state.scTab = x.dataset.cttab; renderSCircle(); }));
+  const [{ data: mem }, { data: cts }] = await Promise.all([
+    db.from('circle_members').select('name,phone,account_type,profession,created_at').eq('business_id', b.id).order('created_at', { ascending: false }).limit(500),
+    db.from('circle_contacts').select('phone,name,source,status,invited_at').eq('business_id', b.id).neq('status', 'joined').order('created_at', { ascending: false }).limit(2000),
+  ]);
+  const members = mem || []; const contacts = cts || [];
+  const listed = contacts.filter((c) => c.status === 'listed'); const declined = contacts.filter((c) => c.status === 'declined');
+  const counts = { joined: members.length, listed: listed.length, declined: declined.length };
+  app.querySelectorAll('[data-ctn]').forEach((x) => { x.textContent = `(${counts[x.dataset.ctn]})`; });
+  const el = document.getElementById('scMembers'); if (!el) return;
+  const tab = state.scTab || 'listed';
+  if (tab === 'joined') {
+    el.innerHTML = members.map((m) => `<div class="li"><div>${esc(m.name)}<small>${esc(m.phone || '')}${m.account_type === 'professional' ? ` · ${esc(m.profession || t('acc_professional'))}` : ''}</small></div></div>`).join('');
+    return;
+  }
+  const rows = tab === 'listed' ? listed : declined;
+  const msg = `${b.trade_name}: ${t('inviteMsg')}\n${link}`;
+  el.innerHTML = rows.map((c) => `<div class="li"><div>${esc(c.name || c.phone)}<small>${esc(c.phone)}</small></div>
+    ${tab === 'listed' ? (c.invited_at ? `<small class="in">${esc(t('invited'))}</small>` : `<a class="btn secondary" target="_blank" rel="noopener" data-invite="${esc(c.phone)}" href="${esc(waLink(c.phone, msg))}">${esc(t('invite'))}</a>`) : ''}</div>`).join('');
+  el.querySelectorAll('[data-invite]').forEach((a) => a.addEventListener('click', () => {
+    db.rpc('mark_circle_invited', { p_business: b.id, p_phone: a.dataset.invite }).then(() => { a.outerHTML = `<small class="in">${esc(t('invited'))}</small>`; });
+  }));
 }
 
 function youtubeId(url) {

@@ -95,13 +95,18 @@ async function renderPhotos() {
     <div id="phList"><p class="muted">${esc(t('loading'))}</p></div>
     ${navBar(rx ? 'business' : 'stockhub')}`;
   finish();
-  const [list, cust] = await Promise.all([
+  const loading = Promise.all([
     db.from('shop_photos').select('id,kind,path,mime,customer_id,note,ai_read_at,created_at').eq('business_id', ctx.b.id).eq('kind', ps.kind).order('created_at', { ascending: false }).limit(60),
     rx ? db.from('customers').select('id,name,phone,age,conditions,regular_medicines,refill_on').eq('business_id', ctx.b.id).order('name').limit(1000) : Promise.resolve({ data: [] }),
   ]);
+  // Listen at once, so a file picked while the list is still loading is not lost.
+  app.querySelectorAll('#phCam,#phGal,#phFile').forEach((inp) => inp.addEventListener('change', async () => {
+    const f = inp.files[0]; if (!f) return;
+    const [, c] = await loading; openNewPhoto(ctx, ps, f, c.data || []);
+  }));
+  const [list, cust] = await loading;
   const customers = cust.data || [];
   const byId = Object.fromEntries(customers.map((c) => [c.id, c.name]));
-  app.querySelectorAll('#phCam,#phGal,#phFile').forEach((inp) => inp.addEventListener('change', () => { if (inp.files[0]) openNewPhoto(ctx, ps, inp.files[0], customers); }));
   if (state.pendingFile && canBill(ctx.b)) { const f = state.pendingFile; state.pendingFile = null; openNewPhoto(ctx, ps, f, customers); }
   const el = document.getElementById('phList'); if (!el) return;
   if (list.error) { el.innerHTML = `<div class="notice error">${esc(friendlyError(list.error))}</div>`; return; }
