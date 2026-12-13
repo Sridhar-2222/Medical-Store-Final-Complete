@@ -1,0 +1,52 @@
+plugins { id 'com.android.application' }
+
+// One place for the web address the app opens.
+def webHost = 'sridhar-2222.github.io'
+def webPath = '/Medical-Store-Final-Complete/app/'
+def webUrl = "https://${webHost}${webPath}"
+
+android {
+    namespace 'in.bharose.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'in.bharose.app'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+        manifestPlaceholders = [webHost: webHost, webPath: webPath, webUrl: webUrl]
+        resValue 'string', 'share_target',
+            "{\\\"action\\\":\\\"${webUrl}share-target\\\",\\\"method\\\":\\\"POST\\\",\\\"enctype\\\":\\\"multipart/form-data\\\",\\\"params\\\":{\\\"files\\\":[{\\\"name\\\":\\\"file\\\",\\\"accept\\\":[\\\"image/*\\\",\\\"application/pdf\\\"]}]}}"
+        resValue 'string', 'asset_statements',
+            "[{\\\"relation\\\":[\\\"delegate_permission/common.handle_all_urls\\\"],\\\"target\\\":{\\\"namespace\\\":\\\"web\\\",\\\"site\\\":\\\"https://${webHost}\\\"}}]"
+    }
+
+    // Release signing comes from GitHub Secrets; never from files in the repo.
+    def ks = System.getenv('ANDROID_KEYSTORE_FILE')
+    if (ks) {
+        signingConfigs {
+            upload {
+                storeFile file(ks)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (ks) signingConfig signingConfigs.upload
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}
