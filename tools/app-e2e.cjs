@@ -27,7 +27,7 @@ const catalog = [
 ];
 const stock = []; const bills = []; const registerRows = []; const customers = [];
 const shopPhotos = []; const objects = {}; const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
-const circleMembers = []; const circleOrders = []; const customerFiles = []; const placesRows = []; const videosRows = []; const circleObjects = {};
+const circleContacts = []; const circleMembers = []; const circleOrders = []; const customerFiles = []; const placesRows = []; const videosRows = []; const circleObjects = {};
 const distributors = []; const shortage = []; const money = []; const schedRows = [];
 const watch = []; const staff = []; const salaryMonths = []; const adjustments = [];
 const Salary = require(ROOT + '/lib/salary.js');
@@ -202,7 +202,27 @@ async function handle(route) {
     const head = req.method() === 'HEAD'; const rows = filterRows(circleOrders, url.searchParams).slice().reverse();
     return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'content-range', 'content-range': `0-${rows.length}/${rows.length}` }, body: head ? '' : JSON.stringify(rows) });
   }
-  if (p === '/rest/v1/circle_members') return table(circleMembers);
+  if (p === '/rest/v1/circle_members') {
+    if (req.method() === 'DELETE') for (const r of filterRows(circleMembers, url.searchParams)) { for (const c of circleContacts) if (c.business_id === r.business_id && (c.user_id === r.user_id || c.phone === r.phone)) c.status = 'declined'; }
+    return table(circleMembers);
+  }
+  if (p === '/rest/v1/circle_contacts') { const rows = filterRows(circleContacts.filter((c) => members.some((m) => m.business_id === c.business_id && m.user_id === u.id)), url.searchParams); return json(200, rows.slice().reverse()); }
+  if (p === '/rest/v1/rpc/add_circle_contacts') {
+    let n = 0;
+    for (const e of body.p_contacts) { const ph = String(e.phone || '').replace(/\D/g, '').slice(-10); if (!/^[6-9]\d{9}$/.test(ph) || circleContacts.some((c) => c.business_id === body.p_business && c.phone === ph)) continue; circleContacts.push({ business_id: body.p_business, phone: ph, name: e.name || null, source: body.p_source, status: 'listed', user_id: null, invited_at: null, created_at: new Date().toISOString() }); n += 1; }
+    return json(200, n);
+  }
+  if (p === '/rest/v1/rpc/mark_circle_invited') { const c = circleContacts.find((x) => x.business_id === body.p_business && x.phone === body.p_phone); if (c) c.invited_at = new Date().toISOString(); return noContent(); }
+  if (p === '/rest/v1/rpc/claim_circle_contacts') {
+    const ph = u && u.phone ? String(u.phone).slice(-10) : null; const out = [];
+    for (const c of circleContacts) {
+      if (!ph || c.phone !== ph || c.status !== 'listed' || circleMembers.some((m) => m.business_id === c.business_id && m.user_id === u.id)) continue;
+      const b = businesses.find((x) => x.id === c.business_id);
+      circleMembers.push({ business_id: c.business_id, user_id: u.id, name: c.name && c.name.length >= 2 ? c.name : ph, phone: ph, account_type: 'personal', profession: null, created_at: new Date().toISOString() });
+      c.status = 'joined'; c.user_id = u.id; out.push({ business_id: b.id, trade_name: b.trade_name });
+    }
+    return json(200, out);
+  }
   if (p === '/rest/v1/emergency_places') {
     if (req.method() === 'POST') { const shopMember = members.some((m) => m.business_id === body.business_id && m.user_id === u.id); placesRows.push({ id: uuid(), created_at: new Date().toISOString(), created_by: u.id, source: shopMember ? 'shop' : 'customer', approved: shopMember, ...body }); return json(201, null); }
     if (req.method() !== 'GET') return table(placesRows);
@@ -644,6 +664,14 @@ const errorsRef = [];
   await page.click('#scHere'); await page.waitForSelector('iframe.map'); if (shop.lat !== 17.385) throw new Error('shop location not saved ' + shop.lat);
   const joinLink = await page.inputValue('#scLink'); if (!joinLink.includes('?join=' + shop.id)) throw new Error('join link ' + joinLink);
   step('owner set shop location on the map; join link ready');
+  await page.click('#scAddOpen'); await page.fill('#scAddName', 'Sita Devi'); await page.fill('#scAddPhone', '12345'); await page.click('#scAddForm button[type=submit]');
+  await page.waitForFunction(() => document.querySelector('#scCtErr').textContent.length > 0);
+  await page.fill('#scAddPhone', '+91 90123 45678'); await page.click('#scAddForm button[type=submit]'); await page.waitForSelector('[data-invite="9012345678"]');
+  if (!(await page.getAttribute('[data-invite="9012345678"]', 'href')).includes('wa.me/919012345678')) throw new Error('invite link');
+  await page.$eval('[data-invite]', (a) => { a.removeAttribute('target'); a.addEventListener('click', (e) => e.preventDefault()); });
+  await page.click('[data-invite="9012345678"]'); await page.waitForFunction(() => !document.querySelector('[data-invite]'));
+  if (!circleContacts.find((c) => c.phone === '9012345678').invited_at) throw new Error('invite not marked');
+  step('circle list: bad number refused, Sita Devi added → "Not joined" → WhatsApp invite marked sent');
   await page.click('[data-go=svideos]'); await page.fill('#svTitle', 'Inhaler use'); await page.fill('#svYt', 'https://youtu.be/dQw4w9WgXcQ?si=x'); await page.click('#svForm button[type=submit]');
   await page.waitForSelector('.vbox iframe'); if (videosRows[0].youtube_id !== 'dQw4w9WgXcQ') throw new Error('yt id');
   await page.fill('#svTitle', 'Bad'); await page.fill('#svYt', 'hello'); await page.click('#svForm button[type=submit]'); await page.waitForFunction(() => document.querySelector('#svErr').textContent.length > 0);
@@ -652,6 +680,19 @@ const errorsRef = [];
   await page.click('#plForm button[type=submit]'); await page.waitForFunction(() => document.querySelector('#spList').textContent.includes('Area Hospital'));
   if (!placesRows[0].approved || placesRows[0].lat == null) throw new Error('place ' + JSON.stringify(placesRows[0]));
   step('shop added a YouTube video (bad link refused) and a 24h hospital with location');
+
+  // number on the shop's list logs in → already in the circle, can say no
+  { const sctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+    const sp = await sctx.newPage(); sp.on('pageerror', (e) => errors.push('sita pageerror: ' + e.message));
+    await sp.route('https://xeedfxkxecegmkxuqpti.supabase.co/**', handle); await sp.goto('http://localhost:8765/app/index.html');
+    await sp.fill('#otpPhone', '9012345678'); await sp.click('#otpForm button[type=submit]'); await sp.waitForSelector('#otpCode'); await sp.fill('#otpCode', '123456'); await sp.click('#otpForm button[type=submit]');
+    await sp.waitForSelector('#chWelcome'); if (!(await sp.textContent('.shopline')).includes(shop.trade_name)) throw new Error('auto circle shop');
+    if (!circleMembers.some((m) => m.phone === '9012345678' && m.name === 'Sita Devi')) throw new Error('auto member');
+    await sp.click('#chNo'); await sp.waitForSelector('#stShop');
+    if (circleMembers.some((m) => m.phone === '9012345678') || circleContacts.find((c) => c.phone === '9012345678').status !== 'declined') throw new Error('no thanks');
+    await sctx.close(); }
+  await page.click('[data-back=scircle]'); await page.click('[data-cttab=declined]'); await page.waitForFunction(() => document.querySelector('#scMembers').textContent.includes('Sita Devi'));
+  step('Sita logs in with her number → already in the shop circle (no form) → "No thanks" → shop sees her under "Said no"');
 
   // customer joins with the link in a fresh browser
   const cctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, permissions: ['geolocation'], geolocation: { latitude: 17.39, longitude: 78.49 } });

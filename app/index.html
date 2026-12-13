@@ -170,6 +170,7 @@
   .chips { display:flex; flex-wrap:wrap; gap:6px; }
   .rxchip { background:var(--card2); color:var(--text); border:1px solid var(--accent2); border-radius:999px; padding:7px 12px; font-family:inherit; font-size:14px; }
   .rxchip.done { opacity:.45; border-color:var(--line); }
+  .rxchip.on { background:var(--accent); border-color:var(--accentText); color:#fff; }
   details.card summary { cursor:pointer; }
   fieldset { border:1px solid var(--line); }
   a { color:var(--accentText); }
@@ -305,7 +306,7 @@ function friendlyError(err) {
 const cfg = window.BHAROSE_CONFIG;
 const db = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true } });
 const R = window.Registration;
-const state = { session: null, memberships: [], isHelpdesk: false, view: 'home', selected: null, authTab: 'otp', helpdeskTab: 'pending', flash: null, inbox: [], pendingFile: null, circles: [], circleShop: null, joinId: null };
+const state = { session: null, memberships: [], isHelpdesk: false, view: 'home', selected: null, authTab: 'otp', helpdeskTab: 'pending', flash: null, inbox: [], pendingFile: null, circles: [], circleShop: null, joinId: null, newCircles: [] };
 const app = document.getElementById('app');
 
 function applyStaticText() {
@@ -896,6 +897,7 @@ async function onSession(session) {
   app.innerHTML = `<p class="muted">${esc(t('loading'))}</p>`;
   try {
     await loadMemberships();
+    await claimCircles().catch(() => {});
     await loadCircles().catch(() => {});
     if (state.joinId) state.view = 'cjoin';
     flushPendingBills();
