@@ -30,7 +30,7 @@ const CIRCLE_TEXT = {
     joinLink: 'చేరే లింక్', copy: 'కాపీ', copied: '✓', circleOpen: 'కొత్త కస్టమర్లు చేరవచ్చు', members: 'సభ్యులు', leave: 'సర్కిల్ వదలండి',
     customerApp: '👤 కస్టమర్ యాప్', customerAppRow: 'కస్టమర్ యాప్', shopApp: '🏪 షాప్ యాప్', notOpen: 'ఈ షాప్ ఇప్పుడు కస్టమర్లను తీసుకోవడం లేదు', noLocation: 'లొకేషన్ పెట్టలేదు',
     videoCall: '📹 WhatsApp', joinMsg: 'మా షాప్ కస్టమర్ సర్కిల్‌లో చేరండి', status: 'స్థితి',
-    ct_joined: 'చేరినవారు', ct_listed: 'చేరనివారు', ct_declined: 'వద్దన్నవారు', fromContacts: '📇 కాంటాక్ట్స్', addNumber: '+ నంబర్', invite: 'ఆహ్వానం', invited: '✓ పంపాం',
+    ct_joined: 'చేరారు', ct_listed: 'ఇంకా చేరలేదు', ct_declined: 'వద్దన్నారు', fromContacts: '📇 కాంటాక్ట్స్', addNumber: '+ నంబర్', invite: 'ఆహ్వానం', invited: '✓ పంపాం',
     inviteMsg: 'మందుల ఆర్డర్, స్టాక్ ఉందా, రీఫిల్ గుర్తు, హాస్పిటల్ నంబర్లు, మీ ఫైల్స్: ఈ లింక్ తెరిచి మీ నంబర్‌తో లాగిన్ అవ్వండి', added: 'కొత్తవి', welcomeIn: 'సర్కిల్‌లో ఉన్నారు', stay: '✓ ఉండు', noThanks: '✗ వద్దు',
   },
   en: {
