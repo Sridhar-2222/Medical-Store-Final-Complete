@@ -133,3 +133,33 @@ test('a line marked low with a quantity stays low', () => {
   assert.equal(D.availability(5, 'Low'), 'low');
   assert.equal(D.availability(0, 'Low'), 'out');
 });
+
+test('app stock: whole packs, loose units are low, expired left out, no rate', () => {
+  const rows = [
+    { batch_no: 'DL1', expiry: '2027-08-31', mrp_paise: 3091, cost_paise: 2200, stock_units: 150, sku: { brand_name: 'Dolo 650', pack_label: '15 Tab', pack_size: 15 } },
+    { batch_no: 'DL2', expiry: '2027-09-30', mrp_paise: 3091, cost_paise: 2200, stock_units: 6, sku: { brand_name: 'Dolo 650', pack_label: '15 Tab', pack_size: 15 } },
+    { batch_no: 'AZ1', expiry: '2026-01-31', mrp_paise: 12000, cost_paise: 9000, stock_units: 30, sku: { brand_name: 'Azee 500', pack_label: '3 Tab', pack_size: 3 } },
+    { batch_no: 'PN1', expiry: null, mrp_paise: 15000, cost_paise: 10000, stock_units: -4, sku: { brand_name: 'Pan 40', pack_label: '15 Tab', pack_size: 15 } },
+  ];
+  const r = D.fromAppStock(rows, '2026-12-14');
+  assert.equal(r.skipped.expired, 1);
+  assert.deepEqual(r.items.map((i) => [i.name, i.batch, i.qty, i.availability]), [
+    ['Dolo 650', 'DL1', 10, 'in'], ['Dolo 650', 'DL2', 0, 'low'], ['Pan 40', 'PN1', 0, 'out']]);
+  assert.ok(r.items.every((i) => i.rate_paise === null && i.sku_key));
+  assert.deepEqual(D.aggregateByProduct(r.items).map((a) => a.availability), ['in', 'out']);
+});
+
+test('app stock sheet: rates only for the owner, and it reads back as a stock list', () => {
+  const rows = [{ batch_no: 'DL1', expiry: '2027-08-31', mrp_paise: 3091, cost_paise: 2200, stock_units: 158, sku: { brand_name: 'Dolo 650', pack_label: '15 Tab', pack_size: 15 } }];
+  const staff = D.stockSheetRows(rows);
+  assert.ok(!staff[0].includes('Rate'));
+  assert.deepEqual(staff[1], ['Dolo 650', '15 Tab', 'DL1', '2027-08-31', 10, 8, 30.91]);
+  const owner = D.stockSheetRows(rows, { withRates: true });
+  assert.equal(owner[0].at(-1), 'Rate');
+  assert.equal(owner[1].at(-1), 22);
+  const back = D.toItems(owner);
+  assert.equal(back.items.length, 1);
+  assert.equal(back.items[0].qty, 10);
+  assert.equal(back.items[0].batch, 'DL1');
+  assert.equal(back.items[0].rate_paise, 2200);
+});
