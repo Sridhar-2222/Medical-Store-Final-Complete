@@ -31,6 +31,18 @@ test('parseCommand grammar', () => {
   assert.equal(r.parseCommand(''), null);
 });
 
+test('app link commands', () => {
+  assert.deepEqual(r.parseCommand('CHEMIST'), { type: 'link', target: 'chemist' });
+  assert.deepEqual(r.parseCommand(' stock '), { type: 'link', target: 'stock' });
+  assert.deepEqual(r.parseCommand('Billing'), { type: 'link', target: 'billing' });
+  assert.deepEqual(r.parseCommand('స్టాక్'), { type: 'link', target: 'stock' });
+  assert.equal(r.parseCommand('stock dolo'), null);
+  assert.match(r.linkText('chemist'), /\/app\/$/);
+  assert.match(r.linkText('stock'), /\/app\/\?open=stock$/);
+  assert.match(r.linkText('billing', 'https://x.in/app'), /^\*.+\*\nhttps:\/\/x\.in\/app\/\?open=billing$/);
+  assert.equal(r.linkText('nope'), null);
+});
+
 test('billTypeFromCaption', () => {
   assert.equal(r.billTypeFromCaption('sale'), 'sale');
   assert.equal(r.billTypeFromCaption('S'), 'sale');
