@@ -21,12 +21,21 @@ This first section covers camera, photos and text reading. Other areas get added
 | PH-05 | Licence certificate upload | Drug licence proof | `photos.js` cert inputs | yes | yes | `verify-certificate` | Registration → certificate | deployed | KEEP (different purpose) |
 | PH-06 | Share into the app | WhatsApp → Share → Bharose | `sw.js` (web share target), `native.js` `takeShared` | PWA share target | Android share intent | → PH-01 inbox | Share sheet → Photos | deployed (Android: test build) | MERGE done: both lead to the same inbox |
 | PH-07 | **Photo search for a medicine** (new) | Photo of strip/box → name read on the phone → catalog search | `mountSearch` in `app/billing.js`, `lib/ocrGuess.js`, `native.js` `readText` | Not shown; typing the name is the web alternative | 📷 next to medicine search; ML Kit text recognition on the phone (offline, no AI cost) | `search_medicine_sku` (existing) | Every medicine search box (new bill, stock in, purchase-bill line, and the two in hub/manage screens) → results | implemented, tested (simulated reader), deployed; **not yet verified on a device** | NEW: no earlier way to search by photo; it reuses the one search, so no new menu |
+| PH-09 | **1-tap purchase bill import** (new) | Distributor PDFs shared from WhatsApp → saved and read by AI without questions → list to check | `importSharedBills`, `renderPbBatch` in `app/pbill.js`; `renderInbox` in `app/photos.js` | Installed WebApp (share target) and desktop drag/paste | Android share intent | PH-01 store + `extract-purchase-bill` | Share → "Bills received" list → ✅ Check → stock in → back to list | implemented, tested (browser, mocked AI), deployed; not yet verified on a device | EXTENDS PH-03/PH-06: same store, same reader, same check screen; only the questions are removed |
 | PH-08 | Barcode scan | Strip barcode → medicine | `native.js` `scanBarcode` | — | Scanner in the app, not on any screen | none yet | — | implemented (bridge only) | REVIEW: needs barcode→medicine data before it can be useful |
 
 No duplicates were found among the photo uploads that users see: each has its own business purpose
 and data destination. The pickers are similar markup in two files (PH-01, PH-04). A shared
 upload module with retry, interrupted-upload recovery and batch photos is the next step (§5).
 It has not been built yet.
+
+### PH-09 details
+- Taps before: Share → choose "Purchase bill" → Save → Read bill → Check (5). Now: Share (1); one bill opens straight at the check screen, several show a list.
+- PDFs only: a PDF from a distributor is almost always a bill. Photos still ask "prescription or bill".
+- Not a bill (AI says so): the upload is removed and the file goes to the usual chooser (e.g. a licence certificate).
+- Same PDF shared again on the same phone: found by its fingerprint (SHA-256), no second upload, no second AI charge. On another phone, the invoice-number check on the check screen still stops double stock.
+- AI busy (429): waits 5 s and retries once; otherwise a ↻ Retry button on that bill.
+- Stock goes in only after the chemist checks and saves; nothing is stocked automatically.
 
 ### PH-07 details
 - Text reading runs only on the phone (ML Kit), offline, at no cost. The photo is not uploaded.

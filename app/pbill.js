@@ -6,14 +6,14 @@
 
 const PB_TEXT = {
   te: {
-    readBill: '📖 బిల్లు చదివించండి', checkBill: '✅ చెక్ చేసి స్టాక్ ఎక్కించండి', h_pbreview: 'బిల్లు చెక్', supplier: 'డిస్ట్రిబ్యూటర్',
+    readBill: '📖 బిల్లు చదివించండి', h_pbbatch: 'వచ్చిన బిల్లులు', pbDupFile: 'ఇప్పటికే వచ్చింది', pbRetry: '↻ మళ్ళీ', pbDone: '✓ అయిపోయింది', pbCheck: '✅ చెక్', pbStocked: '✓ స్టాక్‌లో', checkBill: '✅ చెక్ చేసి స్టాక్ ఎక్కించండి', h_pbreview: 'బిల్లు చెక్', supplier: 'డిస్ట్రిబ్యూటర్',
     invoiceDate: 'తేదీ', grandTotal: 'మొత్తం ₹', pickMed: 'మందు', searchOther: '🔍 వేరే మందు', newMedBtn: '+ కొత్త మందు', skipLine: 'వద్దు',
     qtyL: 'ప్యాక్‌లు', freeL: 'ఉచితం', rateL: 'రేటు ₹', mrpL: 'MRP ₹', gstL: 'GST %', discL: 'డిస్కౌంట్ %', expL: 'ఎక్స్‌పైరీ', batchL: 'బ్యాచ్',
     saveAll: 'స్టాక్ ఎక్కించండి', savedLines: 'లైన్లు స్టాక్‌లో పడ్డాయి', already: '✓ స్టాక్‌లో ఉంది', toBook: 'అకౌంట్ బుక్‌లో బాకీ',
     lineErr: 'లైన్', noMed: 'మందు ఎంచుకోండి', linesSum: 'లైన్ల మొత్తం ₹', dupBill: '⚠ ఈ బిల్లు ఇప్పటికే ఎక్కించారు', st_auto_pb: '✓', st_review_pb: '?', st_manual_pb: '✎', lines: 'లైన్లు', units: 'యూనిట్లు',
   },
   en: {
-    readBill: '📖 Read bill', checkBill: '✅ Check and stock in', h_pbreview: 'Check bill', supplier: 'Distributor',
+    readBill: '📖 Read bill', h_pbbatch: 'Bills received', pbDupFile: 'Already received', pbRetry: '↻ Retry', pbDone: '✓ Done', pbCheck: '✅ Check', pbStocked: '✓ Stocked', checkBill: '✅ Check and stock in', h_pbreview: 'Check bill', supplier: 'Distributor',
     invoiceDate: 'Date', grandTotal: 'Total ₹', pickMed: 'Medicine', searchOther: '🔍 Other medicine', newMedBtn: '+ New medicine', skipLine: 'Skip',
     qtyL: 'Packs', freeL: 'Free', rateL: 'Rate ₹', mrpL: 'MRP ₹', gstL: 'GST %', discL: 'Discount %', expL: 'Expiry', batchL: 'Batch',
     saveAll: 'Stock in', savedLines: 'lines added to stock', already: '✓ In stock', toBook: 'Due in account book',
@@ -34,15 +34,118 @@ function wirePbActions(p) {
   const read = app.querySelector('#pbRead'); if (!read) return;
   read.addEventListener('click', async () => {
     read.disabled = true; read.textContent = t('reading');
-    const { data, error } = await db.functions.invoke('extract-purchase-bill', { body: { photo_id: p.id } });
-    if (error) {
-      let msg = error.message;
-      try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch { /* keep */ }
-      app.querySelector('#pbErr').textContent = msg; read.disabled = false; read.textContent = t('readBill'); return;
-    }
+    const { data, error: msg } = await readPurchaseBill(p.id);
+    if (msg) { app.querySelector('#pbErr').textContent = msg; read.disabled = false; read.textContent = t('readBill'); return; }
     if (data && data.warnings && data.warnings.length) state.flash = { kind: 'warn', text: data.warnings.join(' ') };
     state.pb = null; state.pbPhotoId = p.id; state.view = 'pbreview'; render();
   });
+}
+
+// The AI reader (extract-purchase-bill). One retry when the AI is busy (429).
+async function readPurchaseBill(photoId) {
+  for (let attempt = 0; ; attempt++) {
+    const { data, error } = await db.functions.invoke('extract-purchase-bill', { body: { photo_id: photoId } });
+    if (!error) return { data };
+    const status = error.context && error.context.status;
+    if (status === 429 && attempt === 0) { await new Promise((r) => setTimeout(r, 5000)); continue; }
+    let msg = error.message;
+    try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch { /* keep */ }
+    return { error: msg };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 1-tap import: PDFs shared into the app (WhatsApp → Share → Bharose) are saved
+// as purchase bills and read by AI one after another; the chemist then checks
+// each bill. A PDF that is not a bill goes back to the usual chooser.
+// ---------------------------------------------------------------------------
+const PB_SEEN_KEY = 'bh_pb_seen';
+async function fileSha256(file) {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()));
+  return Array.from(h, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+function pbSeen() { try { return JSON.parse(localStorage.getItem(PB_SEEN_KEY) || '{}'); } catch { return {}; } }
+function pbRemember(key, photoId) {
+  const m = pbSeen(); m[key] = photoId;
+  const keys = Object.keys(m); for (const k of keys.slice(0, Math.max(0, keys.length - 300))) delete m[k];
+  try { localStorage.setItem(PB_SEEN_KEY, JSON.stringify(m)); } catch { /* storage full: no duplicate check */ }
+}
+async function importSharedBills(ctx, files) {
+  const batch = { running: true, done: 0, total: files.length, items: [] };
+  state.pbBatch = batch; state.view = 'pbbatch'; render();
+  for (const file of files) {
+    const it = { name: file.name };
+    try {
+      const key = ctx.b.id + ':' + await fileSha256(file);
+      const seen = pbSeen()[key];
+      const old = seen ? (await db.from('shop_photos').select('id,ai_items').eq('id', seen).maybeSingle()).data : null;
+      if (old) { it.id = old.id; it.dup = true; pbItemFrom(it, old.ai_items); }
+      else {
+        const up = await uploadShopFile(ctx.b.id, 'purchase_bill', file);
+        if (up.error) it.err = friendlyError(up.error);
+        else {
+          it.id = up.id; pbRemember(key, up.id);
+          const r = await readPurchaseBill(up.id);
+          if (r.error) it.err = r.error;
+          else if (!r.data.is_invoice) { await dropShopPhoto(up.id); pbRemember(key, null); it.notBill = true; file.bhAsk = true; state.inbox.push(file); }
+          else pbItemFrom(it, r.data);
+        }
+      }
+    } catch (e) { it.err = friendlyError(e); }
+    if (!it.notBill) batch.items.push(it);
+    batch.done++;
+    if (state.view === 'pbbatch') render();
+  }
+  batch.running = false;
+  const ok = batch.items.filter((x) => x.read && !x.dup);
+  if (batch.items.length === 1 && ok.length === 1 && !state.inbox.length) return openBatchBill(ok[0], true);
+  if (!batch.items.length) { state.pbBatch = null; state.view = 'business'; }
+  render();
+}
+function pbItemFrom(it, ai) {
+  if (!ai || ai.kind !== 'purchase_bill') return;
+  it.read = true;
+  it.supplier = ai.supplier && ai.supplier.name;
+  it.invoice = ai.invoice && ai.invoice.no;
+  it.total = ai.totals && ai.totals.grand_total;
+  it.lines = (ai.lines || []).length;
+  it.stocked = (ai.lines || []).some((l) => l.saved);
+}
+async function dropShopPhoto(id) {
+  const { data } = await db.from('shop_photos').select('path').eq('id', id).maybeSingle();
+  await db.from('shop_photos').delete().eq('id', id);
+  if (data) await db.storage.from(PHOTO_BUCKET).remove([data.path]);
+}
+function openBatchBill(it, only) {
+  if (only) state.pbBatch = null;
+  state.pb = null; state.pbPhotoId = it.id; state.photoId = it.id; state.photoBack = 'photos';
+  state.view = 'pbreview'; render();
+}
+async function renderPbBatch() {
+  const ctx = hubCtx(); if (!ctx) return;
+  const b = state.pbBatch;
+  if (!b) { state.view = 'business'; return render(); }
+  if (!b.running) {
+    // Refresh "stocked" marks after a bill was checked.
+    const ids = b.items.filter((x) => x.id).map((x) => x.id);
+    if (ids.length) { const { data } = await db.from('shop_photos').select('id,ai_items').in('id', ids); for (const r of data || []) { const it = b.items.find((x) => x.id === r.id); if (it) pbItemFrom(it, r.ai_items); } }
+  }
+  const row = (it, i) => `<div class="li"><div><b>${esc(it.supplier || it.name)}</b><small>${esc([it.invoice, it.lines != null ? `${it.lines} ${t('lines')}` : '', it.total ? rupees(Math.round(it.total * 100)) : ''].filter(Boolean).join(' · '))}${it.dup ? ` · ${esc(t('pbDupFile'))}` : ''}${it.err ? `<span class="err">${esc(it.err)}</span>` : ''}</small></div>
+    ${it.stocked ? `<span class="in">${esc(t('pbStocked'))}</span>` : it.read ? `<button class="btn" type="button" data-pbopen="${i}">${esc(t('pbCheck'))}</button>` : it.id ? `<button class="btn secondary" type="button" data-pbretry="${i}">${esc(t('pbRetry'))}</button>` : ''}</div>`;
+  app.innerHTML = `${hubHead(t('h_pbbatch'), b.running ? null : 'business')}
+    ${b.running ? `<div class="card"><p>📖 ${esc(t('reading'))} ${b.done + 1 > b.total ? b.total : b.done + 1} / ${b.total}</p><progress id="pbProg" max="${b.total}" value="${b.done}"></progress></div>` : ''}
+    <div class="card" id="pbBatch">${b.items.map(row).join('')}</div>
+    ${b.running ? '' : `<button class="btn secondary" type="button" id="pbBatchDone">${esc(t('pbDone'))}</button>`}`;
+  finish();
+  if (b.running) return;
+  app.querySelectorAll('[data-pbopen]').forEach((x) => x.addEventListener('click', () => openBatchBill(b.items[Number(x.dataset.pbopen)], false)));
+  app.querySelectorAll('[data-pbretry]').forEach((x) => x.addEventListener('click', async () => {
+    const it = b.items[Number(x.dataset.pbretry)]; x.disabled = true; x.textContent = t('reading');
+    const r = await readPurchaseBill(it.id);
+    if (r.error) it.err = r.error; else { it.err = null; pbItemFrom(it, r.data); }
+    render();
+  }));
+  app.querySelector('#pbBatchDone').addEventListener('click', () => { state.pbBatch = null; state.view = 'business'; render(); });
 }
 
 function pbExpiryIso(mmyy) {
@@ -138,7 +241,7 @@ async function renderPbReview() {
       ${l.sku ? `<small class="muted" data-units>${units} ${esc(t('units'))}</small>` : ''}
     </div>`;
   };
-  app.innerHTML = `${hubHead(t('h_pbreview'), 'photo')}
+  app.innerHTML = `${hubHead(t('h_pbreview'), state.pbBatch ? 'pbbatch' : 'photo')}
     <div class="card">
       <label for="pbSup">${esc(t('supplier'))}</label><input id="pbSup" list="pbDists" maxlength="120" value="${esc(pb.supplierName)}">
       <datalist id="pbDists">${pb.dists.map((d) => `<option value="${esc(d.name)}"></option>`).join('')}</datalist>
@@ -248,6 +351,6 @@ async function savePb(ctx, gstShop) {
   if (err.textContent) { btn.disabled = false; btn.textContent = t('saveAll'); return renderPbReview().then(() => { app.querySelector('#pbSaveErr').textContent = err.textContent; }); }
   state.flash = { kind: 'good', text: `✓ ${done} ${t('savedLines')}${ai.booked ? ' · ' + t('toBook') + ' ✓' : ''}` };
   state.pb = null;
-  state.view = 'photo';
+  state.view = state.pbBatch ? 'pbbatch' : 'photo';
   render();
 }

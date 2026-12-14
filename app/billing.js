@@ -149,7 +149,7 @@ function mountSearch(container, { withStock, businessId, onPick, onAddNew }) {
     if (!file) return;
     guess.innerHTML = `<span class="muted">${esc(t('scanReading'))}</span>`;
     let names = [];
-    try { names = OcrGuess.medicineGuesses(await BharoseNative.readText(await shrinkImage(file, 1600))); } catch (e) { console.warn('scan', e); }
+    try { names = OcrGuess.medicineGuesses(await BharoseNative.readText((await compressPhoto(file)).blob)); } catch (e) { console.warn('scan', e); }
     if (!names.length) { guess.innerHTML = `<span class="warn-text">${esc(t('scanNone'))}</span>`; input.focus(); return; }
     guess.innerHTML = names.map((n, i) => `<button type="button" class="rxchip ${i ? '' : 'on'}" data-guess="${esc(n)}">${esc(n)}</button>`).join('');
     guess.querySelectorAll('[data-guess]').forEach((b) => b.addEventListener('click', () => {
@@ -191,18 +191,6 @@ function mountSearch(container, { withStock, businessId, onPick, onAddNew }) {
     if (addNew) addNew.addEventListener('click', () => onAddNew(q));
   }
   return { focus: () => input.focus(), clear: () => { input.value = ''; out.innerHTML = ''; if (guess) guess.innerHTML = ''; } };
-}
-
-// Camera photos are 3000–4000 px; text reading needs far less. Smaller = faster to the reader.
-async function shrinkImage(file, max) {
-  try {
-    const bmp = await createImageBitmap(file);
-    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
-    if (k === 1 && file.size < 1.5e6) return file;
-    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-    return await new Promise((res) => c.toBlob((b) => res(b || file), 'image/jpeg', 0.85));
-  } catch { return file; }
 }
 
 // ---------------------------------------------------------------------------
