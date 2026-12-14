@@ -298,6 +298,9 @@ function parseCommand(text) {
   if (/^undo$/i.test(t)) return { type: 'undo' };
   if (/^(help|\?)$/i.test(t)) return { type: 'help' };
   if (/^pending$/i.test(t)) return { type: 'pending' };
+  if (/^(chemist|app|కెమిస్ట్)$/i.test(t)) return { type: 'link', target: 'chemist' };
+  if (/^(stock|స్టాక్)$/i.test(t)) return { type: 'link', target: 'stock' };
+  if (/^(billing|bill|బిల్లింగ్|బిల్లు)$/i.test(t)) return { type: 'link', target: 'billing' };
   if (/^(sale|sales|s)$/i.test(t)) return { type: 'set_type', billType: 'sale' };
   if (/^(purchase|p)$/i.test(t)) return { type: 'set_type', billType: 'purchase' };
 
@@ -335,7 +338,23 @@ const HELP_TEXT = [
   '• *2X* – skip line 2',
   '• *PENDING* – show lines still waiting',
   '• *UNDO* – reverse your last bill (within 24 h)',
+  '• *CHEMIST* / *STOCK* / *BILLING* – open the app',
 ].join('\n');
+
+const APP_URL = 'https://sridhar-2222.github.io/Medical-Store-Final-Complete/app/';
+const APP_LINKS = {
+  chemist: { label: '💊 Bharose Pharma', open: '' },
+  stock: { label: '📦 Stock', open: 'stock' },
+  billing: { label: '🧾 Billing', open: 'billing' },
+};
+
+/** Reply for CHEMIST / STOCK / BILLING: one direct link into the app. */
+function linkText(target, baseUrl = APP_URL) {
+  const link = APP_LINKS[target];
+  if (!link) return null;
+  const base = baseUrl.endsWith('/') ? baseUrl : baseUrl + '/';
+  return `*${link.label}*\n${base}${link.open ? '?open=' + link.open : ''}`;
+}
 
 function qtyText(line, sku) {
   if (line.units !== null && line.units !== undefined) return `${line.units} ${unitLabel(sku || { dosage_form: line.dosage_form })}`;
@@ -418,6 +437,8 @@ module.exports = {
   DOSAGE_FORMS,
   PENDING_STATUSES,
   HELP_TEXT,
+  APP_URL,
+  linkText,
   sanitizeBill,
   sanitizeLine,
   parseExpiry,

@@ -42,6 +42,10 @@ USING IT ON WHATSAPP
     PENDING        show what is still waiting
     UNDO           reverse your last bill (within 24 hours)
     HELP           show commands
+    CHEMIST        link to the Bharose Pharma app
+    STOCK          link straight to the stock screen
+    BILLING        link straight to the billing screen
+  (Telugu also works: కెమిస్ట్ / స్టాక్ / బిల్లింగ్. Set APP_URL to change the link base.)
 - The same photo sent twice is ignored (no double stock).
 
 STOCK RULES
