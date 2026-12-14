@@ -14,6 +14,7 @@ const server = http.createServer((req, res) => {
 
 // ---- in-memory fake Supabase ----
 const users = {}; const businesses = []; const members = []; const helpdesk = new Set();
+const botCodes = {}; const magicTokens = {};
 let current = null; let offline = false; let smsOn = false; const otps = {};
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const session = (u) => (u.phone ? { access_token: `${b64({alg:'HS256'})}.${b64({ sub: u.id, exp: Math.floor(Date.now()/1000)+3600, role:'authenticated', email: u.email })}.sig`, token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now()/1000)+3600, refresh_token: 'r-' + u.id, user: { id: u.id, phone: u.phone, aud: 'authenticated', role: 'authenticated' } } : { access_token: `${b64({alg:'HS256'})}.${b64({ sub: u.id, exp: Math.floor(Date.now()/1000)+3600, role:'authenticated', email:u.email })}.sig`, token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now()/1000)+3600, refresh_token: 'r-' + u.id, user: { id: u.id, email: u.email, aud: 'authenticated', role: 'authenticated' } });
@@ -56,6 +57,8 @@ async function handle(route) {
   if (p === '/auth/v1/signup') { if (users[body.email]) return json(422, { msg: 'User already registered', error_code: 'user_already_exists' }); const nu = { id: uuid(), email: body.email, password: body.password }; users[body.email] = nu; return json(200, session(nu)); }
   if (p === '/auth/v1/token') { const x = users[body.email]; if (!x || x.password !== body.password) return json(400, { error: 'invalid_grant', error_description: 'Invalid login credentials', error_code: 'invalid_credentials', msg: 'Invalid login credentials' }); return json(200, session(x)); }
   if (p === '/auth/v1/otp') { if (!smsOn) return json(400, { code: 400, error_code: 'sms_send_failed', msg: 'Unsupported phone provider' }); otps[body.phone] = '123456'; return json(200, {}); }
+  if (p === '/auth/v1/verify' && body && body.token_hash) { const em = magicTokens[body.token_hash]; delete magicTokens[body.token_hash]; if (!em || body.type !== 'magiclink') return json(403, { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' }); return json(200, session(users[em])); }
+  if (p === '/functions/v1/redeem-signin') { const c = botCodes[body && body.code]; if (!c || c.used) return json(400, { error: 'expired' }); c.used = true; const th = 'th-' + uuid(); magicTokens[th] = c.email; return json(200, { token_hash: th, open: c.open }); }
   if (p === '/auth/v1/verify') { if (otps[body.phone] !== body.token) return json(403, { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' }); const key = 'ph' + body.phone + '@phone.local'; if (!users[key]) users[key] = { id: uuid(), email: key, phone: body.phone.slice(1) }; return json(200, session(users[key])); }
   if (p === '/auth/v1/user') return u ? json(200, { id: u.id, email: u.email, aud: 'authenticated', role: 'authenticated' }) : json(401, { msg: 'no' });
   if (p === '/auth/v1/logout') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
@@ -748,6 +751,28 @@ const errorsRef = [];
   if (await page.evaluate(() => localStorage.getItem('bharoseOpen'))) throw new Error('destination not cleared after use');
   step('signed out: ?open=billing survives reload + sign-in and lands on billing');
   await page.click('[data-back]'); await page.waitForSelector('[data-nav=more]');
+
+  // ---- WhatsApp bot button with a one-time sign-in code (#bh=) ----
+  { const code1 = 'c1' + 'A'.repeat(41); const code2 = 'c2' + 'B'.repeat(41);
+    botCodes[code1] = { email: 'owner@test.local', open: 'stock' }; botCodes[code2] = { email: 'owner@test.local', open: null };
+    await page.click('#logoutBtn'); await page.waitForSelector('#otpForm');
+    await page.goto(`http://localhost:8765/app/index.html?open=stock#bh=${code1}`);
+    await page.waitForSelector('[data-open], #stockList'); if (!(await page.$('#stockList'))) await page.click('[data-open]');
+    await page.waitForSelector('#stockList');
+    if (!botCodes[code1].used) throw new Error('code not used');
+    if ((await page.evaluate(() => location.href)).includes('bh=')) throw new Error('code left in the address');
+    await page.click('#logoutBtn'); await page.waitForSelector('#otpForm');
+    await page.goto(`http://localhost:8765/app/index.html?open=stock#bh=${code1}`); await page.waitForSelector('#otpForm');
+    if (!(await page.textContent('body')).includes('Button expired')) throw new Error('used code should say expired');
+    await page.goto(`http://localhost:8765/app/index.html#bh=${'x'.repeat(10)}`); await page.waitForSelector('#otpForm');
+    // Android app: the button opens on the page already showing, only the #code changes.
+    await page.evaluate((c) => { location.hash = 'bh=' + c; }, code2);
+    // The expired button's page (stock) was kept through sign-in, so it opens now.
+    await page.waitForSelector('#stockList', { timeout: 8000 }).catch(async () => { throw new Error('hash sign-in: ' + await page.evaluate(() => location.href + ' | ' + document.querySelector('#app').innerText.slice(0, 200))); });
+    await page.click('[data-back]'); await page.waitForSelector('[data-nav=more]');
+    if (!botCodes[code2].used) throw new Error('hash code not used');
+    step('WhatsApp button code: signs in with no password → stock list; code removed from the address; used code → "Button expired" and the page is kept for sign-in; Android same-page open works');
+  }
 
   // ---- Android app: photo search on the bill screen (native reader simulated) ----
   { const ap = await ctx.newPage(); ap.on('pageerror', (e) => errors.push('pageerror(app): ' + e.message)); await ap.route('https://xeedfxkxecegmkxuqpti.supabase.co/**', handle);
