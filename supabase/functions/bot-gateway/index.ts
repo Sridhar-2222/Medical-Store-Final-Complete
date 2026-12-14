@@ -14,6 +14,8 @@
 //
 // POST  body field "key": the secret's value exactly as stored (not trimmed; it may hold
 //       line breaks, which is why it goes in the body, not a header).
+//   "phone" may be 10 digits, 919848022338 (WhatsApp's form) or +91 98480 22338; all read
+//   as 9848022338, and urls carry only those 10 digits.
 //   { "key": "…", "action": "who",       "phone": "9848022338" }   -> { "roles": ["chemist"] }
 //   { "key": "…", "action": "open-link", "phone": "9848022338", "open": "stock" }
 //        -> { "url": "https://…/app/?open=stock#bh=<code>", "signed_in": true,  "expires_in": 600 }
