@@ -14,7 +14,7 @@ const HUB_TEXT = {
     todayIn: 'ఈ రోజు వచ్చింది', todayOut: 'ఈ రోజు ఖర్చు', custOwe: 'కస్టమర్ల నుండి రావాలి', distOwe: 'డిస్ట్రిబ్యూటర్లకు ఇవ్వాలి',
     stockValue: 'స్టాక్ విలువ', batchCount: 'బ్యాచ్‌లు',
     sh_open: 'ఆర్డర్ చేయాలి', sh_ordered: 'ఆర్డర్ పంపాను', sh_received: 'వచ్చింది', sh_add: '+ మందు చేర్చండి', sh_fromLow: '+ తక్కువ స్టాక్',
-    sh_send: 'WhatsApp లో ఆర్డర్ పంపండి', sh_got: 'వచ్చింది ✓', sh_tell: '💬 పేషెంట్‌కు చెప్పండి', sh_told: '✓ చెప్పాం', sh_asked: 'అడిగారు', sh_arrived: 'వచ్చింది', ss_low: 'తక్కువ', ss_customer: 'కస్టమర్', qtyShort: 'సంఖ్య',
+    sh_send: 'WhatsApp లో ఆర్డర్ పంపండి', sh_got: 'వచ్చింది ✓', sh_tell: '💬 పేషెంట్‌కు చెప్పండి', lastBuy: 'చివరిగా', sh_told: '✓ చెప్పాం', sh_asked: 'అడిగారు', sh_arrived: 'వచ్చింది', ss_low: 'తక్కువ', ss_customer: 'కస్టమర్', qtyShort: 'సంఖ్య',
     customer: 'కస్టమర్', distributor: 'డిస్ట్రిబ్యూటర్', chooseDist: 'డిస్ట్రిబ్యూటర్ ఎంచుకోండి', nothing: '—',
     openingCash: 'తెరిచిన క్యాష్', cashSales: 'క్యాష్ అమ్మకాలు', upiCard: 'UPI / కార్డ్', creditSales: 'అప్పు అమ్మకాలు', collected: 'బాకీ వసూలు',
     spent: 'ఖర్చులు', distPaid: 'డిస్ట్రిబ్యూటర్ చెల్లింపు', drawer: 'డ్రాయర్‌లో ఉండాల్సిన క్యాష్', counted: 'లెక్కించిన క్యాష్', difference: 'తేడా', dayClose: 'రోజు ముగించండి',
@@ -35,7 +35,7 @@ const HUB_TEXT = {
     todayIn: 'In today', todayOut: 'Out today', custOwe: 'Customers owe', distOwe: 'Owed to distributors',
     stockValue: 'Stock value', batchCount: 'Batches',
     sh_open: 'To order', sh_ordered: 'Ordered', sh_received: 'Received', sh_add: '+ Add medicine', sh_fromLow: '+ Low stock',
-    sh_send: 'Send order on WhatsApp', sh_got: 'Received ✓', sh_tell: '💬 Tell patient', sh_told: '✓ Told', sh_asked: 'asked', sh_arrived: 'arrived', ss_low: 'Low', ss_customer: 'Customer', qtyShort: 'Qty',
+    sh_send: 'Send order on WhatsApp', sh_got: 'Received ✓', sh_tell: '💬 Tell patient', lastBuy: 'Last bought', sh_told: '✓ Told', sh_asked: 'asked', sh_arrived: 'arrived', ss_low: 'Low', ss_customer: 'Customer', qtyShort: 'Qty',
     customer: 'Customer', distributor: 'Distributor', chooseDist: 'Choose distributor', nothing: '—',
     openingCash: 'Opening cash', cashSales: 'Cash sales', upiCard: 'UPI / card', creditSales: 'Credit sales', collected: 'Dues collected',
     spent: 'Expenses', distPaid: 'Distributor paid', drawer: 'Cash in drawer', counted: 'Counted cash', difference: 'Difference', dayClose: 'Close day',
@@ -411,7 +411,9 @@ async function renderShortage() {
   { const w = all.filter(shortWaiting).length; setText('shc_received', w ? `🔔${w}` : ''); }
   const rows = all.filter((x) => x.status === st.tab);
   const D = dists.data || [];
-  el.innerHTML = rows.map((r) => `<div class="li"><div>${esc(r.name)}${r.source !== 'manual' ? `<span class="chip">${esc(t('ss_' + r.source))}</span>` : ''}<small>${esc([r.customer_name, r.customer_phone, D.find((d) => d.id === r.distributor_id)?.name].filter(Boolean).join(' · '))}</small></div>
+  const last = st.tab === 'received' ? {} : await lastPurchases(ctx.b.id, rows.map((r) => r.sku_id));
+  if (!document.getElementById('shList')) return;
+  el.innerHTML = rows.map((r) => `<div class="li"><div>${esc(r.name)}${r.source !== 'manual' ? `<span class="chip">${esc(t('ss_' + r.source))}</span>` : ''}<small>${esc([r.customer_name, r.customer_phone, D.find((d) => d.id === r.distributor_id)?.name].filter(Boolean).join(' · '))}</small>${last[r.sku_id] ? `<small class="muted" data-last>${esc(lastBuyText(last[r.sku_id]))}</small>` : ''}</div>
       <div class="row" style="flex:0 0 auto;align-items:center"><b>${r.qty}</b>
       ${st.tab === 'ordered' ? `<button type="button" class="linkbtn" data-got="${esc(r.id)}">${esc(t('sh_got'))}</button>` : ''}
       ${st.tab === 'received' && r.customer_phone ? (r.notified_at ? `<span class="in">${esc(t('sh_told'))}</span>` : `<button type="button" class="btn" data-tell="${esc(r.id)}">${esc(t('sh_tell'))}</button>`) : ''}
@@ -473,6 +475,35 @@ async function stockArrived(bizId, skuIds) {
 function arrivedFlash(waiting) {
   if (!waiting.length) return '';
   return ` · 🔔 ${waiting.map((r) => `${r.customer_name || r.customer_phone} ${t('sh_asked')}: ${r.name}`).join(', ')}`;
+}
+
+// ---------------------------------------------------------------------------
+// Purchase history (purchase_lines): one row per medicine per stock-in.
+// ---------------------------------------------------------------------------
+async function recordPurchases(bizId, rows) {
+  if (!rows.length) return;
+  const { error } = await db.from('purchase_lines').insert(rows.map((r) => ({ business_id: bizId, ...r })));
+  if (error) console.warn('purchase_lines', error); // history only: never blocks the stock-in
+}
+// Newest purchase per medicine: { sku_id: row }.
+async function lastPurchases(bizId, skuIds) {
+  const ids = [...new Set(skuIds.filter(Boolean))];
+  if (!ids.length) return {};
+  const { data } = await db.from('purchase_lines').select('sku_id,distributor_name,rate_paise,invoice_date,created_at,distributor:distributors(name)')
+    .eq('business_id', bizId).in('sku_id', ids).order('created_at', { ascending: false }).limit(Math.min(500, ids.length * 5));
+  const out = {};
+  for (const r of data || []) if (!out[r.sku_id]) out[r.sku_id] = r;
+  return out;
+}
+function lastBuyText(r) {
+  if (!r) return '';
+  const who = (r.distributor && r.distributor.name) || r.distributor_name || '';
+  return `🕘 ${t('lastBuy')}: ${[who, r.rate_paise != null ? rupees(r.rate_paise) : '', dateIST(r.invoice_date || r.created_at)].filter(Boolean).join(' · ')}`;
+}
+// Find the shop's distributor by name (case-insensitive), or null.
+function distributorByName(list, name) {
+  const n = String(name || '').trim().toLowerCase();
+  return n ? (list || []).find((d) => d.name.trim().toLowerCase() === n) || null : null;
 }
 
 function openShortageAdd(ctx) {
