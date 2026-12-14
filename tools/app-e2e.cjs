@@ -24,6 +24,7 @@ const R = require(ROOT + '/lib/registration.js');
 const catalog = [
   { id: 'sku-dolo', brand_name: 'Dolo 650', salt_composition: 'Paracetamol 650mg', dosage_form: 'Tab', pack_size: 15, pack_label: '15 Tab', mrp: 30.91, schedule: 'none', category: 'branded', gst_rate: 5, hsn: null, verified: true },
   { id: 'sku-zifi', brand_name: 'Zifi 200', salt_composition: 'Cefixime 200mg', dosage_form: 'Tab', pack_size: 10, pack_label: '10 Tab', mrp: 109.5, schedule: 'H1', category: 'branded', gst_rate: 5, hsn: null, verified: true },
+  { id: 'sku-azee', brand_name: 'Azee 500', salt_composition: 'Azithromycin 500mg', dosage_form: 'Tab', pack_size: 3, pack_label: '3 Tab', mrp: 71.5, schedule: 'H', category: 'Rx', gst_rate: 12, hsn: '3004', verified: true },
 ];
 const stock = []; const bills = []; const registerRows = []; const customers = [];
 const shopPhotos = []; const objects = {}; const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
@@ -145,7 +146,7 @@ async function handle(route) {
   const noContent = () => route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
   const table = (list, check, defaults = {}) => {
     if (req.method() === 'POST') { let last = null; for (const r of [].concat(body)) { const e = check && check(r); if (e) return json(400, { message: e, code: '23514' }); last = { id: uuid(), created_at: new Date().toISOString(), ...defaults, ...r }; list.push(last); } return json(201, (req.headers()['accept'] || '').includes('vnd.pgrst.object') ? last : null); }
-    if (req.method() === 'PATCH') { for (const r of filterRows(list, url.searchParams)) Object.assign(r, body); return noContent(); }
+    if (req.method() === 'PATCH') { const hit = filterRows(list, url.searchParams); for (const r of hit) Object.assign(r, body); return (req.headers()['prefer'] || '').includes('return=representation') ? json(200, hit) : noContent(); }
     if (req.method() === 'DELETE') { for (const r of filterRows(list, url.searchParams)) list.splice(list.indexOf(r), 1); return noContent(); }
     return json(200, filterRows(list, url.searchParams));
   };
@@ -684,6 +685,31 @@ const errorsRef = [];
     await page.click('[data-back=photo]'); await page.waitForSelector('#pbCheck');
     step('same PDF again → "already received", no second upload or AI read; one new PDF → straight to the bill check');
     await page.click('[data-back]'); await page.waitForSelector('#phList'); await page.click('[data-back]');
+  }
+
+  // ---- Patient asked, not in stock → reminder when the stock arrives ----
+  { const openDirect = async (name, sel) => { await page.goto('http://localhost:8765/app/index.html?open=' + name); await page.waitForSelector('[data-open], ' + sel); if (!(await page.$(sel))) await page.click('[data-open]'); await page.waitForSelector(sel); };
+    await openDirect('billing', '#cTier');
+    await page.fill('#skuSearch', 'Azee'); await page.click('.result[data-id=sku-azee]'); await page.waitForSelector('#pkAsk');
+    await page.click('#pkAsk summary'); await page.fill('#akPhone', '12345'); await page.click('#akSave'); await page.waitForFunction(() => document.querySelector('#akErr').textContent.length > 0);
+    await page.fill('#akName', 'Sita Devi'); await page.fill('#akPhone', '90000 00077'); await page.click('#akSave'); await page.waitForSelector('#picker .notice.good');
+    const ask = shortage.find((x) => x.sku_id === 'sku-azee');
+    if (!ask || ask.source !== 'customer' || ask.customer_phone !== '9000000077' || ask.status !== 'open') throw new Error('ask not saved ' + JSON.stringify(ask));
+    step('bill screen: Azee 500 not in stock → "🔔 Patient asked" → Sita Devi saved to the shortage book (bad number refused)');
+    await openDirect('stockin', '#skuSearch');
+    await page.fill('#skuSearch', 'Azee'); await page.click('.result[data-id=sku-azee]');
+    await page.fill('#sBatch', 'AZ1'); await page.fill('#sExp', '10/28'); await page.fill('#sPacks', '4'); await page.fill('#sFree', '0');
+    await page.click('#stockForm button[type=submit]'); await page.waitForSelector('.notice.good');
+    if (!(await page.textContent('.notice.good')).includes('Sita Devi') || ask.status !== 'received') throw new Error('arrival not flagged ' + await page.textContent('.notice.good') + ' ' + ask.status);
+    step('stock in Azee 500 → shortage line received, "🔔 Sita Devi asked" shown');
+    await openDirect('shortage', '[data-stab]'); await page.click('[data-stab=received]'); await page.waitForSelector('[data-tell]');
+    await page.evaluate(() => { window.__opened = []; window.open = (u) => { window.__opened.push(u); return null; }; });
+    if ((await page.$$('[data-tell]')).length !== 2) throw new Error('expected Ravi (Zifi) and Sita (Azee) waiting');
+    await page.click(`[data-tell="${ask.id}"]`); await page.waitForFunction((id) => !document.querySelector(`[data-tell="${id}"]`), ask.id);
+    const url = (await page.evaluate(() => window.__opened[0])) || '';
+    if (!url.startsWith('https://wa.me/919000000077') || !decodeURIComponent(url).includes('Azee 500') || !ask.notified_at) throw new Error('tell patient ' + url + ' ' + ask.notified_at);
+    step('shortage book → 2 patients waiting → "💬 Tell patient" → WhatsApp to Sita Devi with the medicine name; marked told');
+    await page.click('[data-back]'); await page.waitForSelector('[data-nav=more]');
   }
 
   // ---- Direct links (WhatsApp / chatbot / Android App Links) ----

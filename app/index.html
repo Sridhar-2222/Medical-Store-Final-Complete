@@ -713,7 +713,7 @@ async function renderBusiness() {
   else if (b.status === 'suspended') blocked = `<div class="notice error">${esc(t('suspendedMsg'))} ${esc(b.status_reason || '-')}</div>`;
   // Home = only the job buttons, one name each (in the chosen language).
   const L = (te, en) => (lang === 'te' ? te : en);
-  const tile = (go, icon, te, en, cls = '') => `<button class="tile ${cls}" type="button" data-go="${go}"><span class="ti" aria-hidden="true">${icon}</span><b>${L(te, en)}</b>${go === 'alerts' ? '<span class="cnt" id="alertCount"></span>' : go === 'sorders' ? '<span class="cnt" id="orderCount"></span>' : ''}</button>`;
+  const tile = (go, icon, te, en, cls = '') => `<button class="tile ${cls}" type="button" data-go="${go}"><span class="ti" aria-hidden="true">${icon}</span><b>${L(te, en)}</b>${go === 'alerts' ? '<span class="cnt" id="alertCount"></span>' : go === 'sorders' ? '<span class="cnt" id="orderCount"></span>' : go === 'shortage' ? '<span class="cnt" id="shortCount"></span>' : ''}</button>`;
   const tiles = blocked ? '' : `
     <div class="tiles">
       ${stockMode ? '' : tile('sales', '🧾', 'అమ్మకాల బిల్లులు', 'Sales bills', 'primary')}
@@ -742,6 +742,7 @@ async function renderBusiness() {
     state.view = el.dataset.go;
     render();
   }));
+  db.from('shortage_items').select('id', { count: 'exact', head: true }).eq('business_id', b.id).eq('status', 'received').not('customer_phone', 'is', null).is('notified_at', null).then(({ count }) => { const el = document.getElementById('shortCount'); if (el && count) { el.textContent = '🔔' + count; state.short = { tab: 'received' }; } });
   db.from('circle_orders').select('id', { count: 'exact', head: true }).eq('business_id', b.id).eq('status', 'new').then(({ count }) => { const el = document.getElementById('orderCount'); if (el && count) el.textContent = count; });
   if (canBill(b)) {
     const { data, error } = await db.rpc('business_alerts', { p_business: b.id });
