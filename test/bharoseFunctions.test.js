@@ -132,3 +132,19 @@ test('waitingPatients count only', async () => {
   const db = fakeDb(() => ({ count: 4 }));
   assert.equal((await Fn.call('waitingPatients', { db, bizId: 'b1' }, { countOnly: true })).data, 4);
 });
+
+test('distributor stock functions are scoped to the shop passed in', async () => {
+  const db = fakeDb(() => ({ data: [] }));
+  const env = { db, bizId: 'd1' };
+  await Fn.call('chemistDistributorStock', { db, bizId: 'c9' });
+  await Fn.call('distributorGrants', env);
+  await Fn.call('publishDistributorStock', env, { asOf: '2026-12-14', items: [{ name: 'Dolo', sku_key: 'dolo' }] });
+  await Fn.call('grantChemist', env, { code: 'srisri' });
+  await Fn.call('revokeChemist', env, { chemistId: 'c9' });
+  const rpcs = db.log.filter((q) => q.rpc);
+  assert.deepEqual(rpcs.map((q) => q.rpc), ['chemist_distributor_stock', 'distributor_grants_list', 'distributor_publish', 'distributor_grant', 'distributor_revoke']);
+  assert.equal(rpcs[0].args.p_chemist, 'c9');
+  for (const q of rpcs.slice(1)) assert.equal(q.args.p_distributor, 'd1');
+  assert.equal(Fn.get('publishDistributorStock').confirm, true);
+  assert.match((await Fn.call('publishDistributorStock', env, { asOf: '2026-12-14', items: 'x' })).error.message, /must be array/);
+});

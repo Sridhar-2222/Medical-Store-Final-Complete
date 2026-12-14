@@ -50,6 +50,9 @@ Read this first when continuing in a new session. Also read `docs/feature-regist
    billing software.
    - Includes the distributor "ask to show stock" request (moved here from "Later").
    - The list must show its date ("stock as of …"). It is never presented as live stock.
+   - **Status:** built and tested on branch `claude/prescription-sku-extraction-m9h5d8`; not merged, not deployed.
+     Needs owner approval before the SQL (`supabase-bharose-distributor-stock.sql`) is applied to the live database and before merge/deploy.
+     Files: `lib/distributorStock.js` (parse Excel/CSV, duplicates, availability, freshness), `app/distributor.js` (chemist list + distributor upload/share), `app/vendor/xlsx.mini.min.js` (SheetJS, Apache-2.0), `lib/bharoseFunctions.js` (5 actions).
    - Only the distributor's own data, sent by them. No copying from other apps (e.g. ValueMedi).
 5. **Workspaces, step 3** (this app):
    - a per-shop setting: Full app / Shortage book only / Patients only;

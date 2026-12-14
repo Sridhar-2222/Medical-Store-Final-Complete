@@ -121,6 +121,7 @@ async function renderStockHub() {
     ${hrow('stock', '💊', 'r_shopStock')}
     ${canBill(ctx.b) ? hrow('newmed', '➕', 'r_newMed') : ''}
     ${hrow('purchase', '🚚', 'h_purchase')}
+    ${ctx.b.business_type === 'distributor' ? hrow('distshare', '📤', 'h_distShare') : hrow('distmine', '🚚', 'h_distStock')}
     ${hrow('shortage', '📝', 'h_shortage')}
     ${hrow('alerts', '🔔', 'h_alerts')}
     ${navBar('stockhub')}`;
