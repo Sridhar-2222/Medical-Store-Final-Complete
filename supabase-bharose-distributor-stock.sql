@@ -157,7 +157,10 @@ begin
   from public.businesses b
   where b.business_type = 'pharmacy'
     and b.status in ('approved', 'trial')
-    and ((b.circle_code is not null and b.circle_code = key) or (length(digits) = 10 and b.phone = digits))
+    -- circle_code comes from supabase-bharose-shop-code.sql, which may not be applied yet;
+    -- reading it through jsonb keeps this working (by mobile number) without that column.
+    and (((to_jsonb(b)->>'circle_code') is not null and (to_jsonb(b)->>'circle_code') = key)
+         or (length(digits) = 10 and b.phone = digits))
   limit 1;
   if cid is null then
     raise exception 'No active chemist with this shop code or mobile number' using errcode = 'P0002';
