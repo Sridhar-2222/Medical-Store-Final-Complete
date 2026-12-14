@@ -34,11 +34,24 @@ public class MainActivity extends BridgeActivity {
         ViewCompat.requestApplyInsets(holder);
 
         BharoseNativePlugin.keepShared(this, getIntent());
+        openLink(getIntent());
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         BharoseNativePlugin.keepShared(this, intent);
+        openLink(intent);
+    }
+
+    // A link to this app's own web address opens that screen inside the app.
+    // Anything else is refused here, so one Bharose app never opens another app's pages.
+    private void openLink(Intent intent) {
+        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction()) || intent.getData() == null) return;
+        String url = intent.getData().toString();
+        String home = getBridge().getConfig().getServerUrl();
+        if (home == null || !url.startsWith(home)) return;
+        intent.setAction(null);
+        getBridge().getWebView().post(() -> getBridge().getWebView().loadUrl(url));
     }
 }

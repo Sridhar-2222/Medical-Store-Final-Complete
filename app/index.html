@@ -685,7 +685,7 @@ function renderHome() {
     ${state.memberships.map((m) => businessCard(m, true)).join('')}
     <button class="btn secondary" type="button" id="addBtn">${esc(t('addBusiness'))}</button>`;
   app.querySelectorAll('[data-open]').forEach((el) => {
-    const open = () => { state.selected = el.dataset.open; state.view = 'business'; render(); };
+    const open = () => { state.selected = el.dataset.open; state.view = state.openView || 'business'; state.openView = null; render(); };
     el.addEventListener('click', open);
     el.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
   });
@@ -902,6 +902,10 @@ async function onSession(session) {
     await claimCircles().catch(() => {});
     await loadCircles().catch(() => {});
     if (state.joinId) state.view = 'cjoin';
+    else if (state.openView) {
+      if (!state.selected && state.memberships.length === 1) state.selected = state.memberships[0].business.id;
+      if (state.selected) { state.view = state.openView; state.openView = null; }
+    }
     flushPendingBills();
   } catch (err) {
     state.flash = { kind: 'error', text: friendlyError(err) };
@@ -913,7 +917,11 @@ async function onSession(session) {
 applyStaticText();
 app.innerHTML = `<p class="muted">${esc(t('loading'))}</p>`;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-{ const j = new URLSearchParams(location.search).get('join'); if (j && /^[0-9a-f-]{36}$/i.test(j)) state.joinId = j; }
+{ const q = new URLSearchParams(location.search); const j = q.get('join'); if (j && /^[0-9a-f-]{36}$/i.test(j)) state.joinId = j;
+  // Direct links from WhatsApp / the chatbot: ?open=billing etc. Only these names are accepted.
+  const OPEN = { billing: 'bill', sales: 'sales', purchase: 'purchase', stock: 'stock', stockin: 'stockin', alerts: 'alerts', shortage: 'shortage', accounts: 'accounts', patients: 'patients', photos: 'photos', summary: 'summary', circle: 'scircle', orders: 'sorders' };
+  const o = q.get('open'); if (o && OPEN[o]) state.openView = OPEN[o];
+  if (o || j) history.replaceState(null, '', location.pathname); }
 (new URLSearchParams(location.search).has('shared') ? takeSharedFiles().catch(() => []) : Promise.resolve([])).then(async (files) => {
   if (!files.length && BharoseNative.isApp) files = await BharoseNative.takeShared();
   if (files.length) { state.inbox = files; history.replaceState(null, '', location.pathname); }

@@ -28,8 +28,11 @@ android {
     flavorDimensions = ['app']
     productFlavors {
         bharoseApps.each { a ->
+            def u = new URI(a.url)
             create(a.flavor) {
                 dimension 'app'
+                // Links on this app's own web address open in this app (verified App Links).
+                manifestPlaceholders = [webHost: u.host, webPath: u.path]
                 applicationId a.id
                 versionCode a.versionCode
                 versionName a.versionName
