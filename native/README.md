@@ -16,6 +16,20 @@ native shell that adds phone features the browser can't give.
 Web side: `app/native.js` exposes `BharoseNative.isApp`, `takeShared()`, `onShared()`,
 `readText(blob)`, `scanBarcode()`. In a normal browser they do nothing.
 
+## Links from WhatsApp and the chatbot (App Links)
+- Each app opens links to its own web address (`url` in apps.json). Verified by
+  `https://<host>/.well-known/assetlinks.json` listing the app id and the signing fingerprint.
+  For GitHub Pages apps that file is in the repo `sridhar-2222.github.io`; a Lovable app needs it in
+  its own `public/.well-known/`.
+- App installed → the link opens inside the app at that screen. Not installed → the same link opens the web app.
+- Direct screens: add `?open=` to the link — `billing`, `sales`, `purchase`, `stock`, `stockin`, `alerts`,
+  `shortage`, `accounts`, `patients`, `photos`, `summary`, `circle`, `orders`. Unknown names go home.
+  Example: `https://sridhar-2222.github.io/Medical-Store-Final-Complete/app/?open=billing`
+- A link to another app's address is refused by this app (no wrong-app routing).
+- Login is kept (the session stays in the app's storage). Phone Back: the screen's ← first, then Home,
+  then the app goes to the background.
+- Test builds use a temporary key, so links are only verified on signed builds.
+
 ## The list of apps: `native/apps.json`
 | Field | Meaning |
 |---|---|

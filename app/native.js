@@ -34,6 +34,20 @@ const BharoseNative = (() => {
     const r = await s.scan();
     return r && r.barcodes && r.barcodes[0] ? r.barcodes[0].rawValue : null;
   }
+  // Phone Back button: the screen's own ← first, then Home, then leave the app in the background.
+  function wireBack() {
+    const a = plug('App'); if (!a) return;
+    a.addListener('backButton', () => {
+      const back = document.querySelector('[data-back]');
+      if (back) { back.click(); return; }
+      if (typeof state !== 'undefined' && state.session && !['home', 'chome', 'start'].includes(state.view)) {
+        state.view = (state.memberships || []).length ? 'home' : ((state.circles || []).length ? 'chome' : 'start');
+        render(); return;
+      }
+      a.minimizeApp();
+    });
+  }
+  wireBack();
   return { isApp, takeShared, onShared, readText, scanBarcode };
 })();
 if (BharoseNative.isApp) document.documentElement.classList.add('native-app');

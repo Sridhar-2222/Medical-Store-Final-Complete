@@ -135,7 +135,7 @@ async function handle(route) {
     if (req.method() === 'HEAD' || req.headers()['prefer']?.includes('count')) return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-range': '*/14', 'access-control-expose-headers': 'content-range' }, contentType: 'application/json', body: '[]' });
     let rows = filterRows(stock, url.searchParams);
     if ((url.searchParams.get('select') || '').includes('sku:')) rows = rows.map((r) => ({ ...r, sku: catalog.find((c) => c.id === r.sku_id) }));
-    return json(200, rows.sort((a, b) => a.expiry.localeCompare(b.expiry)));
+    return json(200, rows.sort((a, b) => (a.expiry || '9999').localeCompare(b.expiry || '9999')));
   }
   if (p === '/rest/v1/rpc/search_medicine_sku') return json(200, catalog.filter((c) => c.brand_name.toLowerCase().includes(body.search_text.toLowerCase())).map((c) => ({ sku_id: c.id, brand_name: c.brand_name })));
   if (p === '/rest/v1/medicine_master') { const rows = filterRows(catalog, url.searchParams); return json(200, (req.headers()['accept'] || '').includes('vnd.pgrst.object') ? rows[0] : rows); }
@@ -656,6 +656,16 @@ const errorsRef = [];
     await page.click('[data-back=ddues]'); await page.waitForSelector('#ddList');
     step('distributors page: "📖 AI తో బిల్లు ఎక్కించండి" opens purchase bill upload; back returns');
   }
+
+  // ---- Direct links (WhatsApp / chatbot / Android App Links) ----
+  await page.goto('http://localhost:8765/app/index.html?open=stock');
+  await page.waitForSelector('#stockList, [data-open]'); if (!(await page.$('#stockList'))) await page.click('[data-open]');
+  await page.waitForSelector('#stockList');
+  if ((await page.evaluate(() => location.search)) !== '') throw new Error('open= left in address');
+  await page.goto('http://localhost:8765/app/index.html?open=nonsense');
+  await page.waitForSelector('[data-nav=more], [data-open]'); if (await page.$('[data-open]')) { await page.click('[data-open]'); await page.waitForSelector('[data-nav=more]'); }
+  if (await page.$('#stockList')) throw new Error('unknown open= should go home');
+  step('direct link ?open=stock lands on the stock list; unknown names go home');
 
   // ---- Customer circle ----
   await ctx.grantPermissions(['geolocation'], { origin: 'http://localhost:8765' }); await ctx.setGeolocation({ latitude: 17.385, longitude: 78.4867 });
