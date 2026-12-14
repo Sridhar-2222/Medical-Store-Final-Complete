@@ -223,7 +223,7 @@ const TEXT = {
   te: {
     tagline: 'మొబైల్ బిల్లింగ్ · పైలట్', footer: 'Bharose పైలట్ · సహాయం కోసం హెల్ప్ డెస్క్‌ను సంప్రదించండి', logout: 'లాగౌట్',
     signin: 'లాగిన్', signup: 'కొత్త ఖాతా', email: 'ఈమెయిల్', password: 'పాస్‌వర్డ్', passwordHint: 'కనీసం 8 అక్షరాలు',
-    doSignin: 'లాగిన్ అవ్వండి', doSignup: 'ఖాతా సృష్టించండి', checkEmail: 'మీ ఈమెయిల్‌కు నిర్ధారణ లింక్ పంపాం. అది నొక్కి, తర్వాత లాగిన్ అవ్వండి.',
+    doSignin: 'లాగిన్ అవ్వండి', doSignup: 'ఖాతా సృష్టించండి', botLinkOld: 'బటన్ గడువు ముగిసింది. WhatsApp లో మళ్లీ నొక్కండి.', checkEmail: 'మీ ఈమెయిల్‌కు నిర్ధారణ లింక్ పంపాం. అది నొక్కి, తర్వాత లాగిన్ అవ్వండి.',
     badLogin: 'ఈమెయిల్ లేదా పాస్‌వర్డ్ తప్పు.', shortPassword: 'పాస్‌వర్డ్ కనీసం 8 అక్షరాలు ఉండాలి.', badEmail: 'సరైన ఈమెయిల్ ఇవ్వండి.',
     loading: 'లోడ్ అవుతోంది…', registerTitle: 'మీ వ్యాపారాన్ని నమోదు చేయండి', registerNote: '100 రోజుల ఉచిత ట్రయల్ — నమోదు అయిన వెంటనే బిల్లింగ్ మొదలుపెట్టవచ్చు. GSTIN, Drug Licence ఇప్పుడు లేకపోతే తర్వాత చేర్చవచ్చు.',
     businessType: 'వ్యాపార రకం', tradeName: 'షాప్ పేరు', gstin: 'GSTIN', dl1: 'Drug Licence నంబర్ (20B / 20)', dl2: 'రెండో Drug Licence (21B / 21)', optional: '(ఐచ్ఛికం)',
@@ -248,7 +248,7 @@ const TEXT = {
   en: {
     tagline: 'Mobile billing · Pilot', footer: 'Bharose pilot · Contact the help desk for support', logout: 'Logout',
     signin: 'Sign in', signup: 'New account', email: 'Email', password: 'Password', passwordHint: 'At least 8 characters',
-    doSignin: 'Sign in', doSignup: 'Create account', checkEmail: 'We sent a confirmation link to your email. Open it, then sign in.',
+    doSignin: 'Sign in', doSignup: 'Create account', botLinkOld: 'Button expired. Tap it again in WhatsApp.', checkEmail: 'We sent a confirmation link to your email. Open it, then sign in.',
     badLogin: 'Wrong email or password.', shortPassword: 'Password must be at least 8 characters.', badEmail: 'Enter a valid email.',
     loading: 'Loading…', registerTitle: 'Register your business', registerNote: '100-day free trial — billing starts as soon as you register. No GSTIN or drug licence yet? Add them later.',
     businessType: 'Business type', tradeName: 'Shop name', gstin: 'GSTIN', dl1: 'Drug licence number (20B / 20)', dl2: 'Second drug licence (21B / 21)', optional: '(optional)',
@@ -924,6 +924,28 @@ async function onSession(session) {
 applyStaticText();
 app.innerHTML = `<p class="muted">${esc(t('loading'))}</p>`;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// One-time sign-in from a WhatsApp bot button (#bh=<code>, docs/bot-screens-standard.md §4).
+// Taken out of the address at once; the server uses it up on the first try.
+const BH_RE = /(?:^#|&)bh=([A-Za-z0-9_-]{40,60})/;
+let botCode = null;
+{ const m = BH_RE.exec(location.hash); if (m) { botCode = m[1]; history.replaceState(null, '', location.pathname + location.search); } }
+async function botSignIn(code) {
+  state.botSigning = true;
+  try {
+    const { data, error } = await db.functions.invoke('redeem-signin', { body: { code } });
+    if (error || !data || !data.token_hash) throw error || new Error('expired');
+    const v = await db.auth.verifyOtp({ token_hash: data.token_hash, type: 'magiclink' });
+    if (v.error) throw v.error;
+  } catch (_) {
+    state.flash = { kind: 'info', text: t('botLinkOld') };
+  } finally { state.botSigning = false; }
+}
+// The Android app opens a button on the page already showing: only the #code changes.
+window.addEventListener('hashchange', () => {
+  const m = BH_RE.exec(location.hash); if (!m) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  botSignIn(m[1]).then(() => db.auth.getSession()).then(({ data }) => onSession(data.session));
+});
 { const q = new URLSearchParams(location.search); const j = q.get('join'); if (j && /^[0-9a-f-]{36}$/i.test(j)) state.joinId = j;
   // Direct links from WhatsApp / the chatbot: ?open=billing etc. Only these names are accepted.
   const OPEN = { billing: 'bill', sales: 'sales', purchase: 'purchase', stock: 'stock', stockin: 'stockin', alerts: 'alerts', shortage: 'shortage', accounts: 'accounts', patients: 'patients', photos: 'photos', summary: 'summary', circle: 'scircle', orders: 'sorders' };
@@ -939,10 +961,12 @@ function openViewUsed() { state.openView = null; try { localStorage.removeItem('
 (new URLSearchParams(location.search).has('shared') ? takeSharedFiles().catch(() => []) : Promise.resolve([])).then(async (files) => {
   if (!files.length && BharoseNative.isApp) files = await BharoseNative.takeShared();
   if (files.length) { state.inbox = files; history.replaceState(null, '', location.pathname); }
+  if (botCode) await botSignIn(botCode);
   return db.auth.getSession();
 }).then(({ data }) => onSession(data.session));
 BharoseNative.onShared((files) => { if (!acceptDropped(files)) state.inbox = state.inbox.concat(files); });
 db.auth.onAuthStateChange((event, session) => {
+  if (state.botSigning) return; // botSignIn's caller shows the result
   if (event === 'SIGNED_IN' && state.session && session && state.session.user.id === session.user.id) { state.session = session; return; }
   if (event === 'TOKEN_REFRESHED') { state.session = session; return; }
   if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'INITIAL_SESSION') {

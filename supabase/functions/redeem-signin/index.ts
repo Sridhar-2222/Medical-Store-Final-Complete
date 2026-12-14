@@ -1,0 +1,56 @@
+// =====================================================================
+// supabase/functions/redeem-signin/index.ts
+//
+// The app hands in a one-time code from a WhatsApp bot button
+// (docs/bot-screens-standard.md §4) and gets a single-use login token back.
+// The code is used up here, whatever happens next: it never works twice.
+//
+// Secrets: SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY (automatic).
+// Deploy with verify_jwt = false: the person is not signed in yet.
+//
+// POST { "code": "<from #bh=>" }
+//   200 { "token_hash": "…", "open": "stock" | null }  -> app calls auth.verifyOtp({ token_hash, type: "magiclink" })
+//   400 { "error": "expired" }  unknown, used or older than 10 minutes (one answer for all three)
+// =====================================================================
+
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const cors: Record<string, string> = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Max-Age": "86400",
+};
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "content-type": "application/json" } });
+
+async function sha256(s: string): Promise<string> {
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
+  return Array.from(h, (x) => x.toString(16).padStart(2, "0")).join("");
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+  if (req.method !== "POST") return json(405, { error: "POST only" });
+  let code = "";
+  try { code = String((await req.json()).code ?? ""); } catch { /* empty */ }
+  if (!/^[A-Za-z0-9_-]{40,60}$/.test(code)) return json(400, { error: "expired" });
+
+  const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  try {
+    const used = await db.rpc("use_signin_code", { p_hash: await sha256(code) });
+    if (used.error) throw used.error;
+    const row = (used.data ?? [])[0];
+    if (!row) return json(400, { error: "expired" });
+
+    const u = await db.auth.admin.getUserById(row.user_id);
+    if (u.error || !u.data.user?.email) return json(400, { error: "expired" });
+    // A login token for this person only; nothing is emailed.
+    const link = await db.auth.admin.generateLink({ type: "magiclink", email: u.data.user.email });
+    if (link.error) throw link.error;
+    return json(200, { token_hash: link.data.properties.hashed_token, open: row.open_page ?? null });
+  } catch (e) {
+    console.error("redeem-signin", e);
+    return json(500, { error: "server error" });
+  }
+});

@@ -1,0 +1,25 @@
+{
+  "version": "5",
+  "specifiers": {
+    "jsr:@supabase/supabase-js@2": "2.120.0"
+  },
+  "jsr": {
+    "@supabase/supabase-js@2.120.0": {
+      "integrity": "1da3485958948434b3a8c2df417ce6ee5dbc0a79fd31bc78b5595a739dc48979"
+    }
+  },
+  "workspace": {
+    "packageJson": {
+      "dependencies": [
+        "npm:@supabase/supabase-js@^2.39.0",
+        "npm:@whiskeysockets/baileys@^6.7.8",
+        "npm:cors@^2.8.5",
+        "npm:dotenv@^16.3.1",
+        "npm:express@^4.18.2",
+        "npm:multer@^1.4.5-lts.1",
+        "npm:pino@^9.5.0",
+        "npm:qrcode-terminal@0.12"
+      ]
+    }
+  }
+}
