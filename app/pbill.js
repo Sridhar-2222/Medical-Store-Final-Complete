@@ -349,7 +349,8 @@ async function savePb(ctx, gstShop) {
   const keep = { ...ai, lines: ai.lines.map(({ sku, options, include, ...rest }) => rest) };
   await db.from('shop_photos').update({ ai_items: keep }).eq('id', pb.photoId);
   if (err.textContent) { btn.disabled = false; btn.textContent = t('saveAll'); return renderPbReview().then(() => { app.querySelector('#pbSaveErr').textContent = err.textContent; }); }
-  state.flash = { kind: 'good', text: `✓ ${done} ${t('savedLines')}${ai.booked ? ' · ' + t('toBook') + ' ✓' : ''}` };
+  const waiting = await stockArrived(ctx.b.id, todo.filter(({ l }) => l.saved).map(({ l }) => l.sku.id));
+  state.flash = { kind: 'good', text: `✓ ${done} ${t('savedLines')}${ai.booked ? ' · ' + t('toBook') + ' ✓' : ''}${arrivedFlash(waiting)}` };
   state.pb = null;
   state.view = state.pbBatch ? 'pbbatch' : 'photo';
   render();

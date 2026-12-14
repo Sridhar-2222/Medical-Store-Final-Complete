@@ -9,7 +9,7 @@ const BILL_TEXT = {
     tier_walk_in: 'సాధారణ', tier_regular: 'రెగ్యులర్', tier_chronic: 'దీర్ఘకాల వ్యాధి', tier_senior: 'వృద్ధులు', tier_special: 'ప్రత్యేక',
     searchMed: 'మందు పేరు వెతకండి', scanMed: 'ఫోటోతో వెతకండి', scanReading: 'చదువుతోంది…', scanNone: 'పేరు దొరకలేదు', searchHint: 'కనీసం 2 అక్షరాలు', inStock: 'స్టాక్:', noStock: 'స్టాక్ లేదు', notFound: 'దొరకలేదు.',
     addNewMed: '+ కొత్త మందు కేటలాగ్‌లో చేర్చండి', strip: 'స్ట్రిప్ / ప్యాక్', loose: 'విడిగా', qty: 'పరిమాణం', chooseBatch: 'బ్యాచ్ (ముందు expiry అయ్యేది ముందు)',
-    add: 'బిల్లులో చేర్చు', cancel: 'రద్దు', noBatches: 'ఈ మందుకు స్టాక్ లేదు. ముందు స్టాక్ ఎంటర్ చేయండి.', addStockNow: 'స్టాక్ ఎంటర్ చేయండి',
+    add: 'బిల్లులో చేర్చు', cancel: 'రద్దు', patientAsked: '🔔 పేషెంట్ అడిగారు', askName: 'పేరు', askPhone: 'ఫోన్', askSaved: 'షార్టేజ్ బుక్‌లో చేర్చాం · వచ్చాక గుర్తు చేస్తాం', noBatches: 'ఈ మందుకు స్టాక్ లేదు. ముందు స్టాక్ ఎంటర్ చేయండి.', addStockNow: 'స్టాక్ ఎంటర్ చేయండి',
     moreThanBatch: 'ఈ బ్యాచ్‌లో అంత స్టాక్ లేదు. ఉన్నది:', items: 'మందులు', noItems: 'ఇంకా మందులు చేర్చలేదు.', remove: 'తీసివేయి',
     disc: 'డిస్కౌంట్', auto: 'ఆటో', billDisc: 'మొత్తం బిల్లు డిస్కౌంట్', grossMrp: 'MRP మొత్తం', discount: 'డిస్కౌంట్', taxable: 'పన్ను విలువ',
     roundOff: 'రౌండ్ ఆఫ్', payable: 'చెల్లించాల్సింది', payment: 'చెల్లింపు', cash: 'నగదు', upi: 'UPI', card: 'కార్డ్', credit: 'అప్పు', split: 'విభజన',
@@ -33,7 +33,7 @@ const BILL_TEXT = {
     tier_walk_in: 'Walk-in', tier_regular: 'Regular', tier_chronic: 'Chronic', tier_senior: 'Senior citizen', tier_special: 'Special',
     searchMed: 'Search medicine', scanMed: 'Search by photo', scanReading: 'Reading…', scanNone: 'Name not read', searchHint: 'At least 2 letters', inStock: 'Stock:', noStock: 'No stock', notFound: 'Not found.',
     addNewMed: '+ Add a new medicine to the catalog', strip: 'Strip / pack', loose: 'Loose', qty: 'Quantity', chooseBatch: 'Batch (earliest expiry first)',
-    add: 'Add to bill', cancel: 'Cancel', noBatches: 'No stock for this medicine. Enter stock first.', addStockNow: 'Enter stock',
+    add: 'Add to bill', cancel: 'Cancel', patientAsked: '🔔 Patient asked', askName: 'Name', askPhone: 'Phone', askSaved: 'Added to shortage book · reminder when it arrives', noBatches: 'No stock for this medicine. Enter stock first.', addStockNow: 'Enter stock',
     moreThanBatch: 'Not enough in this batch. Available:', items: 'Items', noItems: 'No items yet.', remove: 'Remove',
     disc: 'Discount', auto: 'Auto', billDisc: 'Whole-bill discount', grossMrp: 'MRP total', discount: 'Discount', taxable: 'Taxable value',
     roundOff: 'Round off', payable: 'Payable', payment: 'Payment', cash: 'Cash', upi: 'UPI', card: 'Card', credit: 'Credit', split: 'Split',
@@ -335,8 +335,19 @@ async function openPicker(sku, search) {
   const usable = batches.filter((b) => !suggestion.skipped.some((s) => s.batchNo === b.batch_no));
   if (!usable.length) {
     box.innerHTML = `<div class="notice warn"><b>${esc(sku.brand_name)}</b><br>${esc(t('noBatches'))}</div>
-      <div class="row"><button class="btn secondary" type="button" id="pkCancel">${esc(t('cancel'))}</button><button class="btn" type="button" id="pkStock">${esc(t('addStockNow'))}</button></div>`;
+      <div class="row"><button class="btn secondary" type="button" id="pkCancel">${esc(t('cancel'))}</button><button class="btn" type="button" id="pkStock">${esc(t('addStockNow'))}</button></div>
+      <details class="card" id="pkAsk"><summary>${esc(t('patientAsked'))}</summary>
+        <div class="row"><div><label for="akName">${esc(t('askName'))} <span class="opt">${esc(t('optional'))}</span></label><input id="akName" maxlength="120" value="${esc((state.bill && state.bill.customer.name) || '')}"></div>
+        <div><label for="akPhone">${esc(t('askPhone'))}</label><input id="akPhone" type="tel" inputmode="numeric" maxlength="16" value="${esc((state.bill && state.bill.customer.phone) || '')}"></div></div>
+        <div class="err" id="akErr"></div><button class="btn" type="button" id="akSave">${esc(t('save'))}</button></details>`;
     box.querySelector('#pkCancel').addEventListener('click', () => { box.innerHTML = ''; });
+    box.querySelector('#akSave').addEventListener('click', async () => {
+      const p = R.validateIndianMobile(box.querySelector('#akPhone').value.trim());
+      if (!p.ok) { box.querySelector('#akErr').textContent = vmsg(p.message); return; }
+      const { error: e } = await db.from('shortage_items').insert({ business_id: ctx.b.id, sku_id: sku.id, name: sku.brand_name, qty: 1, source: 'customer', customer_name: box.querySelector('#akName').value.trim() || null, customer_phone: p.phone });
+      if (e) { box.querySelector('#akErr').textContent = friendlyError(e); return; }
+      box.innerHTML = `<div class="notice good">✓ ${esc(sku.brand_name)} · ${esc(t('askSaved'))}</div>`;
+    });
     box.querySelector('#pkStock').addEventListener('click', () => { state.stockIn = { sku }; state.view = 'stockin'; render(); });
     return;
   }
@@ -648,7 +659,8 @@ function renderStockIn() {
       p_mrp_paise: mrp, p_cost_paise: cost, p_units: units, p_gst_rate: gstRate,
     });
     if (error) { err.textContent = friendlyError(error); btn.disabled = false; return; }
-    state.flash = { kind: 'good', text: `${t('stockSaved')} ✓ ${sel.brand_name} · ${packs + free} × ${sel.pack_label}` };
+    const waiting = await stockArrived(ctx.b.id, [sel.id]);
+    state.flash = { kind: 'good', text: `${t('stockSaved')} ✓ ${sel.brand_name} · ${packs + free} × ${sel.pack_label}${arrivedFlash(waiting)}` };
     state.stockIn = null;
     renderStockIn();
   });

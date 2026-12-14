@@ -139,6 +139,10 @@ grant insert (business_id, name, phone, gstin) on public.distributors to authent
 grant update (name, phone, gstin) on public.distributors to authenticated;
 grant insert (business_id, sku_id, name, qty, source, customer_name, customer_phone, distributor_id, status) on public.shortage_items to authenticated;
 grant update (qty, distributor_id, status) on public.shortage_items to authenticated;
+-- Patient told "your medicine arrived" (WhatsApp from the shop's phone).
+alter table public.shortage_items add column if not exists notified_at timestamptz;
+grant update (notified_at) on public.shortage_items to authenticated;
+create index if not exists shortage_items_waiting_idx on public.shortage_items (business_id) where status = 'received' and customer_phone is not null and notified_at is null;
 grant insert (business_id, entry_date, kind, amount_paise, mode, customer_id, distributor_id, category, note) on public.money_entries to authenticated;
 grant all on public.distributors, public.shortage_items, public.money_entries to service_role;
 
