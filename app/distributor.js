@@ -21,7 +21,7 @@ const DIST_TEXT = { te: {
   dsNoName: 'Product / name కాలమ్ కనబడలేదు', dsLines: 'లైన్లు', dsDupes: 'డూప్లికేట్లు (వదిలేశాం)',
   dsBadLines: 'సరిగా లేని లైన్లు', dsAsOfLabel: 'ఈ లిస్ట్ తేదీ', dsPublish: 'పంపు', dsPublished: 'లిస్ట్ పంపాం',
   dsConfirmPublish: 'లిస్ట్ పంపాలా? అనుమతి ఉన్న షాపులు దీన్ని చూస్తారు.',
-  dsShops: 'స్టాక్ చూడగల షాపులు', dsShopHint: 'షాప్ కోడ్ లేదా మొబైల్ నంబర్', dsShare: 'షేర్ చెయ్యి',
+  dsShops: 'స్టాక్ చూడగల షాపులు', dsMyShops: 'నా షాపులు', dsOther: 'వేరే షాప్', dsShopHint: 'షాప్ కోడ్ లేదా మొబైల్ నంబర్', dsShare: 'షేర్ చెయ్యి',
   dsShared: 'షేర్ చేశాం', dsStop: 'ఆపు', dsStopped: 'ఆపేశాం', dsConfirmStop: 'ఈ షాపుతో షేరింగ్ ఆపాలా?',
   dsOwnerOnly: 'స్టాక్ పంపడానికి యజమాని లేదా అనుమతి ఉన్న వ్యక్తి మాత్రమే', dsNotDist: 'ఇది డిస్ట్రిబ్యూటర్ షాప్ కాదు',
   dsCsvHelp: 'కాలమ్‌లు: Product, Strength, Pack, Qty, Status (Rate ఐచ్ఛికం; షాపులకు కనబడదు)',
@@ -41,7 +41,7 @@ const DIST_TEXT = { te: {
   dsNoName: 'No Product / name column found', dsLines: 'lines', dsDupes: 'duplicates (skipped)',
   dsBadLines: 'lines with problems', dsAsOfLabel: 'Date of this list', dsPublish: 'Publish', dsPublished: 'List published',
   dsConfirmPublish: 'Publish this list? Shops with access will see it.',
-  dsShops: 'Shops that can see my stock', dsShopHint: 'Shop code or mobile number', dsShare: 'Share',
+  dsShops: 'Shops that can see my stock', dsMyShops: 'My own shops', dsOther: 'Another shop', dsShopHint: 'Shop code or mobile number', dsShare: 'Share',
   dsShared: 'Shared', dsStop: 'Stop', dsStopped: 'Stopped', dsConfirmStop: 'Stop sharing with this shop?',
   dsOwnerOnly: 'Only the owner or a staff member who can operate may publish', dsNotDist: 'This is not a distributor shop',
   dsCsvHelp: 'Columns: Product, Strength, Pack, Qty, Status (Rate optional; never shown to shops)',
@@ -170,6 +170,8 @@ async function renderDistShare() {
   }
   const canPublish = canBill(ctx.b);
   const p = dsState.preview;
+  // Pilot: the same login often owns test chemist shops too; share with them in one tap.
+  const ownShops = (state.memberships || []).filter((m) => m.role === 'owner' && m.business.business_type === 'pharmacy' && ['approved', 'trial'].includes(m.business.status));
   app.innerHTML = `${hubHead(t('h_distShare'), 'stockhub')}
     <p class="muted">${esc(t('dsNote'))}</p>
     ${dsState.msg ? `<div class="notice good">${esc(dsState.msg)}</div>` : ''}
@@ -185,6 +187,7 @@ async function renderDistShare() {
     </div>`}
     <div class="card" style="margin-top:12px">
       <b>${esc(t('dsShops'))}</b>
+      ${canPublish && ownShops.length ? `<p class="muted" style="margin:8px 0 4px">${esc(t('dsMyShops'))}</p>${ownShops.map((m) => `<div class="li"><div>${esc(m.business.trade_name)}</div><button type="button" class="linkbtn" data-dsown="${esc(m.business.id)}">${esc(t('dsShare'))}</button></div>`).join('')}<p class="muted" style="margin:8px 0 4px">${esc(t('dsOther'))}</p>` : ''}
       <div class="row"><input id="dsCode" placeholder="${esc(t('dsShopHint'))}" style="flex:1"><button type="button" class="btn" id="dsShareBtn" style="width:auto">${esc(t('dsShare'))}</button></div>
       <div id="dsGrants"><p class="muted">${esc(t('loading'))}</p></div>
     </div>
@@ -198,6 +201,11 @@ async function renderDistShare() {
     dsState.err = error ? friendlyError(error) : ''; dsState.msg = error ? '' : `${t('dsShared')}: ${data}`;
     renderDistShare();
   });
+  app.querySelectorAll('[data-dsown]').forEach((b) => b.addEventListener('click', async () => {
+    const { data: n, error: e } = await shopFn('grantOwnShop', { chemistId: b.dataset.dsown });
+    dsState.err = e ? friendlyError(e) : ''; dsState.msg = e ? '' : `${t('dsShared')}: ${n}`;
+    renderDistShare();
+  }));
   const { data, error } = await shopFn('distributorGrants');
   const el = document.getElementById('dsGrants'); if (!el) return;
   if (error) { el.innerHTML = `<div class="notice error">${esc(friendlyError(error))}</div>`; return; }
