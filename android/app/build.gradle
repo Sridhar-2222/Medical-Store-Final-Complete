@@ -1,25 +1,39 @@
 plugins { id 'com.android.application' }
 
-// One place for the web address the app opens.
-def webHost = 'sridhar-2222.github.io'
-def webPath = '/Medical-Store-Final-Complete/app/'
-def webUrl = "https://${webHost}${webPath}"
+// Every Bharose Android app is one entry in android/apps.json.
+// Same code, same signing key; each entry becomes its own Play Store app.
+def apps = new groovy.json.JsonSlurper().parse(rootProject.file('apps.json'))
+
+def q = { String s -> s.replace('"', '\\"') }
 
 android {
     namespace 'in.bharose.app'
     compileSdk 35
 
     defaultConfig {
-        applicationId 'in.bharose.app'
         minSdk 23
         targetSdk 35
-        versionCode 3
-        versionName '1.0.2'
-        manifestPlaceholders = [webHost: webHost, webPath: webPath, webUrl: webUrl]
-        resValue 'string', 'share_target',
-            "{\\\"action\\\":\\\"${webUrl}share-target\\\",\\\"method\\\":\\\"POST\\\",\\\"enctype\\\":\\\"multipart/form-data\\\",\\\"params\\\":{\\\"files\\\":[{\\\"name\\\":\\\"file\\\",\\\"accept\\\":[\\\"image/*\\\",\\\"application/pdf\\\"]}]}}"
-        resValue 'string', 'asset_statements',
-            "[{\\\"relation\\\":[\\\"delegate_permission/common.handle_all_urls\\\"],\\\"target\\\":{\\\"namespace\\\":\\\"web\\\",\\\"site\\\":\\\"https://${webHost}\\\"}}]"
+    }
+
+    flavorDimensions 'app'
+    productFlavors {
+        apps.each { a ->
+            def u = new URI(a.url)
+            def host = u.host
+            def path = u.path.endsWith('/') ? u.path : u.path + '/'
+            create(a.flavor) {
+                dimension 'app'
+                applicationId a.id
+                versionCode a.versionCode
+                versionName a.versionName
+                manifestPlaceholders = [webHost: host, webPath: path, webUrl: a.url]
+                resValue 'string', 'app_name', a.name
+                resValue 'color', 'bar', a.bar
+                resValue 'color', 'bg', a.background
+                resValue 'string', 'share_target', q("{\"action\":\"${a.url}share-target\",\"method\":\"POST\",\"enctype\":\"multipart/form-data\",\"params\":{\"files\":[{\"name\":\"file\",\"accept\":[\"image/*\",\"application/pdf\"]}]}}")
+                resValue 'string', 'asset_statements', q("[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://${host}\"}}]")
+            }
+        }
     }
 
     // Release signing comes from GitHub Secrets; never from files in the repo.

@@ -36,15 +36,15 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: bharose-test-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          name: bharose-test-apks
+          path: android/app/build/outputs/apk/**/debug/*.apk
       - uses: actions/upload-artifact@v4
-        if: hashFiles('android/app/build/outputs/apk/release/*.apk') != ''
+        if: hashFiles('android/app/build/outputs/apk/**/release/*.apk') != ''
         with:
-          name: bharose-full-screen-apk
-          path: android/app/build/outputs/apk/release/*.apk
+          name: bharose-full-screen-apks
+          path: android/app/build/outputs/apk/**/release/*.apk
       - uses: actions/upload-artifact@v4
-        if: hashFiles('android/app/build/outputs/bundle/release/*.aab') != ''
+        if: hashFiles('android/app/build/outputs/bundle/**/*.aab') != ''
         with:
-          name: bharose-play-store-aab
-          path: android/app/build/outputs/bundle/release/*.aab
+          name: bharose-play-store-aabs
+          path: android/app/build/outputs/bundle/**/*.aab
