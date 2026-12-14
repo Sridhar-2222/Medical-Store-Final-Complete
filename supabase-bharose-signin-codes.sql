@@ -151,3 +151,46 @@ end;
 $$;
 revoke all on function public.bot_issue_signin(text, text, text, text) from public, anon, authenticated;
 grant execute on function public.bot_issue_signin(text, text, text, text) to service_role;
+
+-- Mobile + PIN for every account on a number (14 Dec 2026). The PIN is the password the
+-- person set in the app (More > Set my sign-in PIN). When one number has several accounts
+-- (shops registered with it, and the mobile login), the PIN picks the one it belongs to.
+-- At most 5 tries per number in 10 minutes; a wrong PIN counts. The PIN is never stored.
+-- Returns one row: status 'ok' with the user, or 'wrong_pin', 'none', 'rate'.
+create or replace function public.use_own_pin(p_phone text, p_pin text)
+returns table (user_id uuid, status text)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  ids uuid[];
+  hit uuid[];
+begin
+  if p_phone !~ '^[6-9][0-9]{9}$' then status := 'none'; return next; return; end if;
+  if (select count(*) from public.signin_codes c
+       where c.phone = p_phone and c.kind = 'fail' and c.created_at >= now() - interval '10 minutes') >= 5 then
+    status := 'rate'; return next; return;
+  end if;
+  select a.user_ids into ids from public.bot_accounts(p_phone) a;
+  if coalesce(array_length(ids, 1), 0) = 0 then status := 'none'; return next; return; end if;
+  if p_pin ~ '^[0-9]{6}$' then
+    select array_agg(u.id) into hit
+      from auth.users u
+     where u.id = any(ids)
+       and u.deleted_at is null
+       and (u.banned_until is null or u.banned_until < now())
+       and coalesce(u.encrypted_password, '') <> ''
+       and u.encrypted_password = extensions.crypt(p_pin, u.encrypted_password);
+  end if;
+  if coalesce(array_length(hit, 1), 0) <> 1 then
+    -- A try that didn't sign in: kept only so it counts toward the limit.
+    insert into public.signin_codes (code_hash, user_id, phone, kind, used_at, expires_at)
+    values (encode(extensions.gen_random_bytes(32), 'hex'), ids[1], p_phone, 'fail', now(), now());
+    status := 'wrong_pin'; return next; return;
+  end if;
+  user_id := hit[1]; status := 'ok'; return next;
+end;
+$$;
+revoke all on function public.use_own_pin(text, text) from public, anon, authenticated;
+grant execute on function public.use_own_pin(text, text) to service_role;

@@ -10,8 +10,9 @@
 //
 // POST { "code": "<from #bh=>", "open": "<the ?open= page the button carried, or null>" }
 //   200 { "token_hash": "…", "open": "stock" | null }  -> app calls auth.verifyOtp({ token_hash, type: "magiclink" })
-// POST { "phone": "9848022338", "pin": "482913" }   a WhatsApp PIN from the bot (5 minutes,
-//      once, 5 wrong tries end it)  -> the same 200 answer, open null
+// POST { "phone": "9848022338", "pin": "482913" }   the PIN the person set in the app (any
+//      account on that number; 5 tries per 10 minutes), or an older one-time bot PIN
+//      -> the same 200 answer, open null;  400 { "error": "rate" } after 5 wrong tries
 //   400 { "error": "expired" }  unknown, used, older than 10 minutes, or made for another page
 //                               (one answer for all; the code is used up either way)
 // =====================================================================
@@ -48,9 +49,18 @@ Deno.serve(async (req) => {
   try {
     let row: { user_id: string; open_page?: string | null } | undefined;
     if (byPin) {
-      const used = await db.rpc("use_signin_pin", { p_phone: phone, p_hash: await sha256(`${phone}:${pin}`) });
-      if (used.error) throw used.error;
-      row = (used.data ?? [])[0];
+      // The PIN the person set in the app first (it picks the account when one number has
+      // several), then an older one-time PIN from the bot.
+      const own = await db.rpc("use_own_pin", { p_phone: phone, p_pin: pin });
+      if (own.error) throw new Error("use_own_pin failed"); // no request data in the log
+      const o = (own.data ?? [])[0];
+      if (o && o.status === "ok") row = { user_id: o.user_id };
+      else if (o && o.status === "rate") return json(400, { error: "rate" });
+      else {
+        const used = await db.rpc("use_signin_pin", { p_phone: phone, p_hash: await sha256(`${phone}:${pin}`) });
+        if (used.error) throw new Error("use_signin_pin failed");
+        row = (used.data ?? [])[0];
+      }
       if (!row) return json(400, { error: "expired" });
       open = null;
     } else {
