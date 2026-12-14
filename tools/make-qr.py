@@ -27,7 +27,7 @@ FONT_TE = '/usr/share/fonts/truetype/noto/NotoSansTelugu-Regular.ttf'
 
 
 def card(data, title, telugu, kind):
-    qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=12, border=3)
+    qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_Q, box_size=12, border=4)
     qr.add_data(data)
     qr.make(fit=True)
     code = qr.make_image(fill_color='black', back_color='white').convert('RGB')
