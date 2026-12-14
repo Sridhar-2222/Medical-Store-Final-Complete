@@ -244,8 +244,8 @@ const TEXT = {
     s_trial: 'ఉచిత ట్రయల్', trialMsg: 'ఉచిత ట్రయల్ — ఇంకా {n} రోజులు మిగిలి ఉన్నాయి. బిల్లింగ్ పూర్తిగా పనిచేస్తుంది.', trialEnded: 'ట్రయల్ ముగిసింది. కొనసాగించడానికి హెల్ప్ డెస్క్‌ను సంప్రదించండి. మీ బిల్లులు, స్టాక్ భద్రంగా ఉన్నాయి.',
     idsNote: 'నోట్', idsMissing: 'GSTIN / Drug Licence ఇంకా ఇవ్వలేదు. GST ఫైలింగ్ లేదా ఆడిట్ ముందు చేర్చండి.', addIdsNow: 'GSTIN / లైసెన్స్ చేర్చండి',
     idsTitle: 'GSTIN / Drug Licence', saveIds: 'సేవ్ చేయి', idsSaved: 'లైసెన్స్ వివరాలు సేవ్ అయ్యాయి', trialDays: 'ట్రయల్ రోజులు మిగిలి', restartTrial: 'మళ్లీ ట్రయల్ (100 రోజులు)', newList: 'ట్రయల్ / కొత్తవి',
-    otpTab: 'మొబైల్ OTP', emailTab: 'ఈమెయిల్', sendOtp: 'OTP పంపండి', otpSent: 'OTP పంపాం:', otpCode: 'OTP (6 అంకెలు)', verifyOtp: 'లాగిన్ అవ్వండి', resendIn: 'మళ్లీ పంపడానికి', resend: 'OTP మళ్లీ పంపండి', changeNumber: 'నంబర్ మార్చండి',
-    badOtp: 'OTP తప్పు లేదా గడువు ముగిసింది.', smsOff: 'SMS OTP ఇంకా ఆన్ చేయలేదు. ప్రస్తుతానికి ఈమెయిల్‌తో లాగిన్ అవ్వండి.', emailSignup: 'కొత్త ఖాతా', emailSignin: 'లాగిన్',
+    otpTab: 'మొబైల్ + PIN', pinAsk: 'WhatsAppలో PIN అడగండి', pinHelp: 'మీ PIN టైప్ చేయండి. PIN లేకపోతే బోట్‌కు PIN అని పంపండి, వచ్చిన 6 అంకెలు టైప్ చేయండి (5 నిమిషాలు).', pinCode: 'PIN (6 అంకెలు)', emailTab: 'ఈమెయిల్', sendOtp: 'OTP పంపండి', otpSent: 'OTP పంపాం:', otpCode: 'OTP (6 అంకెలు)', verifyOtp: 'లాగిన్ అవ్వండి', resendIn: 'మళ్లీ పంపడానికి', resend: 'OTP మళ్లీ పంపండి', changeNumber: 'నంబర్ మార్చండి',
+    badOtp: 'PIN తప్పు లేదా గడువు ముగిసింది.', smsOff: 'SMS OTP ఇంకా ఆన్ చేయలేదు. ప్రస్తుతానికి ఈమెయిల్‌తో లాగిన్ అవ్వండి.', emailSignup: 'కొత్త ఖాతా', emailSignin: 'లాగిన్',
     genericError: 'ఏదో తప్పు జరిగింది. మళ్లీ ప్రయత్నించండి.', offline: 'ఇంటర్నెట్ లేదు. కనెక్షన్ చూసి మళ్లీ ప్రయత్నించండి.', fixErrors: 'ఎరుపు రంగులో ఉన్న వివరాలు సరిచేయండి.',
   },
   en: {
@@ -269,8 +269,8 @@ const TEXT = {
     s_trial: 'Free trial', trialMsg: 'Free trial — {n} days left. Billing works fully.', trialEnded: 'Your trial has ended. Contact the help desk to continue. Your bills and stock are safe.',
     idsNote: 'Note', idsMissing: 'GSTIN / drug licence not added yet. Add them before GST filing or audit.', addIdsNow: 'Add GSTIN / licence',
     idsTitle: 'GSTIN / drug licence', saveIds: 'Save', idsSaved: 'Licence details saved', trialDays: 'Trial days left', restartTrial: 'Restart trial (100 days)', newList: 'Trial / new',
-    otpTab: 'Mobile OTP', emailTab: 'Email', sendOtp: 'Send OTP', otpSent: 'OTP sent to', otpCode: 'OTP (6 digits)', verifyOtp: 'Sign in', resendIn: 'Resend in', resend: 'Resend OTP', changeNumber: 'Change number',
-    badOtp: 'Wrong or expired OTP.', smsOff: 'SMS OTP is not switched on yet. Please use email for now.', emailSignup: 'New account', emailSignin: 'Sign in',
+    otpTab: 'Mobile + PIN', pinAsk: 'Ask for a PIN on WhatsApp', pinHelp: 'Type your PIN. No PIN yet? Send PIN to the bot and type the 6 digits it sends (valid 5 minutes).', pinCode: 'PIN (6 digits)', emailTab: 'Email', sendOtp: 'Send OTP', otpSent: 'OTP sent to', otpCode: 'OTP (6 digits)', verifyOtp: 'Sign in', resendIn: 'Resend in', resend: 'Resend OTP', changeNumber: 'Change number',
+    badOtp: 'Wrong or expired PIN.', smsOff: 'SMS OTP is not switched on yet. Please use email for now.', emailSignup: 'New account', emailSignin: 'Sign in',
     genericError: 'Something went wrong. Please try again.', offline: 'No internet. Check the connection and try again.', fixErrors: 'Fix the details marked in red.',
   },
 };
@@ -476,73 +476,52 @@ function wireAuthTabs() {
   app.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { state.authTab = b.dataset.tab; render(); }));
 }
 
-// Mobile number + SMS OTP (needs an SMS provider switched on in Supabase Auth).
-let otpTimer = null;
+// Mobile number + WhatsApp PIN: the person sends "PIN" to the Bharose WhatsApp bot, the
+// bot replies with a 6-digit PIN (bot-gateway "pin"), and redeem-signin turns mobile + PIN
+// into a one-time login. 5 minutes, once, 5 wrong tries end it. No SMS needed.
+const BOT_WA = '917842449808';
 function renderOtp(tabs) {
-  const o = state.otp || (state.otp = { phone: '', sentAt: 0 });
-  const sent = o.sentAt > 0;
+  const o = state.otp || (state.otp = { phone: '' });
   app.innerHTML = `
     ${flashHtml()}
     <div class="card">
       ${tabs}
       <form id="otpForm" novalidate>
-        ${sent ? `
-          <p class="muted">${esc(t('otpSent'))} <b>+91 ${esc(o.phone)}</b></p>
-          <label for="otpCode">${esc(t('otpCode'))}</label>
-          <input id="otpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" style="letter-spacing:6px;font-size:22px;text-align:center">
-          <div class="err" id="otpErr"></div>
-          <button class="btn" type="submit">${esc(t('verifyOtp'))}</button>
-          <div class="row"><button type="button" class="linkbtn" id="otpBack">${esc(t('changeNumber'))}</button><button type="button" class="linkbtn" id="otpResend" style="text-align:right"></button></div>`
-        : `
-          <label for="otpPhone">${esc(t('phone'))}</label>
-          <input id="otpPhone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="16" value="${esc(o.phone)}" placeholder="98765 43210">
-          <div class="err" id="otpErr"></div>
-          <button class="btn" type="submit">${esc(t('sendOtp'))}</button>`}
+        <label for="otpPhone">${esc(t('phone'))}</label>
+        <input id="otpPhone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="16" value="${esc(o.phone)}" placeholder="98765 43210">
+        <a class="btn secondary" id="pinAsk" href="https://wa.me/${BOT_WA}?text=PIN" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:10px">💬 ${esc(t('pinAsk'))}</a>
+        <small class="muted">${esc(t('pinHelp'))}</small>
+        <label for="otpCode">${esc(t('pinCode'))}</label>
+        <input id="otpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" style="letter-spacing:6px;font-size:22px;text-align:center">
+        <div class="err" id="otpErr"></div>
+        <button class="btn" type="submit">${esc(t('verifyOtp'))}</button>
       </form>
     </div>`;
   wireAuthTabs();
   const errEl = app.querySelector('#otpErr');
-  const send = async () => {
-    const { error } = await db.auth.signInWithOtp({ phone: '+91' + o.phone });
-    if (error) throw error;
-    o.sentAt = Date.now();
-  };
-  clearInterval(otpTimer);
-  if (sent) {
-    const resend = app.querySelector('#otpResend');
-    const tick = () => {
-      const left = 60 - Math.floor((Date.now() - o.sentAt) / 1000);
-      resend.disabled = left > 0;
-      resend.textContent = left > 0 ? `${t('resendIn')} ${left}s` : t('resend');
-      if (left <= 0) clearInterval(otpTimer);
-    };
-    tick();
-    otpTimer = setInterval(tick, 1000);
-    resend.addEventListener('click', async () => {
-      try { await send(); renderOtp(tabs); } catch (err) { errEl.textContent = friendlyError(err); }
-    });
-    app.querySelector('#otpBack').addEventListener('click', () => { o.sentAt = 0; render(); });
-    app.querySelector('#otpCode').focus();
-  }
+  app.querySelector('#otpPhone').addEventListener('input', (e) => { o.phone = e.target.value; });
   app.querySelector('#otpForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = e.target.querySelector('button[type=submit]');
     errEl.textContent = '';
-    if (!sent) {
-      const p = R.validateIndianMobile(app.querySelector('#otpPhone').value);
-      if (!p.ok) { errEl.textContent = p.message; return; }
-      o.phone = p.phone;
-      btn.disabled = true;
-      try { await send(); render(); } catch (err) { errEl.textContent = friendlyError(err); btn.disabled = false; }
-      return;
-    }
-    const code = app.querySelector('#otpCode').value.replace(/\D/g, '');
-    if (code.length !== 6) { errEl.textContent = t('badOtp'); return; }
+    const p = R.validateIndianMobile(app.querySelector('#otpPhone').value);
+    if (!p.ok) { errEl.textContent = p.message; return; }
+    o.phone = p.phone;
+    const pin = app.querySelector('#otpCode').value.replace(/\D/g, '');
+    if (pin.length !== 6) { errEl.textContent = t('badOtp'); return; }
     btn.disabled = true;
-    const { error } = await db.auth.verifyOtp({ phone: '+91' + o.phone, token: code, type: 'sms' });
-    if (error) { errEl.textContent = friendlyError(error); btn.disabled = false; return; }
-    clearInterval(otpTimer);
-    state.otp = null;
+    // The PIN they set in the app first (it is the login's password), then a WhatsApp PIN.
+    const own = await db.auth.signInWithPassword({ email: `91${p.phone}@phone.rxfingertip.app`, password: pin });
+    if (!own.error) { state.otp = null; return; }
+    try {
+      const { data, error } = await db.functions.invoke('redeem-signin', { body: { phone: p.phone, pin } });
+      if (error || !data || !data.token_hash) throw new Error('pin');
+      const v = await db.auth.verifyOtp({ token_hash: data.token_hash, type: 'magiclink' });
+      if (v.error) throw v.error;
+      state.otp = null;
+    } catch (_) {
+      errEl.textContent = t('badOtp'); btn.disabled = false;
+    }
   });
 }
 

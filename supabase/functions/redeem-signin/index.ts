@@ -10,6 +10,8 @@
 //
 // POST { "code": "<from #bh=>", "open": "<the ?open= page the button carried, or null>" }
 //   200 { "token_hash": "…", "open": "stock" | null }  -> app calls auth.verifyOtp({ token_hash, type: "magiclink" })
+// POST { "phone": "9848022338", "pin": "482913" }   a WhatsApp PIN from the bot (5 minutes,
+//      once, 5 wrong tries end it)  -> the same 200 answer, open null
 //   400 { "error": "expired" }  unknown, used, older than 10 minutes, or made for another page
 //                               (one answer for all; the code is used up either way)
 // =====================================================================
@@ -33,18 +35,32 @@ async function sha256(s: string): Promise<string> {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   if (req.method !== "POST") return json(405, { error: "POST only" });
-  let code = "", open: string | null = null;
-  try { const b = await req.json(); code = String(b.code ?? ""); open = b.open ? String(b.open) : null; } catch { /* empty */ }
-  if (!/^[A-Za-z0-9_-]{40,60}$/.test(code)) return json(400, { error: "expired" });
+  let code = "", open: string | null = null, phone = "", pin = "";
+  try {
+    const b = await req.json();
+    code = String(b.code ?? ""); open = b.open ? String(b.open) : null;
+    phone = String(b.phone ?? "").replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, ""); pin = String(b.pin ?? "").replace(/\D/g, "");
+  } catch { /* empty */ }
+  const byPin = !code && /^[6-9]\d{9}$/.test(phone) && /^\d{6}$/.test(pin);
+  if (!byPin && !/^[A-Za-z0-9_-]{40,60}$/.test(code)) return json(400, { error: "expired" });
 
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   try {
-    const used = await db.rpc("use_signin_code", { p_hash: await sha256(code) });
-    if (used.error) throw used.error;
-    const row = (used.data ?? [])[0];
-    if (!row) return json(400, { error: "expired" });
-    // A code works only on the page it was made for.
-    if ((row.open_page ?? null) !== open) return json(400, { error: "expired" });
+    let row: { user_id: string; open_page?: string | null } | undefined;
+    if (byPin) {
+      const used = await db.rpc("use_signin_pin", { p_phone: phone, p_hash: await sha256(`${phone}:${pin}`) });
+      if (used.error) throw used.error;
+      row = (used.data ?? [])[0];
+      if (!row) return json(400, { error: "expired" });
+      open = null;
+    } else {
+      const used = await db.rpc("use_signin_code", { p_hash: await sha256(code) });
+      if (used.error) throw used.error;
+      row = (used.data ?? [])[0];
+      if (!row) return json(400, { error: "expired" });
+      // A code works only on the page it was made for.
+      if ((row.open_page ?? null) !== open) return json(400, { error: "expired" });
+    }
 
     const u = await db.auth.admin.getUserById(row.user_id);
     if (u.error || !u.data.user?.email) return json(400, { error: "expired" });
