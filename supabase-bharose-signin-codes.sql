@@ -38,7 +38,8 @@ $$;
 revoke all on function public.use_signin_code(text) from public, anon, authenticated;
 grant execute on function public.use_signin_code(text) to service_role;
 
--- The login made with this mobile number (auth stores it as 91XXXXXXXXXX), if any.
+-- The login made with this mobile number, if any: a phone login (auth stores it as
+-- 91XXXXXXXXXX) or a mobile + password login (stored as 91XXXXXXXXXX@phone.rxfingertip.app).
 -- Server functions only.
 create or replace function public.user_id_by_phone(p_phone text)
 returns uuid
@@ -47,7 +48,11 @@ stable
 security definer
 set search_path = public
 as $$
-  select id from auth.users where phone = p_phone limit 1;
+  select id from auth.users
+   where p_phone ~ '^91[0-9]{10}$'
+     and (phone = p_phone or lower(email) = p_phone || '@phone.rxfingertip.app')
+   order by (phone = p_phone) desc nulls last
+   limit 1;
 $$;
 revoke all on function public.user_id_by_phone(text) from public, anon, authenticated;
 grant execute on function public.user_id_by_phone(text) to service_role;
