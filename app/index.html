@@ -927,12 +927,12 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 // One-time sign-in from a WhatsApp bot button (#bh=<code>, docs/bot-screens-standard.md §4).
 // Taken out of the address at once; the server uses it up on the first try.
 const BH_RE = /(?:^#|&)bh=([A-Za-z0-9_-]{40,60})/;
-let botCode = null;
-{ const m = BH_RE.exec(location.hash); if (m) { botCode = m[1]; history.replaceState(null, '', location.pathname + location.search); } }
-async function botSignIn(code) {
+let botCode = null; let botOpen = null;
+{ const m = BH_RE.exec(location.hash); if (m) { botCode = m[1]; botOpen = new URLSearchParams(location.search).get('open'); history.replaceState(null, '', location.pathname + location.search); } }
+async function botSignIn(code, open) {
   state.botSigning = true;
   try {
-    const { data, error } = await db.functions.invoke('redeem-signin', { body: { code } });
+    const { data, error } = await db.functions.invoke('redeem-signin', { body: { code, open: open || null } });
     if (error || !data || !data.token_hash) throw error || new Error('expired');
     const v = await db.auth.verifyOtp({ token_hash: data.token_hash, type: 'magiclink' });
     if (v.error) throw v.error;
@@ -943,8 +943,9 @@ async function botSignIn(code) {
 // The Android app opens a button on the page already showing: only the #code changes.
 window.addEventListener('hashchange', () => {
   const m = BH_RE.exec(location.hash); if (!m) return;
+  const open = new URLSearchParams(location.search).get('open');
   history.replaceState(null, '', location.pathname + location.search);
-  botSignIn(m[1]).then(() => db.auth.getSession()).then(({ data }) => onSession(data.session));
+  botSignIn(m[1], open).then(() => db.auth.getSession()).then(({ data }) => onSession(data.session));
 });
 { const q = new URLSearchParams(location.search); const j = q.get('join'); if (j && /^[0-9a-f-]{36}$/i.test(j)) state.joinId = j;
   // Direct links from WhatsApp / the chatbot: ?open=billing etc. Only these names are accepted.
@@ -961,7 +962,7 @@ function openViewUsed() { state.openView = null; try { localStorage.removeItem('
 (new URLSearchParams(location.search).has('shared') ? takeSharedFiles().catch(() => []) : Promise.resolve([])).then(async (files) => {
   if (!files.length && BharoseNative.isApp) files = await BharoseNative.takeShared();
   if (files.length) { state.inbox = files; history.replaceState(null, '', location.pathname); }
-  if (botCode) await botSignIn(botCode);
+  if (botCode) await botSignIn(botCode, botOpen);
   return db.auth.getSession();
 }).then(({ data }) => onSession(data.session));
 BharoseNative.onShared((files) => { if (!acceptDropped(files)) state.inbox = state.inbox.concat(files); });

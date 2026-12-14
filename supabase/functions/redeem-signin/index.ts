@@ -8,9 +8,10 @@
 // Secrets: SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY (automatic).
 // Deploy with verify_jwt = false: the person is not signed in yet.
 //
-// POST { "code": "<from #bh=>" }
+// POST { "code": "<from #bh=>", "open": "<the ?open= page the button carried, or null>" }
 //   200 { "token_hash": "…", "open": "stock" | null }  -> app calls auth.verifyOtp({ token_hash, type: "magiclink" })
-//   400 { "error": "expired" }  unknown, used or older than 10 minutes (one answer for all three)
+//   400 { "error": "expired" }  unknown, used, older than 10 minutes, or made for another page
+//                               (one answer for all; the code is used up either way)
 // =====================================================================
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -32,8 +33,8 @@ async function sha256(s: string): Promise<string> {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   if (req.method !== "POST") return json(405, { error: "POST only" });
-  let code = "";
-  try { code = String((await req.json()).code ?? ""); } catch { /* empty */ }
+  let code = "", open: string | null = null;
+  try { const b = await req.json(); code = String(b.code ?? ""); open = b.open ? String(b.open) : null; } catch { /* empty */ }
   if (!/^[A-Za-z0-9_-]{40,60}$/.test(code)) return json(400, { error: "expired" });
 
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -42,6 +43,8 @@ Deno.serve(async (req) => {
     if (used.error) throw used.error;
     const row = (used.data ?? [])[0];
     if (!row) return json(400, { error: "expired" });
+    // A code works only on the page it was made for.
+    if ((row.open_page ?? null) !== open) return json(400, { error: "expired" });
 
     const u = await db.auth.admin.getUserById(row.user_id);
     if (u.error || !u.data.user?.email) return json(400, { error: "expired" });
