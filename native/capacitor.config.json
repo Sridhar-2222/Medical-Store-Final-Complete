@@ -1,0 +1,12 @@
+{
+  "appId": "in.bharose.pharma",
+  "appName": "Bharose Pharma",
+  "webDir": "www",
+  "server": {
+    "url": "https://sridhar-2222.github.io/Medical-Store-Final-Complete/app/",
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "SystemBars": { "insetsHandling": "disable" }
+  }
+}

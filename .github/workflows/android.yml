@@ -1,8 +1,8 @@
-name: Android app
+name: Android apps
 
 on:
   push:
-    paths: ['android/**', '.github/workflows/android.yml']
+    paths: ['native/**', '.github/workflows/android.yml']
   workflow_dispatch:
 
 permissions:
@@ -11,15 +11,26 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: native
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '24' }
       - uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: '17' }
-      - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: '8.9' }
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v5
 
-      - name: Test build (installable APK, test key)
-        run: gradle -p android assembleDebug
+      - name: Prepare Capacitor and every app in apps.json
+        run: |
+          npm ci
+          mkdir -p www && echo '<!DOCTYPE html><title>Bharose</title>' > www/index.html
+          npx cap sync android
+          node prepare-apps.cjs
+
+      - name: Test build (installable APKs, test key)
+        run: cd android && ./gradlew assembleDebug
 
       - name: Signed builds (only when the upload key is in GitHub Secrets)
         env:
@@ -28,23 +39,23 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_B64" ]; then echo "No upload key yet; only the test build was made."; exit 0; fi
+          if [ -z "$KEYSTORE_B64" ]; then echo "::warning::No upload key in GitHub Secrets; only test builds were made."; exit 0; fi
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
           export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/upload.jks"
-          gradle -p android assembleRelease bundleRelease
+          cd android && ./gradlew assembleRelease bundleRelease
           rm -f "$RUNNER_TEMP/upload.jks"
 
       - uses: actions/upload-artifact@v4
         with:
           name: bharose-test-apks
-          path: android/app/build/outputs/apk/**/debug/*.apk
+          path: native/android/app/build/outputs/apk/**/debug/*.apk
       - uses: actions/upload-artifact@v4
-        if: hashFiles('android/app/build/outputs/apk/**/release/*.apk') != ''
+        if: hashFiles('native/android/app/build/outputs/apk/**/release/*.apk') != ''
         with:
-          name: bharose-full-screen-apks
-          path: android/app/build/outputs/apk/**/release/*.apk
+          name: bharose-signed-apks
+          path: native/android/app/build/outputs/apk/**/release/*.apk
       - uses: actions/upload-artifact@v4
-        if: hashFiles('android/app/build/outputs/bundle/**/*.aab') != ''
+        if: hashFiles('native/android/app/build/outputs/bundle/**/*.aab') != ''
         with:
           name: bharose-play-store-aabs
-          path: android/app/build/outputs/bundle/**/*.aab
+          path: native/android/app/build/outputs/bundle/**/*.aab

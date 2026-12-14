@@ -196,6 +196,7 @@
 <main id="app" aria-live="polite"></main>
 
 
+<script src="native.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="../lib/registration.js"></script>
 <script src="config.js"></script>
@@ -913,10 +914,12 @@ applyStaticText();
 app.innerHTML = `<p class="muted">${esc(t('loading'))}</p>`;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 { const j = new URLSearchParams(location.search).get('join'); if (j && /^[0-9a-f-]{36}$/i.test(j)) state.joinId = j; }
-(new URLSearchParams(location.search).has('shared') ? takeSharedFiles().catch(() => []) : Promise.resolve([])).then((files) => {
+(new URLSearchParams(location.search).has('shared') ? takeSharedFiles().catch(() => []) : Promise.resolve([])).then(async (files) => {
+  if (!files.length && BharoseNative.isApp) files = await BharoseNative.takeShared();
   if (files.length) { state.inbox = files; history.replaceState(null, '', location.pathname); }
   return db.auth.getSession();
 }).then(({ data }) => onSession(data.session));
+BharoseNative.onShared((files) => { if (!acceptDropped(files)) state.inbox = state.inbox.concat(files); });
 db.auth.onAuthStateChange((event, session) => {
   if (event === 'SIGNED_IN' && state.session && session && state.session.user.id === session.user.id) { state.session = session; return; }
   if (event === 'TOKEN_REFRESHED') { state.session = session; return; }

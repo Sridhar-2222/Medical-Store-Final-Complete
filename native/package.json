@@ -1,0 +1,15 @@
+{
+  "name": "bharose-native",
+  "private": true,
+  "description": "Bharose Android framework (Capacitor). Apps are listed in apps.json.",
+  "scripts": {
+    "sync": "cap sync android && node prepare-apps.cjs"
+  },
+  "dependencies": {
+    "@capacitor-mlkit/barcode-scanning": "^8.2.2",
+    "@capacitor-mlkit/translation": "^8.2.2",
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/core": "^9.2.0"
+  }
+}
