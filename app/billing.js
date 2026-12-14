@@ -7,7 +7,7 @@ const BILL_TEXT = {
   te: {
     newBillTitle: 'కొత్త బిల్లు', customer: 'కస్టమర్', tier: 'కస్టమర్ రకం', custName: 'పేరు', custPhone: 'ఫోన్',
     tier_walk_in: 'సాధారణ', tier_regular: 'రెగ్యులర్', tier_chronic: 'దీర్ఘకాల వ్యాధి', tier_senior: 'వృద్ధులు', tier_special: 'ప్రత్యేక',
-    searchMed: 'మందు పేరు వెతకండి', searchHint: 'కనీసం 2 అక్షరాలు', inStock: 'స్టాక్:', noStock: 'స్టాక్ లేదు', notFound: 'దొరకలేదు.',
+    searchMed: 'మందు పేరు వెతకండి', scanMed: 'ఫోటోతో వెతకండి', scanReading: 'చదువుతోంది…', scanNone: 'పేరు దొరకలేదు', searchHint: 'కనీసం 2 అక్షరాలు', inStock: 'స్టాక్:', noStock: 'స్టాక్ లేదు', notFound: 'దొరకలేదు.',
     addNewMed: '+ కొత్త మందు కేటలాగ్‌లో చేర్చండి', strip: 'స్ట్రిప్ / ప్యాక్', loose: 'విడిగా', qty: 'పరిమాణం', chooseBatch: 'బ్యాచ్ (ముందు expiry అయ్యేది ముందు)',
     add: 'బిల్లులో చేర్చు', cancel: 'రద్దు', noBatches: 'ఈ మందుకు స్టాక్ లేదు. ముందు స్టాక్ ఎంటర్ చేయండి.', addStockNow: 'స్టాక్ ఎంటర్ చేయండి',
     moreThanBatch: 'ఈ బ్యాచ్‌లో అంత స్టాక్ లేదు. ఉన్నది:', items: 'మందులు', noItems: 'ఇంకా మందులు చేర్చలేదు.', remove: 'తీసివేయి',
@@ -31,7 +31,7 @@ const BILL_TEXT = {
   en: {
     newBillTitle: 'New bill', customer: 'Customer', tier: 'Customer type', custName: 'Name', custPhone: 'Phone',
     tier_walk_in: 'Walk-in', tier_regular: 'Regular', tier_chronic: 'Chronic', tier_senior: 'Senior citizen', tier_special: 'Special',
-    searchMed: 'Search medicine', searchHint: 'At least 2 letters', inStock: 'Stock:', noStock: 'No stock', notFound: 'Not found.',
+    searchMed: 'Search medicine', scanMed: 'Search by photo', scanReading: 'Reading…', scanNone: 'Name not read', searchHint: 'At least 2 letters', inStock: 'Stock:', noStock: 'No stock', notFound: 'Not found.',
     addNewMed: '+ Add a new medicine to the catalog', strip: 'Strip / pack', loose: 'Loose', qty: 'Quantity', chooseBatch: 'Batch (earliest expiry first)',
     add: 'Add to bill', cancel: 'Cancel', noBatches: 'No stock for this medicine. Enter stock first.', addStockNow: 'Enter stock',
     moreThanBatch: 'Not enough in this batch. Available:', items: 'Items', noItems: 'No items yet.', remove: 'Remove',
@@ -131,13 +131,32 @@ window.addEventListener('online', () => { flushPendingBills(); });
 function mountSearch(container, { withStock, businessId, onPick, onAddNew }) {
   container.innerHTML = `
     <label for="skuSearch">${esc(t('searchMed'))} <span class="opt">${esc(t('searchHint'))}</span></label>
-    <input id="skuSearch" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search">
+    <div class="searchrow"><input id="skuSearch" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search">${BharoseNative.isApp
+      ? `<label class="btn secondary scanbtn" aria-label="${esc(t('scanMed'))}">📷<input type="file" id="skuScan" accept="image/*" capture="environment" hidden></label>` : ''}</div>
+    <div id="skuGuess" class="chips"></div>
     <div id="skuResults"></div>`;
   const input = container.querySelector('#skuSearch');
   const out = container.querySelector('#skuResults');
   let timer = null;
   let seq = 0;
   input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 250); });
+  // Android app: photo of the strip/box → text read on the phone (offline) → name guesses.
+  const scan = container.querySelector('#skuScan');
+  const guess = container.querySelector('#skuGuess');
+  const searchFor = (q) => { input.value = q; clearTimeout(timer); run(); };
+  if (scan) scan.addEventListener('change', async () => {
+    const file = scan.files && scan.files[0]; scan.value = '';
+    if (!file) return;
+    guess.innerHTML = `<span class="muted">${esc(t('scanReading'))}</span>`;
+    let names = [];
+    try { names = OcrGuess.medicineGuesses(await BharoseNative.readText(await shrinkImage(file, 1600))); } catch (e) { console.warn('scan', e); }
+    if (!names.length) { guess.innerHTML = `<span class="warn-text">${esc(t('scanNone'))}</span>`; input.focus(); return; }
+    guess.innerHTML = names.map((n, i) => `<button type="button" class="rxchip ${i ? '' : 'on'}" data-guess="${esc(n)}">${esc(n)}</button>`).join('');
+    guess.querySelectorAll('[data-guess]').forEach((b) => b.addEventListener('click', () => {
+      guess.querySelectorAll('.on').forEach((x) => x.classList.remove('on')); b.classList.add('on'); searchFor(b.dataset.guess);
+    }));
+    searchFor(names[0]);
+  });
   async function run() {
     const q = input.value.trim();
     const my = ++seq;
@@ -171,7 +190,19 @@ function mountSearch(container, { withStock, businessId, onPick, onAddNew }) {
     const addNew = out.querySelector('#addNewMed');
     if (addNew) addNew.addEventListener('click', () => onAddNew(q));
   }
-  return { focus: () => input.focus(), clear: () => { input.value = ''; out.innerHTML = ''; } };
+  return { focus: () => input.focus(), clear: () => { input.value = ''; out.innerHTML = ''; if (guess) guess.innerHTML = ''; } };
+}
+
+// Camera photos are 3000–4000 px; text reading needs far less. Smaller = faster to the reader.
+async function shrinkImage(file, max) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    if (k === 1 && file.size < 1.5e6) return file;
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise((res) => c.toBlob((b) => res(b || file), 'image/jpeg', 0.85));
+  } catch { return file; }
 }
 
 // ---------------------------------------------------------------------------

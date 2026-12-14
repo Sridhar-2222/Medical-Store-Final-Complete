@@ -679,6 +679,35 @@ const errorsRef = [];
   step('signed out: ?open=billing survives reload + sign-in and lands on billing');
   await page.click('[data-back]'); await page.waitForSelector('[data-nav=more]');
 
+  // ---- Android app: photo search on the bill screen (native reader simulated) ----
+  { const ap = await ctx.newPage(); ap.on('pageerror', (e) => errors.push('pageerror(app): ' + e.message)); await ap.route('https://xeedfxkxecegmkxuqpti.supabase.co/**', handle);
+    await ap.addInitScript(() => {
+      window.__reads = 0;
+      const plugin = { addListener() {}, minimizeApp() {}, takeShared: async () => ({ files: [] }),
+        read: async ({ base64 }) => { window.__reads++; window.__b64 = base64.slice(0, 30); return { text: '', width: 800, height: 600, lines: [
+          { text: 'DOLO 650', x: 10, y: 40, w: 300, h: 60 }, { text: 'Zifi', x: 10, y: 300, w: 80, h: 20 }, { text: 'B.No. X1 Exp 05/27', x: 10, y: 400, w: 200, h: 12 }] }; } };
+      window.Capacitor = { isNativePlatform: () => true, registerPlugin: () => plugin };
+    });
+    await ap.goto('http://localhost:8765/app/index.html?open=billing');
+    await ap.waitForSelector('[data-open], #cTier'); if (!(await ap.$('#cTier'))) await ap.click('[data-open]');
+    await ap.waitForSelector('#skuScan', { state: 'attached' });
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    await ap.setInputFiles('#skuScan', { name: 'strip.png', mimeType: 'image/png', buffer: png });
+    await ap.waitForFunction(() => document.querySelector('#skuGuess').textContent.trim() && !/…/.test(document.querySelector('#skuGuess').textContent)).catch(() => {}); if (!(await ap.$('[data-guess]'))) throw new Error('no guesses: ' + await ap.textContent('#skuGuess') + ' ' + errors.join(' / '));
+    const guesses = await ap.$$eval('[data-guess]', (b) => b.map((x) => x.dataset.guess));
+    if (guesses.join('|') !== 'DOLO 650|Zifi') throw new Error('guesses ' + guesses.join('|'));
+    if ((await ap.inputValue('#skuSearch')) !== 'DOLO 650') throw new Error('search not filled');
+    await ap.waitForSelector('#skuResults [data-id="sku-dolo"]');
+    await ap.screenshot({ path: `${OUT}/30-scan-app.png` });
+    await ap.click('[data-guess="Zifi"]'); await ap.waitForSelector('#skuResults [data-id="sku-zifi"]');
+    if (!(await ap.evaluate(() => window.__reads === 1 && /^data:image\//.test(window.__b64)))) throw new Error('native reader not called once with an image');
+    await ap.click('#skuResults [data-id="sku-zifi"]');
+    await ap.close(); }
+  { const wp = await ctx.newPage(); await wp.route('https://xeedfxkxecegmkxuqpti.supabase.co/**', handle);
+    await wp.goto('http://localhost:8765/app/index.html?open=billing'); await wp.waitForSelector('[data-open], #cTier'); if (!(await wp.$('#cTier'))) await wp.click('[data-open]');
+    await wp.waitForSelector('#skuSearch'); if (await wp.$('#skuScan')) throw new Error('photo search shown in the web browser'); await wp.close(); }
+  step('Android app: 📷 on the bill screen → phone reads the strip → "DOLO 650" searched, "Zifi" one tap away; plain browser shows no 📷');
+
   // ---- Customer circle ----
   await ctx.grantPermissions(['geolocation'], { origin: 'http://localhost:8765' }); await ctx.setGeolocation({ latitude: 17.385, longitude: 78.4867 });
   const shop = businesses[0];
