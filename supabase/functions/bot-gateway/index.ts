@@ -5,13 +5,17 @@
 // Called by the bot's server only, with the shared bot key. No user data is
 // returned: role names, or a button address.
 //
-// Secrets: BOT_GATEWAY_KEY (required, same value in the bot's secrets);
-//          SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY (automatic).
+// The key: the bot project's secret PHARMA_BOT_GATEWAY_KEY. Only its SHA-256 (the
+// DIGEST Supabase shows next to the secret) is kept here, so this file holds nothing
+// secret. To change the key: save a new value in the bot project, put its DIGEST in
+// KEY_DIGESTS (or the BOT_GATEWAY_DIGESTS secret, comma-separated) and redeploy.
+// Secrets: SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY (automatic).
 // Deploy with verify_jwt = false: the bot has no Supabase login, the key is checked here.
 //
-// POST  header x-bot-key: <key>
-//   { "action": "who",       "phone": "9848022338" }               -> { "roles": ["chemist"] }
-//   { "action": "open-link", "phone": "9848022338", "open": "stock" }
+// POST  body field "key": the secret's value exactly as stored (not trimmed; it may hold
+//       line breaks, which is why it goes in the body, not a header).
+//   { "key": "…", "action": "who",       "phone": "9848022338" }   -> { "roles": ["chemist"] }
+//   { "key": "…", "action": "open-link", "phone": "9848022338", "open": "stock" }
 //        -> { "url": "https://…/app/?open=stock#bh=<code>", "signed_in": true,  "expires_in": 600 }
 //        -> { "url": "https://…/app/?open=stock",           "signed_in": false }  (unknown number,
 //           several accounts on one number, or too many codes asked for)
@@ -23,6 +27,9 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 const APP_URL = Deno.env.get("APP_URL") ?? "https://sridhar-2222.github.io/Medical-Store-Final-Complete/app/";
 const PAGES = new Set(["billing", "sales", "purchase", "stock", "stockin", "alerts", "shortage", "accounts", "patients", "photos", "summary", "circle", "orders"]);
 const MAX_CODES_PER_10_MIN = 5;
+// SHA-256 of the bot project's PHARMA_BOT_GATEWAY_KEY (set 14 Dec 2026).
+const KEY_DIGESTS = (Deno.env.get("BOT_GATEWAY_DIGESTS") ?? "bc21b4bdc32daf7580430416a0631d281ce3767d47b0a666a891fd8cfe8f005d")
+  .split(",").map((d) => d.trim().toLowerCase()).filter((d) => /^[0-9a-f]{64}$/.test(d));
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -51,12 +58,15 @@ async function sha256(s: string): Promise<string> {
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json(405, { error: "POST only" });
-  const key = Deno.env.get("BOT_GATEWAY_KEY");
-  if (!key) return json(503, { error: "not set up" });
-  if (!sameKey(req.headers.get("x-bot-key") ?? "", key)) return json(401, { error: "bad key" });
+  if (!KEY_DIGESTS.length) return json(503, { error: "not set up" });
 
-  let body: { action?: string; phone?: string; open?: string };
-  try { body = await req.json(); } catch { return json(400, { error: "bad json" }); }
+  let body: { key?: string; action?: string; phone?: string; open?: string };
+  try { body = await req.json(); } catch { return json(401, { error: "bad key" }); }
+  const given = typeof body.key === "string" ? body.key : (req.headers.get("x-bot-key") ?? "");
+  const digest = given ? await sha256(given) : "";
+  let ok = false;
+  for (const d of KEY_DIGESTS) if (sameKey(digest, d)) ok = true; // check every one: no early exit
+  if (!ok) return json(401, { error: "bad key" });
   const phone = mobile(body.phone);
   if (!phone) return json(400, { error: "bad phone" });
 
