@@ -28,6 +28,7 @@ const catalog = [
   { id: 'sku-azee', brand_name: 'Azee 500', salt_composition: 'Azithromycin 500mg', dosage_form: 'Tab', pack_size: 3, pack_label: '3 Tab', mrp: 71.5, schedule: 'H', category: 'Rx', gst_rate: 12, hsn: '3004', verified: true },
 ];
 const stock = []; const bills = []; const registerRows = []; const customers = [];
+const distPublished = []; const distGrants = [];
 const shopPhotos = []; const objects = {}; const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const circleContacts = []; const circleMembers = []; const circleOrders = []; const customerFiles = []; const placesRows = []; const videosRows = []; const circleObjects = {};
 const distributors = []; const shortage = []; const purchaseLines = []; const money = []; const schedRows = [];
@@ -141,6 +142,17 @@ async function handle(route) {
     if ((url.searchParams.get('select') || '').includes('sku:')) rows = rows.map((r) => ({ ...r, sku: catalog.find((c) => c.id === r.sku_id) }));
     return json(200, rows.sort((a, b) => (a.expiry || '9999').localeCompare(b.expiry || '9999')));
   }
+  // Distributor stock: the chemist's view never carries rates (the SQL function leaves rate_paise out).
+  if (p === '/rest/v1/rpc/distributor_publish') { const ds = businesses.find((x) => x.id === body.p_distributor); for (const it of body.p_items) distPublished.push({ distributor_id: body.p_distributor, distributor_name: ds.trade_name, as_of: body.p_as_of, shared_at: new Date().toISOString(), name: it.name, strength: it.strength, pack: it.pack, qty: it.qty, availability: it.availability, rate_paise: it.rate_paise }); return json(200, uuid()); }
+  if (p === '/rest/v1/rpc/chemist_distributor_stock') {
+    // Mirrors the SQL: one line per medicine, best batch wins (in > low > out > unknown); no batch, quantity or rate.
+    const R = { in: 3, low: 2, out: 1, unknown: 0 }; const agg = new Map();
+    for (const r of distPublished) { const k = [r.distributor_id, r.name, r.strength, r.pack].join('|'); const g = agg.get(k) || { distributor_id: r.distributor_id, distributor_name: r.distributor_name, as_of: r.as_of, shared_at: r.shared_at, name: r.name, strength: r.strength, pack: r.pack, availability: 'unknown' }; if (R[r.availability] > R[g.availability]) g.availability = r.availability; agg.set(k, g); }
+    return json(200, [...agg.values()]);
+  }
+  if (p === '/rest/v1/rpc/distributor_grants_list') return json(200, distGrants.map((g) => ({ ...g })));
+  if (p === '/rest/v1/rpc/distributor_grant') { distGrants.push({ chemist_id: uuid(), chemist_name: 'Ravi Medicals', chemist_code: body.p_chemist_code, granted_at: new Date().toISOString(), revoked_at: null }); return json(200, 'Ravi Medicals'); }
+  if (p === '/rest/v1/rpc/distributor_revoke') { const g = distGrants.find((x) => x.chemist_id === body.p_chemist); if (g) g.revoked_at = new Date().toISOString(); return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } }); }
   if (p === '/rest/v1/rpc/search_medicine_sku') return json(200, catalog.filter((c) => c.brand_name.toLowerCase().includes(body.search_text.toLowerCase())).map((c) => ({ sku_id: c.id, brand_name: c.brand_name })));
   if (p === '/rest/v1/medicine_master') { const rows = filterRows(catalog, url.searchParams); return json(200, (req.headers()['accept'] || '').includes('vnd.pgrst.object') ? rows[0] : rows); }
   if (p === '/rest/v1/rpc/add_medicine') { const id = 'sku-' + uuid(); catalog.push({ id, brand_name: body.p_brand_name, salt_composition: body.p_salt_composition, dosage_form: body.p_dosage_form, pack_size: body.p_pack_size, pack_label: `${body.p_pack_size} ${body.p_dosage_form}`, mrp: body.p_mrp_paise / 100, schedule: body.p_schedule, category: body.p_category, gst_rate: body.p_gst_rate, hsn: null, verified: false }); return json(200, id); }
@@ -898,6 +910,42 @@ const errorsRef = [];
   { const w = await cp.evaluate(() => document.documentElement.scrollWidth); if (w > 390) throw new Error('customer overflow ' + w); }
   await cctx.close();
   { const w = await page.evaluate(() => document.documentElement.scrollWidth); if (w > 390) throw new Error('photo buttons overflow ' + w); }
+
+  // ---- Distributor stock list (plan step 4): distributor publishes and shares; chemist sees dated list, no rates ----
+  { const me = businesses.find((b) => members.some((m) => m.business_id === b.id && m.user_id === users['owner@test.local'].id));
+    const origType = me.business_type;
+    distPublished.push({ distributor_id: 'old-agency', distributor_name: 'Old Agency', as_of: '2020-01-01', shared_at: new Date().toISOString(), name: 'Paracetamol 500', strength: '500mg', pack: '10 Tab', qty: 5, availability: 'low', rate_paise: 100 });
+    const reopen = async () => { await page.goto('http://localhost:8765/app/index.html'); await page.waitForSelector('[data-nav=stockhub], [data-open]'); if (!(await page.$('[data-nav=stockhub]'))) await page.click('[data-open]'); await page.waitForSelector('[data-nav=stockhub]'); };
+    // distributor side
+    me.business_type = 'distributor'; await reopen();
+    await page.click('[data-nav=stockhub]'); await page.click('[data-go=distshare]'); await page.waitForSelector('#dsFile');
+    await page.setInputFiles('#dsFile', { name: 'stock.csv', mimeType: 'text/csv', buffer: Buffer.from('Product,Strength,Pack,Batch,Qty,Rate,Status\nDolo 650,650mg,15 Tab,DL1,40,22.5,\nAzee 500,500mg,3 Tab,AZ1,0,50,\nDolo 650,650mg,15 Tab,DL1,40,22.5,\nDolo 650,650mg,15 Tab,DL2,60,22.5,\nPan 40,40mg,15 Tab,PN1,7,30,Low\n') });
+    await page.waitForSelector('#dsPublishBtn');
+    if (!(await page.textContent('#dsPreview')).includes('Azee 500')) throw new Error('preview missing rows');
+    await page.click('#dsPublishBtn'); await page.waitForFunction(() => document.querySelector('.notice.good'));
+    if (!distPublished.some((r) => r.name === 'Dolo 650' && r.rate_paise === 2250)) throw new Error('published rows missing');
+    if (distPublished.filter((r) => r.name === 'Dolo 650' && r.distributor_id === me.id).length !== 2) throw new Error('batches not kept apart / repeat not dropped');
+    await page.fill('#dsCode', 'RAVI01'); await page.click('#dsShareBtn'); await page.waitForFunction(() => document.querySelector('#dsGrants') && document.querySelector('#dsGrants').textContent.includes('Ravi Medicals'));
+    step('distributor: CSV previewed (duplicate dropped), list published, shared with a shop by code');
+    await page.click('#dsGrants [data-dsstop]'); await page.waitForFunction(() => document.querySelector('#dsGrants') && !document.querySelector('#dsGrants [data-dsstop]'));
+    if (!distGrants[0].revoked_at) throw new Error('grant not revoked');
+    // chemist side (same mocked shop, business back to its own type)
+    me.business_type = origType; await reopen();
+    await page.click('[data-nav=stockhub]'); await page.click('[data-go=distmine]'); await page.waitForSelector('#dmList .card');
+    const dm = await page.textContent('#dmList');
+    if (!dm.includes('Dolo 650') || !dm.includes('Old Agency')) throw new Error('chemist list');
+    if (dm.split('Dolo 650').length !== 2) throw new Error('batches not shown as one product line');
+    if (dm.includes('DL1') || dm.includes('DL2')) throw new Error('batch numbers leaked to chemist');
+    const panRow = await page.$eval('#dmList [data-dshort="Pan 40"]', (b) => b.closest('.li').textContent);
+    if (!/Low|తక్కువ/.test(panRow)) throw new Error('"low" not shown to chemist: ' + panRow);
+    if (/\b(40|60|100|7)\b/.test(dm.replace(/650mg|500mg|40mg|Pan 40|Dolo 650|Azee 500|15 Tab|3 Tab|10 Tab|Paracetamol 500/g, ''))) throw new Error('quantity leaked to chemist view');
+    if (!(await page.$('#dmList .notice.warn'))) throw new Error('old list not flagged');
+    if (/22\.5|2250|₹/.test(dm)) throw new Error('rate leaked to chemist view');
+    const before = shortage.length;
+    await page.click('#dmList [data-dshort]'); await page.waitForSelector('#dmList .in');
+    if (shortage.length !== before + 1) throw new Error('shortage not added');
+    step('chemist: dated list with "old list" flag, "Low" kept, no rates/quantities/batches shown, one tap adds to shortage book');
+  }
 
   console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'no console errors');
   await browser.close(); server.close();

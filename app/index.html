@@ -210,6 +210,9 @@
 <script src="../lib/salary.js"></script>
 <script src="manage.js"></script>
 <script src="hub.js"></script>
+<script src="../lib/distributorStock.js"></script>
+<script src="vendor/xlsx.mini.min.js"></script>
+<script src="distributor.js"></script>
 <script src="photos.js"></script>
 <script src="circle.js"></script>
 <script src="pbill.js"></script>
@@ -272,7 +275,7 @@ const TEXT = {
   },
 };
 
-for (const l of ['te', 'en']) Object.assign(TEXT[l], BILL_TEXT[l], MANAGE_TEXT[l], HUB_TEXT[l], PHOTO_TEXT[l], CIRCLE_TEXT[l], PB_TEXT[l]);
+for (const l of ['te', 'en']) Object.assign(TEXT[l], BILL_TEXT[l], MANAGE_TEXT[l], HUB_TEXT[l], PHOTO_TEXT[l], CIRCLE_TEXT[l], PB_TEXT[l], DIST_TEXT[l]);
 let lang = localStorage.getItem('bharose_lang') || 'te';
 const t = (k) => (TEXT[lang] && TEXT[lang][k]) || TEXT.en[k] || k;
 
@@ -404,7 +407,7 @@ function render() {
   if (state.selected && state.view === 'staff') return renderStaff();
   if (state.selected && state.view === 'settings') return renderSettings();
   if (state.selected && state.inbox.length && !['photos', 'photo', 'ids', 'pbbatch', 'pbreview', 'newmed'].includes(state.view)) return renderInbox();
-  const hub = { sales: renderSalesHub, purchase: renderPurchaseHub, stockhub: renderStockHub, accounts: renderAccountsHub, more: renderMore, cashbook: renderCashBook, cdues: renderCustomerDues, ddues: renderDistributorDues, expenses: renderExpenses, shortage: renderShortage, patients: renderPatients, patient: renderPatient, schedule: renderSchedule, photos: renderPhotos, photo: renderPhoto, pbreview: renderPbReview, pbbatch: renderPbBatch, ...SHOP_CIRCLE_VIEWS }[state.view];
+  const hub = { sales: renderSalesHub, purchase: renderPurchaseHub, stockhub: renderStockHub, distmine: renderDistMine, distshare: renderDistShare, accounts: renderAccountsHub, more: renderMore, cashbook: renderCashBook, cdues: renderCustomerDues, ddues: renderDistributorDues, expenses: renderExpenses, shortage: renderShortage, patients: renderPatients, patient: renderPatient, schedule: renderSchedule, photos: renderPhotos, photo: renderPhoto, pbreview: renderPbReview, pbbatch: renderPbBatch, ...SHOP_CIRCLE_VIEWS }[state.view];
   if (state.selected && hub) return hub();
   if (state.view === 'business' && state.selected) return renderBusiness();
   return renderHome();
