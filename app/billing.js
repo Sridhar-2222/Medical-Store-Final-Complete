@@ -9,7 +9,7 @@ const BILL_TEXT = {
     tier_walk_in: 'సాధారణ', tier_regular: 'రెగ్యులర్', tier_chronic: 'దీర్ఘకాల వ్యాధి', tier_senior: 'వృద్ధులు', tier_special: 'ప్రత్యేక',
     searchMed: 'మందు పేరు వెతకండి', scanMed: 'ఫోటోతో వెతకండి', scanReading: 'చదువుతోంది…', scanNone: 'పేరు దొరకలేదు', searchHint: 'కనీసం 2 అక్షరాలు', inStock: 'స్టాక్:', noStock: 'స్టాక్ లేదు', notFound: 'దొరకలేదు.',
     addNewMed: '+ కొత్త మందు కేటలాగ్‌లో చేర్చండి', strip: 'స్ట్రిప్ / ప్యాక్', loose: 'విడిగా', qty: 'పరిమాణం', chooseBatch: 'బ్యాచ్ (ముందు expiry అయ్యేది ముందు)',
-    add: 'బిల్లులో చేర్చు', cancel: 'రద్దు', patientAsked: '🔔 పేషెంట్ అడిగారు', askName: 'పేరు', askPhone: 'ఫోన్', askSaved: 'షార్టేజ్ బుక్‌లో చేర్చాం · వచ్చాక గుర్తు చేస్తాం', noBatches: 'ఈ మందుకు స్టాక్ లేదు. ముందు స్టాక్ ఎంటర్ చేయండి.', addStockNow: 'స్టాక్ ఎంటర్ చేయండి',
+    add: 'బిల్లులో చేర్చు', cancel: 'రద్దు', distOpt: 'డిస్ట్రిబ్యూటర్', patientAsked: '🔔 పేషెంట్ అడిగారు', askName: 'పేరు', askPhone: 'ఫోన్', askSaved: 'షార్టేజ్ బుక్‌లో చేర్చాం · వచ్చాక గుర్తు చేస్తాం', noBatches: 'ఈ మందుకు స్టాక్ లేదు. ముందు స్టాక్ ఎంటర్ చేయండి.', addStockNow: 'స్టాక్ ఎంటర్ చేయండి',
     moreThanBatch: 'ఈ బ్యాచ్‌లో అంత స్టాక్ లేదు. ఉన్నది:', items: 'మందులు', noItems: 'ఇంకా మందులు చేర్చలేదు.', remove: 'తీసివేయి',
     disc: 'డిస్కౌంట్', auto: 'ఆటో', billDisc: 'మొత్తం బిల్లు డిస్కౌంట్', grossMrp: 'MRP మొత్తం', discount: 'డిస్కౌంట్', taxable: 'పన్ను విలువ',
     roundOff: 'రౌండ్ ఆఫ్', payable: 'చెల్లించాల్సింది', payment: 'చెల్లింపు', cash: 'నగదు', upi: 'UPI', card: 'కార్డ్', credit: 'అప్పు', split: 'విభజన',
@@ -33,7 +33,7 @@ const BILL_TEXT = {
     tier_walk_in: 'Walk-in', tier_regular: 'Regular', tier_chronic: 'Chronic', tier_senior: 'Senior citizen', tier_special: 'Special',
     searchMed: 'Search medicine', scanMed: 'Search by photo', scanReading: 'Reading…', scanNone: 'Name not read', searchHint: 'At least 2 letters', inStock: 'Stock:', noStock: 'No stock', notFound: 'Not found.',
     addNewMed: '+ Add a new medicine to the catalog', strip: 'Strip / pack', loose: 'Loose', qty: 'Quantity', chooseBatch: 'Batch (earliest expiry first)',
-    add: 'Add to bill', cancel: 'Cancel', patientAsked: '🔔 Patient asked', askName: 'Name', askPhone: 'Phone', askSaved: 'Added to shortage book · reminder when it arrives', noBatches: 'No stock for this medicine. Enter stock first.', addStockNow: 'Enter stock',
+    add: 'Add to bill', cancel: 'Cancel', distOpt: 'Distributor', patientAsked: '🔔 Patient asked', askName: 'Name', askPhone: 'Phone', askSaved: 'Added to shortage book · reminder when it arrives', noBatches: 'No stock for this medicine. Enter stock first.', addStockNow: 'Enter stock',
     moreThanBatch: 'Not enough in this batch. Available:', items: 'Items', noItems: 'No items yet.', remove: 'Remove',
     disc: 'Discount', auto: 'Auto', billDisc: 'Whole-bill discount', grossMrp: 'MRP total', discount: 'Discount', taxable: 'Taxable value',
     roundOff: 'Round off', payable: 'Payable', payment: 'Payment', cash: 'Cash', upi: 'UPI', card: 'Card', credit: 'Credit', split: 'Split',
@@ -600,7 +600,7 @@ function renderStockIn() {
     ${backButton('business')}
     <h2>${esc(t('stockInTitle'))}</h2>
     <div class="card">
-      ${sel ? `<h3>${esc(sel.brand_name)} <span class="muted">${esc(sel.pack_label)}</span></h3><button type="button" class="linkbtn" id="changeSku">↺ ${esc(t('searchMed'))}</button>` : '<div id="searchBox"></div>'}
+      ${sel ? `<h3>${esc(sel.brand_name)} <span class="muted">${esc(sel.pack_label)}</span></h3><small class="muted" id="lastBuy"></small><button type="button" class="linkbtn" id="changeSku">↺ ${esc(t('searchMed'))}</button>` : '<div id="searchBox"></div>'}
     </div>
     ${sel ? `
     <form class="card" id="stockForm" novalidate>
@@ -617,6 +617,7 @@ function renderStockIn() {
         <div><label for="sFree">${esc(t('freePacks'))}</label><input id="sFree" inputmode="numeric" value="0"></div>
         <div><label for="sGst">${esc(t('gstRate'))}</label><input id="sGst" inputmode="decimal" value="${esc(String(Number(sel.gst_rate ?? 5)))}"></div>
       </div>
+      <label for="sDist">${esc(t('distOpt'))} <span class="opt">${esc(t('optional'))}</span></label><input id="sDist" list="sDists" maxlength="120" autocomplete="off"><datalist id="sDists"></datalist>
       <div class="err" id="sErr"></div>
       <button class="btn" type="submit">${esc(t('saveStock'))}</button>
     </form>` : ''}`;
@@ -630,6 +631,15 @@ function renderStockIn() {
     return;
   }
   app.querySelector('#changeSku').addEventListener('click', () => { state.stockIn = null; renderStockIn(); });
+  let dists = [];
+  db.from('distributors').select('id,name').eq('business_id', ctx.b.id).order('name').then(({ data }) => {
+    dists = data || []; const dl = app.querySelector('#sDists'); if (dl) dl.innerHTML = dists.map((d) => `<option value="${esc(d.name)}"></option>`).join('');
+  });
+  lastPurchases(ctx.b.id, [sel.id]).then((m) => {
+    const el = app.querySelector('#lastBuy'); const r = m[sel.id]; if (!el || !r) return;
+    el.textContent = lastBuyText(r);
+    const who = (r.distributor && r.distributor.name) || r.distributor_name; const inp = app.querySelector('#sDist'); if (inp && who && !inp.value) inp.value = who;
+  });
   app.querySelector('#stockForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const E = Eng();
@@ -659,6 +669,10 @@ function renderStockIn() {
       p_mrp_paise: mrp, p_cost_paise: cost, p_units: units, p_gst_rate: gstRate,
     });
     if (error) { err.textContent = friendlyError(error); btn.disabled = false; return; }
+    { const name = $('sDist').value.trim(); const d = distributorByName(dists, name);
+      await recordPurchases(ctx.b.id, [{ sku_id: sel.id, distributor_id: d ? d.id : null, distributor_name: d || name.length < 2 ? null : name.slice(0, 120),
+        batch_no: $('sBatch').value.trim().slice(0, 30), expiry: exp.toISOString().slice(0, 10), packs, free_packs: free, units,
+        rate_paise: rate, gst_rate: gstRate, mrp_paise: mrp, cost_paise: cost, source: 'manual' }]); }
     const waiting = await stockArrived(ctx.b.id, [sel.id]);
     state.flash = { kind: 'good', text: `${t('stockSaved')} ✓ ${sel.brand_name} · ${packs + free} × ${sel.pack_label}${arrivedFlash(waiting)}` };
     state.stockIn = null;

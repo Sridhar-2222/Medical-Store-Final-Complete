@@ -29,7 +29,7 @@ const catalog = [
 const stock = []; const bills = []; const registerRows = []; const customers = [];
 const shopPhotos = []; const objects = {}; const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const circleContacts = []; const circleMembers = []; const circleOrders = []; const customerFiles = []; const placesRows = []; const videosRows = []; const circleObjects = {};
-const distributors = []; const shortage = []; const money = []; const schedRows = [];
+const distributors = []; const shortage = []; const purchaseLines = []; const money = []; const schedRows = [];
 const watch = []; const staff = []; const salaryMonths = []; const adjustments = [];
 const Salary = require(ROOT + '/lib/salary.js');
 // tiny PostgREST filter: eq / neq / gt / in
@@ -265,6 +265,11 @@ async function handle(route) {
     row.ai_items = items; row.ai_read_at = new Date().toISOString();
     return json(200, { request_id: 'r1', model: 'gemini-2.5-flash', is_prescription: true, items, summary: { total: 3, auto_matched: 1, needs_review: 1, manual_required: 1 }, warnings: [], timings_ms: { gemini: 1, matching: 1, total: 2 } });
   }
+  if (p === '/rest/v1/purchase_lines') {
+    if (req.method() === 'POST') { for (const r of [].concat(body)) { if (r.created_by || r.id) return json(403, { message: 'permission denied' }); if (r.distributor_id && !distributors.some((d) => d.id === r.distributor_id && d.business_id === r.business_id)) return json(400, { message: 'Distributor is not in this business', code: '22023' }); purchaseLines.push({ id: uuid(), created_at: new Date().toISOString(), ...r }); } return route.fulfill({ status: 201, headers: { 'access-control-allow-origin': '*' } }); }
+    const rows = filterRows(purchaseLines, url.searchParams).slice().sort((a, b) => b.created_at.localeCompare(a.created_at)).map((r) => ({ ...r, distributor: r.distributor_id ? { name: distributors.find((d) => d.id === r.distributor_id).name } : null }));
+    return json(200, rows);
+  }
   if (p === '/rest/v1/shortage_items') return table(shortage, (r) => (r.qty < 1 ? 'qty' : null), { status: 'open', distributor_id: null, sku_id: null });
   if (p === '/rest/v1/money_entries') {
     if (req.method() === 'POST') body.entry_date = body.entry_date || new Date(Date.now() + 19800000).toISOString().slice(0, 10);
@@ -354,7 +359,7 @@ const errorsRef = [];
   await page.fill('#skuSearch', 'dolo'); await page.click('.result[data-id=sku-dolo]');
   await page.fill('#sBatch', 'DL2401'); await page.fill('#sExp', '08/28'); await page.fill('#sRate', '22.00'); await page.fill('#sPacks', '10'); await page.fill('#sFree', '0');
   await page.click('#stockForm button[type=submit]'); await page.waitForSelector('.notice.good');
-  if (stock[0].stock_units !== 150 || stock[0].cost_paise !== 2200) throw new Error('stock-in wrong ' + JSON.stringify(stock[0])); step('stock-in Dolo 650: 10 strips = 150 tablets');
+  if (stock[0].stock_units !== 150 || stock[0].cost_paise !== 2200) throw new Error('stock-in wrong ' + JSON.stringify(stock[0])); if (purchaseLines.length !== 1 || purchaseLines[0].source !== 'manual' || purchaseLines[0].units !== 150 || purchaseLines[0].rate_paise !== 2200) throw new Error('purchase line ' + JSON.stringify(purchaseLines)); step('stock-in Dolo 650: 10 strips = 150 tablets (purchase history row saved)');
   await page.fill('#skuSearch', 'zifi'); await page.click('.result[data-id=sku-zifi]');
   await page.fill('#sBatch', 'ZF77'); await page.fill('#sExp', '12/27'); await page.fill('#sPacks', '5');
   await page.click('#stockForm button[type=submit]'); await page.waitForSelector('.notice.good'); step('stock-in Zifi 200 (Schedule H1)');
@@ -638,6 +643,7 @@ const errorsRef = [];
     if (!(await page.isChecked('[data-line="2"] [data-f=include]')) || (await page.inputValue('[data-line="1"] [data-f=expiry]')) !== '') throw new Error('new med not attached / edits lost');
     await page.click('#pbSave'); await page.waitForSelector('#pbCheck');
     const dolo = stock.find((x) => x.batch_no === 'DL123'); const zifi = stock.find((x) => x.batch_no === 'ZF9');
+    { const pl = purchaseLines.filter((x) => x.source === 'bill'); if (pl.length !== 3 || pl.some((x) => x.invoice_no !== 'SB/1234' || !x.bill_photo_id || x.distributor_name !== 'Sri Balaji Pharma Distributors' && !x.distributor_id) || pl.find((x) => x.batch_no === 'DL123').packs !== 10) throw new Error('bill purchase lines ' + JSON.stringify(pl)); }
     if (!dolo || dolo.stock_units !== 180 || dolo.expiry !== '2028-08-31' || dolo.mrp_paise !== 3091 || !dolo.cost_paise) throw new Error('dolo ' + JSON.stringify(dolo));
     if (!zifi || zifi.stock_units !== 50 || zifi.expiry !== null || stock.length !== stockBefore + 3 || stock.find((x) => x.batch_no === 'Q1').stock_units !== 30) throw new Error('zifi ' + JSON.stringify(zifi));
     const d = distributors.find((x) => x.name === 'Sri Balaji Pharma Distributors'); const bill = money.slice(moneyBefore).find((x) => x.kind === 'distributor_bill');
@@ -699,9 +705,18 @@ const errorsRef = [];
     await openDirect('stockin', '#skuSearch');
     await page.fill('#skuSearch', 'Azee'); await page.click('.result[data-id=sku-azee]');
     await page.fill('#sBatch', 'AZ1'); await page.fill('#sExp', '10/28'); await page.fill('#sPacks', '4'); await page.fill('#sFree', '0');
+    await page.fill('#sRate', '50'); await page.fill('#sDist', 'sri ram pharma');
     await page.click('#stockForm button[type=submit]'); await page.waitForSelector('.notice.good');
     if (!(await page.textContent('.notice.good')).includes('Sita Devi') || ask.status !== 'received') throw new Error('arrival not flagged ' + await page.textContent('.notice.good') + ' ' + ask.status);
     step('stock in Azee 500 → shortage line received, "🔔 Sita Devi asked" shown');
+    { const pl = purchaseLines.find((x) => x.sku_id === 'sku-azee'); if (!pl || pl.distributor_id !== distributors[0].id || pl.distributor_name !== null || pl.rate_paise !== 5000) throw new Error('azee purchase ' + JSON.stringify(pl)); }
+    await openDirect('stockin', '#skuSearch'); await page.fill('#skuSearch', 'Azee'); await page.click('.result[data-id=sku-azee]');
+    await page.waitForFunction(() => /Sri Ram Pharma/.test(document.querySelector('#lastBuy').textContent) && /50/.test(document.querySelector('#lastBuy').textContent));
+    if ((await page.inputValue('#sDist')) !== 'Sri Ram Pharma') throw new Error('distributor not prefilled');
+    step('purchase history: distributor typed in any case links to "Sri Ram Pharma"; next stock-in shows "🕘 Last bought: Sri Ram Pharma · ₹50" and pre-fills the distributor');
+    await openDirect('shortage', '[data-stab]'); await page.click('[data-stab=open]'); await page.click('#shAddBtn'); await page.fill('#shAdd #skuSearch', 'Azee'); await page.click('#shAdd .result[data-id=sku-azee]'); await page.click('#shAddSave');
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-last]')].some((e) => /Sri Ram Pharma/.test(e.textContent)));
+    step('shortage book line for Azee shows "🕘 Last bought: Sri Ram Pharma"');
     await openDirect('shortage', '[data-stab]'); await page.click('[data-stab=received]'); await page.waitForSelector('[data-tell]');
     await page.evaluate(() => { window.__opened = []; window.open = (u) => { window.__opened.push(u); return null; }; });
     if ((await page.$$('[data-tell]')).length !== 2) throw new Error('expected Ravi (Zifi) and Sita (Azee) waiting');

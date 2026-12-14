@@ -321,6 +321,7 @@ async function savePb(ctx, gstShop) {
   }
   btn.disabled = true;
   let done = 0;
+  const savedNow = [];
   for (const { l } of todo) {
     btn.textContent = `${t('loading')} ${done + 1}/${todo.length}`;
     const { error } = await db.rpc('receive_stock', {
@@ -329,7 +330,7 @@ async function savePb(ctx, gstShop) {
       p_units: (Number(l.qty) + Number(l.free_qty || 0)) * l.sku.pack_size, p_gst_rate: Number(l.gst_percent),
     });
     if (error) { err.textContent = `${l.product_name}: ${friendlyError(error)}`; break; }
-    l.saved = true; l.include = false; l.selected_sku_id = l.sku.id; done += 1;
+    l.saved = true; l.include = false; l.selected_sku_id = l.sku.id; done += 1; savedNow.push(l);
   }
   // Distributor bill in the account book (once).
   const book = app.querySelector('#pbBook');
@@ -345,6 +346,17 @@ async function savePb(ctx, gstShop) {
       if (me.error) err.textContent = friendlyError(me.error); else ai.booked = true;
     }
   }
+  // Purchase history: who supplied what, when, at what rate.
+  { const dist = distributorByName(pb.dists, pb.supplierName);
+    const p = (v) => (v == null || v === '' || !(Number(v) >= 0) ? null : Eng.toPaise(String(Number(v).toFixed(2))));
+    await recordPurchases(ctx.b.id, savedNow.map((l) => ({
+      sku_id: l.sku.id, distributor_id: dist ? dist.id : null, distributor_name: dist ? null : (pb.supplierName.trim().length >= 2 ? pb.supplierName.trim().slice(0, 120) : null),
+      bill_photo_id: pb.photoId, invoice_no: (ai.invoice.no || '').trim().slice(0, 40) || null, invoice_date: ai.invoice.date || null,
+      batch_no: (l.batch_no || '').trim().slice(0, 30), expiry: String(l.expiry || '').trim() ? pbExpiryIso(l.expiry) : null,
+      packs: Number(l.qty), free_packs: Number(l.free_qty || 0), units: (Number(l.qty) + Number(l.free_qty || 0)) * l.sku.pack_size,
+      rate_paise: p(l.rate), discount_percent: Number(l.discount_percent || 0), gst_rate: Number(l.gst_percent), mrp_paise: p(l.mrp),
+      cost_paise: pbCostPaise(l, gstShop), source: 'bill',
+    }))); }
   // Remember what was saved, so the same bill is not stocked twice.
   const keep = { ...ai, lines: ai.lines.map(({ sku, options, include, ...rest }) => rest) };
   await db.from('shop_photos').update({ ai_items: keep }).eq('id', pb.photoId);
