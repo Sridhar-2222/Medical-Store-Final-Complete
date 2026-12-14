@@ -145,10 +145,10 @@ async function handle(route) {
   // Distributor stock: the chemist's view never carries rates (the SQL function leaves rate_paise out).
   if (p === '/rest/v1/rpc/distributor_publish') { const ds = businesses.find((x) => x.id === body.p_distributor); for (const it of body.p_items) distPublished.push({ distributor_id: body.p_distributor, distributor_name: ds.trade_name, as_of: body.p_as_of, shared_at: new Date().toISOString(), name: it.name, strength: it.strength, pack: it.pack, qty: it.qty, availability: it.availability, rate_paise: it.rate_paise }); return json(200, uuid()); }
   if (p === '/rest/v1/rpc/chemist_distributor_stock') {
-    // Mirrors the SQL: one line per medicine, batches added up, no batch numbers, no rates.
-    const agg = new Map();
-    for (const r of distPublished) { const k = [r.distributor_id, r.name, r.strength, r.pack].join('|'); const g = agg.get(k) || { distributor_id: r.distributor_id, distributor_name: r.distributor_name, as_of: r.as_of, shared_at: r.shared_at, name: r.name, strength: r.strength, pack: r.pack, qty: 0, availability: 'unknown' }; g.qty += r.qty || 0; agg.set(k, g); }
-    return json(200, [...agg.values()].map((g) => ({ ...g, availability: g.qty > 0 ? 'in' : 'out' })));
+    // Mirrors the SQL: one line per medicine, best batch wins (in > low > out > unknown); no batch, quantity or rate.
+    const R = { in: 3, low: 2, out: 1, unknown: 0 }; const agg = new Map();
+    for (const r of distPublished) { const k = [r.distributor_id, r.name, r.strength, r.pack].join('|'); const g = agg.get(k) || { distributor_id: r.distributor_id, distributor_name: r.distributor_name, as_of: r.as_of, shared_at: r.shared_at, name: r.name, strength: r.strength, pack: r.pack, availability: 'unknown' }; if (R[r.availability] > R[g.availability]) g.availability = r.availability; agg.set(k, g); }
+    return json(200, [...agg.values()]);
   }
   if (p === '/rest/v1/rpc/distributor_grants_list') return json(200, distGrants.map((g) => ({ ...g })));
   if (p === '/rest/v1/rpc/distributor_grant') { distGrants.push({ chemist_id: uuid(), chemist_name: 'Ravi Medicals', chemist_code: body.p_chemist_code, granted_at: new Date().toISOString(), revoked_at: null }); return json(200, 'Ravi Medicals'); }
@@ -919,7 +919,7 @@ const errorsRef = [];
     // distributor side
     me.business_type = 'distributor'; await reopen();
     await page.click('[data-nav=stockhub]'); await page.click('[data-go=distshare]'); await page.waitForSelector('#dsFile');
-    await page.setInputFiles('#dsFile', { name: 'stock.csv', mimeType: 'text/csv', buffer: Buffer.from('Product,Strength,Pack,Batch,Qty,Rate\nDolo 650,650mg,15 Tab,DL1,40,22.5\nAzee 500,500mg,3 Tab,AZ1,0,50\nDolo 650,650mg,15 Tab,DL1,40,22.5\nDolo 650,650mg,15 Tab,DL2,60,22.5\n') });
+    await page.setInputFiles('#dsFile', { name: 'stock.csv', mimeType: 'text/csv', buffer: Buffer.from('Product,Strength,Pack,Batch,Qty,Rate,Status\nDolo 650,650mg,15 Tab,DL1,40,22.5,\nAzee 500,500mg,3 Tab,AZ1,0,50,\nDolo 650,650mg,15 Tab,DL1,40,22.5,\nDolo 650,650mg,15 Tab,DL2,60,22.5,\nPan 40,40mg,15 Tab,PN1,7,30,Low\n') });
     await page.waitForSelector('#dsPublishBtn');
     if (!(await page.textContent('#dsPreview')).includes('Azee 500')) throw new Error('preview missing rows');
     await page.click('#dsPublishBtn'); await page.waitForFunction(() => document.querySelector('.notice.good'));
@@ -936,12 +936,15 @@ const errorsRef = [];
     if (!dm.includes('Dolo 650') || !dm.includes('Old Agency')) throw new Error('chemist list');
     if (dm.split('Dolo 650').length !== 2) throw new Error('batches not shown as one product line');
     if (dm.includes('DL1') || dm.includes('DL2')) throw new Error('batch numbers leaked to chemist');
+    const panRow = await page.$eval('#dmList [data-dshort="Pan 40"]', (b) => b.closest('.li').textContent);
+    if (!/Low|తక్కువ/.test(panRow)) throw new Error('"low" not shown to chemist: ' + panRow);
+    if (/\b(40|60|100|7)\b/.test(dm.replace(/650mg|500mg|40mg|Pan 40|Dolo 650|Azee 500|15 Tab|3 Tab|10 Tab|Paracetamol 500/g, ''))) throw new Error('quantity leaked to chemist view');
     if (!(await page.$('#dmList .notice.warn'))) throw new Error('old list not flagged');
     if (/22\.5|2250|₹/.test(dm)) throw new Error('rate leaked to chemist view');
     const before = shortage.length;
     await page.click('#dmList [data-dshort]'); await page.waitForSelector('#dmList .in');
     if (shortage.length !== before + 1) throw new Error('shortage not added');
-    step('chemist: dated list with "old list" flag, no rates shown, one tap adds to shortage book');
+    step('chemist: dated list with "old list" flag, "Low" kept, no rates/quantities/batches shown, one tap adds to shortage book');
   }
 
   console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'no console errors');

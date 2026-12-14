@@ -107,7 +107,7 @@ async function renderDistMine() {
         ${f.outdated ? `<div class="notice warn">${esc(t('dsOutdated'))}</div>` : ''}
         <small class="muted">${esc(t('dsSharedOn'))} ${esc(dateIST(g.shared))}</small>
         ${items.map((i) => `<div class="li"><div>${esc(i.name)}<small>${esc([i.strength, i.pack].filter(Boolean).join(' · '))}</small></div>
-          <div class="row" style="flex:0 0 auto;align-items:center">${i.qty != null ? `<b>${esc(i.qty)}</b>` : ''}${dsChip(i.availability)}
+          <div class="row" style="flex:0 0 auto;align-items:center">${dsChip(i.availability)}
           <button type="button" class="linkbtn" data-dshort="${esc(i.name)}" data-dsstr="${esc([i.strength, i.pack].filter(Boolean).join(' '))}">${esc(t('dsAddShort'))}</button></div></div>`).join('')
           || `<p class="muted">${esc(t('nothing'))}</p>`}
       </div>`;

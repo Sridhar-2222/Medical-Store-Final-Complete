@@ -112,8 +112,24 @@ test('chemist view: batches of one medicine add up to one line', () => {
   ];
   const agg = D.aggregateByProduct(lines);
   assert.equal(agg.length, 2);
-  assert.equal(agg[0].qty, 520);
   assert.equal(agg[0].batches, 2);
+  assert.equal(agg[0].qty, undefined); // chemists never get quantities
   assert.equal(agg[0].availability, 'in');
   assert.equal(agg[1].availability, 'out');
+});
+
+test('chemist view: "low" is kept, and the best batch wins', () => {
+  const agg = D.aggregateByProduct([
+    { name: 'PAN 40', pack: '15', availability: 'low' },
+    { name: 'PAN 40', pack: '15', availability: 'out' },
+    { name: 'AZEE 500', pack: '3', availability: 'low' },
+    { name: 'AZEE 500', pack: '3', availability: 'in' },
+    { name: 'ZIFI 200', pack: '10', availability: 'unknown' },
+  ]);
+  assert.deepEqual(agg.map((a) => a.availability), ['low', 'in', 'unknown']);
+});
+
+test('a line marked low with a quantity stays low', () => {
+  assert.equal(D.availability(5, 'Low'), 'low');
+  assert.equal(D.availability(0, 'Low'), 'out');
 });

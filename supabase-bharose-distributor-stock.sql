@@ -206,13 +206,15 @@ $$;
 
 -- ---------------------------------------------------------------------
 -- What a chemist sees: the latest list of each distributor that shares with them.
--- Prices (rate_paise) and any other commercial field are NOT returned.
+-- Prices (rate_paise), exact quantities, batch numbers and any other commercial field
+-- are NOT returned: only In stock / Low / Out / Not stated per medicine.
 -- ---------------------------------------------------------------------
+drop function if exists public.chemist_distributor_stock(uuid);
 create or replace function public.chemist_distributor_stock(p_chemist uuid)
 returns table (
   distributor_id uuid, distributor_name text, snapshot_id uuid, as_of date,
   shared_at timestamptz, source text,
-  name text, strength text, pack text, qty integer, availability text)
+  name text, strength text, pack text, availability text)
 language plpgsql stable security definer set search_path = ''
 as $$
 begin
@@ -227,13 +229,14 @@ begin
         on g.distributor_id = s.distributor_id and g.chemist_id = p_chemist and g.revoked_at is null
       order by s.distributor_id, s.created_at desc
     )
-    -- One line per medicine: batches are added up here, so batch numbers never reach a chemist.
+    -- One line per medicine: batches are combined here, so batch numbers and quantities
+    -- never reach a chemist. Best batch wins: In stock, then Low, then Out, then Not stated.
     select l.distributor_id, b.trade_name, l.id, l.as_of, l.created_at, l.source,
            i.name, i.strength, i.pack,
-           sum(i.qty)::integer,
-           case when coalesce(sum(i.qty), 0) > 0 then 'in'
-                when count(*) filter (where i.availability = 'unknown') = count(*) then 'unknown'
-                else 'out' end
+           case when bool_or(i.availability = 'in') then 'in'
+                when bool_or(i.availability = 'low') then 'low'
+                when bool_or(i.availability = 'out') then 'out'
+                else 'unknown' end
     from latest l
     join public.businesses b on b.id = l.distributor_id
     join public.distributor_stock_items i on i.snapshot_id = l.id
