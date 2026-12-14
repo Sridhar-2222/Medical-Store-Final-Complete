@@ -55,6 +55,10 @@ Read this first when continuing in a new session. Also read `docs/feature-regist
      Chemists see per medicine only: In stock / Low / Out / Not stated, the list date and outdated flag.
      No quantities, batch numbers or prices reach chemists (the database function leaves them out).
      Sharing works by the chemist's mobile number; shop code needs `supabase-bharose-shop-code.sql` (not applied).
+     Follow-up (branch `claude/project-thread-qgedbj`, not merged yet): "Share from my app stock" publishes today's
+     list straight from the shop's in-app stock (whole packs, loose = Low, expired left out, no rates, source `api`);
+     "Download stock as Excel" on the Stock screen and the share screen (Rate column for the owner only).
+     No SQL needed. Owner tested 14 Dec: distributor "Shiva agencies" registered and reached the share screen.
      Files: `lib/distributorStock.js`, `app/distributor.js`, `app/vendor/xlsx.mini.min.js` (SheetJS, Apache-2.0),
      `lib/bharoseFunctions.js` (5 actions), `supabase-bharose-distributor-stock.sql`.
    - Only the distributor's own data, sent by them. No copying from other apps (e.g. ValueMedi).

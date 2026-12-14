@@ -143,7 +143,7 @@ async function handle(route) {
     return json(200, rows.sort((a, b) => (a.expiry || '9999').localeCompare(b.expiry || '9999')));
   }
   // Distributor stock: the chemist's view never carries rates (the SQL function leaves rate_paise out).
-  if (p === '/rest/v1/rpc/distributor_publish') { const ds = businesses.find((x) => x.id === body.p_distributor); for (const it of body.p_items) distPublished.push({ distributor_id: body.p_distributor, distributor_name: ds.trade_name, as_of: body.p_as_of, shared_at: new Date().toISOString(), name: it.name, strength: it.strength, pack: it.pack, qty: it.qty, availability: it.availability, rate_paise: it.rate_paise }); return json(200, uuid()); }
+  if (p === '/rest/v1/rpc/distributor_publish') { const ds = businesses.find((x) => x.id === body.p_distributor); for (const it of body.p_items) distPublished.push({ source: body.p_source, distributor_id: body.p_distributor, distributor_name: ds.trade_name, as_of: body.p_as_of, shared_at: new Date().toISOString(), name: it.name, strength: it.strength, pack: it.pack, qty: it.qty, availability: it.availability, rate_paise: it.rate_paise }); return json(200, uuid()); }
   if (p === '/rest/v1/rpc/chemist_distributor_stock') {
     // Mirrors the SQL: one line per medicine, best batch wins (in > low > out > unknown); no batch, quantity or rate.
     const R = { in: 3, low: 2, out: 1, unknown: 0 }; const agg = new Map();
@@ -927,6 +927,18 @@ const errorsRef = [];
     if (distPublished.filter((r) => r.name === 'Dolo 650' && r.distributor_id === me.id).length !== 2) throw new Error('batches not kept apart / repeat not dropped');
     await page.fill('#dsCode', 'RAVI01'); await page.click('#dsShareBtn'); await page.waitForFunction(() => document.querySelector('#dsGrants') && document.querySelector('#dsGrants').textContent.includes('Ravi Medicals'));
     step('distributor: CSV previewed (duplicate dropped), list published, shared with a shop by code');
+    // share straight from the stock kept in the app (no file), and download it as Excel
+    const fromApp = distPublished.length;
+    await page.click('#dsFromApp'); await page.waitForSelector('#dsPublishBtn');
+    if (!(await page.textContent('#dsPreview')).includes('Dolo 650')) throw new Error('app stock preview');
+    await page.click('#dsPublishBtn'); await page.waitForFunction(() => document.querySelector('.notice.good'));
+    const appRows = distPublished.slice(fromApp);
+    if (!appRows.length || appRows.some((r) => r.source !== 'api' || r.rate_paise !== null)) throw new Error('app stock publish ' + JSON.stringify(appRows));
+    const [xl] = await Promise.all([page.waitForEvent('download'), page.click('#dsXlsx')]);
+    const XL = require('../app/vendor/xlsx.mini.min.js');
+    const sheet = XL.utils.sheet_to_json(XL.read(fs.readFileSync(await xl.path())).Sheets.Stock, { header: 1 });
+    if (sheet[0].join() !== 'Product,Pack,Batch,Expiry,Qty,Loose units,MRP,Rate' || !sheet.some((r) => r[0] === 'Dolo 650')) throw new Error('stock xlsx ' + JSON.stringify(sheet.slice(0, 3)));
+    step(`distributor: shared ${appRows.length} lines from app stock (no rates), stock downloaded as Excel with owner rates`);
     await page.click('#dsGrants [data-dsstop]'); await page.waitForFunction(() => document.querySelector('#dsGrants') && !document.querySelector('#dsGrants [data-dsstop]'));
     if (!distGrants[0].revoked_at) throw new Error('grant not revoked');
     // chemist side (same mocked shop, business back to its own type)

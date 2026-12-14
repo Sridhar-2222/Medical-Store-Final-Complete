@@ -741,8 +741,10 @@ function renderNewMedicine() {
 async function renderStockList() {
   const ctx = bizCtx();
   if (!ctx) { state.view = 'home'; return render(); }
-  app.innerHTML = `${flashHtml()}${backButton('business')}<h2>${esc(t('stockTitle'))}</h2><div id="stockList"><p class="muted">${esc(t('loading'))}</p></div>`;
+  app.innerHTML = `${flashHtml()}${backButton('business')}<h2>${esc(t('stockTitle'))}</h2>
+    <button class="btn secondary" type="button" id="stockXlsx">⬇ ${esc(t('dsDownload'))}</button><div id="stockList"><p class="muted">${esc(t('loading'))}</p></div>`;
   wireBack();
+  app.querySelector('#stockXlsx').addEventListener('click', () => dsDownloadStock(ctx));
   const { data, error } = await db.from('stock_batches')
     .select('id,batch_no,expiry,mrp_paise,stock_units,sku:medicine_master(brand_name,pack_size,pack_label)')
     .eq('business_id', ctx.b.id).neq('stock_units', 0).order('expiry', { ascending: true, nullsFirst: false }).limit(500);

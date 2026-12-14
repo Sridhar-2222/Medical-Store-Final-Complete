@@ -7,6 +7,8 @@
 
 const DIST_TEXT = { te: {
   dsLine: 'లైన్',
+  dsDownload: 'స్టాక్ Excel డౌన్‌లోడ్', dsFromApp: 'యాప్ స్టాక్ నుంచి పంపు', dsFromAppName: 'యాప్ స్టాక్',
+  dsExpiredLeft: 'ఎక్స్‌పైరీ బ్యాచ్‌లు వదిలేశాం', dsNoAppStock: 'యాప్‌లో ఇంకా స్టాక్ లేదు', dsOr: 'లేదా ఫైల్ ఎంచుకోండి',
   h_distStock: 'డిస్ట్రిబ్యూటర్ స్టాక్', h_distShare: 'నా స్టాక్ లిస్ట్ పంపు',
   dsNote: 'డిస్ట్రిబ్యూటర్లు రోజుకోసారి పంపే లిస్ట్. ఇది లైవ్ స్టాక్ కాదు.',
   dsEmpty: 'ఇంకా ఏ డిస్ట్రిబ్యూటర్ మీతో స్టాక్ షేర్ చేయలేదు.',
@@ -25,6 +27,8 @@ const DIST_TEXT = { te: {
   dsCsvHelp: 'కాలమ్‌లు: Product, Strength, Pack, Qty, Status (Rate ఐచ్ఛికం; షాపులకు కనబడదు)',
 }, en: {
   dsLine: 'Line',
+  dsDownload: 'Download stock as Excel', dsFromApp: 'Share from my app stock', dsFromAppName: 'App stock',
+  dsExpiredLeft: 'expired batches left out', dsNoAppStock: 'No stock in the app yet', dsOr: 'or pick a file',
   h_distStock: 'Distributor stock', h_distShare: 'Share my stock list',
   dsNote: 'Distributors send a list once a day. This is not live stock.',
   dsEmpty: 'No distributor has shared stock with you yet.',
@@ -67,6 +71,39 @@ async function dsReadFile(file) {
     return { table: XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' }), source: 'excel' };
   }
   throw new Error('dsFileBad');
+}
+
+// The shop's own stock in the app (stock_batches), up to DistStock.MAX_ROWS batches.
+// The purchase rate (cost_paise) is asked for only when withCost is true (the owner).
+async function dsFetchAppStock(bizId, withCost) {
+  const cols = `batch_no,expiry,mrp_paise,stock_units${withCost ? ',cost_paise' : ''},sku:medicine_master(brand_name,pack_label,pack_size)`;
+  const all = [];
+  for (let from = 0; from < DistStock.MAX_ROWS; from += 1000) {
+    const { data, error } = await db.from('stock_batches').select(cols).eq('business_id', bizId).neq('stock_units', 0)
+      .order('id', { ascending: true }).range(from, from + 999);
+    if (error) return { error };
+    all.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  return { data: all };
+}
+
+// Save the shop's stock on the phone as an .xlsx file. Rates only for the owner.
+async function dsDownloadStock(ctx) {
+  if (!window.XLSX) { alert(t('dsNoExcel')); return; }
+  const owner = isOwner(ctx);
+  const { data, error } = await dsFetchAppStock(ctx.b.id, owner);
+  if (error) { alert(friendlyError(error)); return; }
+  const rows = DistStock.stockSheetRows(data, { withRates: owner });
+  if (rows.length < 2) { alert(t('dsNoAppStock')); return; }
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Stock');
+  const buf = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  a.download = `stock-${String(ctx.b.trade_name || 'shop').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'shop'}-${DistStock.istToday()}.xlsx`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 
 function dsErrText(e) {
@@ -139,10 +176,12 @@ async function renderDistShare() {
     ${dsState.err ? `<div class="notice error">${esc(dsState.err)}</div>` : ''}
     ${!canPublish ? `<div class="notice warn">${esc(t('dsOwnerOnly'))}</div>` : `
     <div class="card">
-      <label for="dsFile">${esc(t('dsPick'))}</label>
+      <button type="button" class="btn" id="dsFromApp">${esc(t('dsFromApp'))}</button>
+      <label for="dsFile">${esc(t('dsOr'))}</label>
       <input id="dsFile" type="file" accept=".xlsx,.csv,.txt">
       <small class="muted">${esc(t('dsCsvHelp'))}</small>
       <div id="dsPreview">${p ? dsPreviewHtml(p) : ''}</div>
+      <button type="button" class="btn secondary" id="dsXlsx" style="margin-top:10px">⬇ ${esc(t('dsDownload'))}</button>
     </div>`}
     <div class="card" style="margin-top:12px">
       <b>${esc(t('dsShops'))}</b>
@@ -178,6 +217,7 @@ function dsPreviewHtml(p) {
   const errs = p.errors.slice(0, 8).map((e) => `<li>${esc(t('dsLine'))} ${esc(e.line)}: ${esc(e.message === 'no_name' ? t('dsNoName') : e.message)}</li>`).join('');
   return `<p><b>${esc(p.fileName)}</b> · ${esc(tot.lines)} ${esc(t('dsLines'))} · ${esc(tot.in)} ${esc(t('dsIn'))} · ${esc(tot.low)} ${esc(t('dsLow'))} · ${esc(tot.out)} ${esc(t('dsOut'))}</p>
     ${p.duplicates.length ? `<p class="muted">${esc(p.duplicates.length)} ${esc(t('dsDupes'))}</p>` : ''}
+    ${p.skipped && p.skipped.expired ? `<p class="muted">${esc(p.skipped.expired)} ${esc(t('dsExpiredLeft'))}</p>` : ''}
     ${p.errors.length ? `<p class="warn-text">${esc(p.errors.length)} ${esc(t('dsBadLines'))}</p><ul>${errs}</ul>` : ''}
     <table class="tbl"><thead><tr><th>Product</th><th>Strength</th><th>Pack</th><th>Batch</th><th>Qty</th><th>Status</th></tr></thead><tbody>
       ${p.items.slice(0, 15).map((i) => `<tr><td>${esc(i.name)}</td><td>${esc(i.strength)}</td><td>${esc(i.pack)}</td><td>${esc(i.batch || '')}</td><td>${esc(i.qty ?? '')}</td><td>${esc(dsAvail(i.availability))}</td></tr>`).join('')}
@@ -189,6 +229,18 @@ function dsPreviewHtml(p) {
 }
 
 function wireDistUpload(ctx) {
+  app.querySelector('#dsXlsx').addEventListener('click', () => dsDownloadStock(ctx));
+  // Today's list straight from the stock kept in the app: no file. Sent as source 'api'
+  // (software, not a file), the same path later desktop sync will use. No rates are sent.
+  app.querySelector('#dsFromApp').addEventListener('click', async () => {
+    dsState.err = ''; dsState.msg = '';
+    const { data, error } = await dsFetchAppStock(ctx.b.id, false);
+    if (error) { dsState.preview = null; dsState.err = friendlyError(error); return renderDistShare(); }
+    const r = DistStock.fromAppStock(data);
+    if (!r.items.length) { dsState.preview = null; dsState.err = t('dsNoAppStock'); return renderDistShare(); }
+    dsState.preview = { ...r, fileName: t('dsFromAppName'), source: 'api', asOf: DistStock.istToday() };
+    renderDistShare();
+  });
   const input = app.querySelector('#dsFile');
   input.addEventListener('change', async () => {
     const file = input.files[0]; if (!file) return;
