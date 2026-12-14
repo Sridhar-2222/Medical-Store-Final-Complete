@@ -225,7 +225,7 @@
 const TEXT = {
   te: {
     tagline: 'మొబైల్ బిల్లింగ్ · పైలట్', footer: 'Bharose పైలట్ · సహాయం కోసం హెల్ప్ డెస్క్‌ను సంప్రదించండి', logout: 'లాగౌట్',
-    signin: 'లాగిన్', signup: 'కొత్త ఖాతా', email: 'ఈమెయిల్', password: 'పాస్‌వర్డ్', passwordHint: 'కనీసం 8 అక్షరాలు',
+    signin: 'లాగిన్', signup: 'కొత్త ఖాతా', email: 'ఈమెయిల్', emailOrMobile: 'ఈమెయిల్ లేదా మొబైల్ నంబర్', confirmLogout: 'లాగౌట్ చేయాలా?', password: 'పాస్‌వర్డ్', passwordHint: 'కనీసం 8 అక్షరాలు',
     doSignin: 'లాగిన్ అవ్వండి', doSignup: 'ఖాతా సృష్టించండి', botLinkOld: 'బటన్ గడువు ముగిసింది. WhatsApp లో మళ్లీ నొక్కండి.', checkEmail: 'మీ ఈమెయిల్‌కు నిర్ధారణ లింక్ పంపాం. అది నొక్కి, తర్వాత లాగిన్ అవ్వండి.',
     badLogin: 'ఈమెయిల్ లేదా పాస్‌వర్డ్ తప్పు.', shortPassword: 'పాస్‌వర్డ్ కనీసం 8 అక్షరాలు ఉండాలి.', badEmail: 'సరైన ఈమెయిల్ ఇవ్వండి.',
     loading: 'లోడ్ అవుతోంది…', registerTitle: 'మీ వ్యాపారాన్ని నమోదు చేయండి', registerNote: '100 రోజుల ఉచిత ట్రయల్ — నమోదు అయిన వెంటనే బిల్లింగ్ మొదలుపెట్టవచ్చు. GSTIN, Drug Licence ఇప్పుడు లేకపోతే తర్వాత చేర్చవచ్చు.',
@@ -250,7 +250,7 @@ const TEXT = {
   },
   en: {
     tagline: 'Mobile billing · Pilot', footer: 'Bharose pilot · Contact the help desk for support', logout: 'Logout',
-    signin: 'Sign in', signup: 'New account', email: 'Email', password: 'Password', passwordHint: 'At least 8 characters',
+    signin: 'Sign in', signup: 'New account', email: 'Email', emailOrMobile: 'Email or mobile number', confirmLogout: 'Log out?', password: 'Password', passwordHint: 'At least 8 characters',
     doSignin: 'Sign in', doSignup: 'Create account', botLinkOld: 'Button expired. Tap it again in WhatsApp.', checkEmail: 'We sent a confirmation link to your email. Open it, then sign in.',
     badLogin: 'Wrong email or password.', shortPassword: 'Password must be at least 8 characters.', badEmail: 'Enter a valid email.',
     loading: 'Loading…', registerTitle: 'Register your business', registerNote: '100-day free trial — billing starts as soon as you register. No GSTIN or drug licence yet? Add them later.',
@@ -331,6 +331,7 @@ document.getElementById('langBtn').addEventListener('click', () => {
   render();
 });
 document.getElementById('logoutBtn').addEventListener('click', async () => {
+  if (!confirm(t('confirmLogout'))) return;
   openViewUsed();
   await db.auth.signOut();
 });
@@ -428,8 +429,8 @@ function renderAuth() {
     <div class="card">
       ${tabs}
       <form id="authForm" novalidate>
-        <label for="email">${esc(t('email'))}</label>
-        <input id="email" type="email" autocomplete="email" inputmode="email" required>
+        <label for="email">${esc(t(signup ? 'email' : 'emailOrMobile'))}</label>
+        <input id="email" type="${signup ? 'email' : 'text'}" autocomplete="${signup ? 'email' : 'username'}" inputmode="${signup ? 'email' : 'text'}" required>
         <label for="password">${esc(t('password'))} <span class="opt">${esc(t('passwordHint'))}</span></label>
         <input id="password" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" minlength="8" required>
         <div class="err" id="authErr"></div>
@@ -439,7 +440,10 @@ function renderAuth() {
   wireAuthTabs();
   app.querySelector('#authForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const email = app.querySelector('#email').value.trim();
+    let email = app.querySelector('#email').value.trim();
+    // Accounts made with mobile + password sign in by their mobile number.
+    const mob = email.replace(/[\s-]/g, '').replace(/^(\+?91)(?=\d{10}$)/, '');
+    if (!signup && /^[6-9]\d{9}$/.test(mob)) email = `91${mob}@phone.rxfingertip.app`;
     const password = app.querySelector('#password').value;
     const errEl = app.querySelector('#authErr');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { errEl.textContent = t('badEmail'); return; }

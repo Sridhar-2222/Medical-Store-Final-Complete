@@ -164,7 +164,7 @@ function renderMore() {
     <button type="button" class="hrow" id="moreLogout"><span class="i">🚪</span><b>${esc(t('logoutRow'))}</b><span class="ch">›</span></button>
     ${navBar('more')}`;
   finish();
-  app.querySelector('#moreLogout').addEventListener('click', () => db.auth.signOut());
+  app.querySelector('#moreLogout').addEventListener('click', () => { if (confirm(t('confirmLogout'))) db.auth.signOut(); });
 }
 
 // ---------------------------------------------------------------------------

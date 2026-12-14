@@ -317,6 +317,9 @@ const errorsRef = [];
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
+  // Logout asks "Log out?" first; later steps accept every dialog.
+  let dialogAll = false;
+  page.on('dialog', (d) => ((dialogAll || /Log out\?|లాగౌట్ చేయాలా/.test(d.message())) ? d.accept() : d.dismiss()).catch(() => {}));
   pageRef = page;
   const errors = errorsRef;
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
@@ -526,7 +529,7 @@ const errorsRef = [];
   await page.click('[data-back=business]'); await page.waitForSelector('.tiles');
 
   // ---- prescription photo -> Gemini reading -> bill; purchase bill PDF ----
-  page.on('dialog', (d) => d.accept());
+  dialogAll = true;
   const rxPng = await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = 1200; c.height = 1600; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1200, 1600); g.fillStyle = '#000'; g.font = '60px sans-serif'; g.fillText('Rx Dolo 650 1-0-1 x 5d', 80, 200); return c.toDataURL('image/png').split(',')[1]; });
   await page.click('[data-go=photos]'); await page.waitForSelector('#phList');
   await page.setInputFiles('#phFile', { name: 'rx.png', mimeType: 'image/png', buffer: Buffer.from(rxPng, 'base64') });
