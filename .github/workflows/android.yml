@@ -1,0 +1,61 @@
+name: Android apps
+
+on:
+  push:
+    paths: ['native/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '24' }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Prepare Capacitor and every app in apps.json
+        run: |
+          npm ci
+          mkdir -p www && echo '<!DOCTYPE html><title>Bharose</title>' > www/index.html
+          npx cap sync android
+          node prepare-apps.cjs
+
+      - name: Test build (installable APKs, test key)
+        run: cd android && ./gradlew assembleDebug
+
+      - name: Signed builds (only when the upload key is in GitHub Secrets)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "::warning::No upload key in GitHub Secrets; only test builds were made."; exit 0; fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/upload.jks"
+          cd android && ./gradlew assembleRelease bundleRelease
+          rm -f "$RUNNER_TEMP/upload.jks"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bharose-test-apks
+          path: native/android/app/build/outputs/apk/**/debug/*.apk
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('native/android/app/build/outputs/apk/**/release/*.apk') != ''
+        with:
+          name: bharose-signed-apks
+          path: native/android/app/build/outputs/apk/**/release/*.apk
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('native/android/app/build/outputs/bundle/**/*.aab') != ''
+        with:
+          name: bharose-play-store-aabs
+          path: native/android/app/build/outputs/bundle/**/*.aab

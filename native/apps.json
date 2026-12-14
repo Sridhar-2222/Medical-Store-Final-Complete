@@ -1,0 +1,13 @@
+[
+  {
+    "flavor": "pharma",
+    "id": "in.bharose.pharma",
+    "name": "Bharose Pharma",
+    "url": "https://sridhar-2222.github.io/Medical-Store-Final-Complete/app/",
+    "icon": "../app/icon-512.png",
+    "bar": "#000000",
+    "background": "#0A0B0B",
+    "versionCode": 1,
+    "versionName": "1.0.0"
+  }
+]
