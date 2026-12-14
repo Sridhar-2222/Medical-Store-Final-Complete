@@ -144,7 +144,12 @@ async function handle(route) {
   }
   // Distributor stock: the chemist's view never carries rates (the SQL function leaves rate_paise out).
   if (p === '/rest/v1/rpc/distributor_publish') { const ds = businesses.find((x) => x.id === body.p_distributor); for (const it of body.p_items) distPublished.push({ distributor_id: body.p_distributor, distributor_name: ds.trade_name, as_of: body.p_as_of, shared_at: new Date().toISOString(), name: it.name, strength: it.strength, pack: it.pack, qty: it.qty, availability: it.availability, rate_paise: it.rate_paise }); return json(200, uuid()); }
-  if (p === '/rest/v1/rpc/chemist_distributor_stock') return json(200, distPublished.map(({ rate_paise, ...r }) => r));
+  if (p === '/rest/v1/rpc/chemist_distributor_stock') {
+    // Mirrors the SQL: one line per medicine, batches added up, no batch numbers, no rates.
+    const agg = new Map();
+    for (const r of distPublished) { const k = [r.distributor_id, r.name, r.strength, r.pack].join('|'); const g = agg.get(k) || { distributor_id: r.distributor_id, distributor_name: r.distributor_name, as_of: r.as_of, shared_at: r.shared_at, name: r.name, strength: r.strength, pack: r.pack, qty: 0, availability: 'unknown' }; g.qty += r.qty || 0; agg.set(k, g); }
+    return json(200, [...agg.values()].map((g) => ({ ...g, availability: g.qty > 0 ? 'in' : 'out' })));
+  }
   if (p === '/rest/v1/rpc/distributor_grants_list') return json(200, distGrants.map((g) => ({ ...g })));
   if (p === '/rest/v1/rpc/distributor_grant') { distGrants.push({ chemist_id: uuid(), chemist_name: 'Ravi Medicals', chemist_code: body.p_chemist_code, granted_at: new Date().toISOString(), revoked_at: null }); return json(200, 'Ravi Medicals'); }
   if (p === '/rest/v1/rpc/distributor_revoke') { const g = distGrants.find((x) => x.chemist_id === body.p_chemist); if (g) g.revoked_at = new Date().toISOString(); return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } }); }
@@ -914,12 +919,12 @@ const errorsRef = [];
     // distributor side
     me.business_type = 'distributor'; await reopen();
     await page.click('[data-nav=stockhub]'); await page.click('[data-go=distshare]'); await page.waitForSelector('#dsFile');
-    await page.setInputFiles('#dsFile', { name: 'stock.csv', mimeType: 'text/csv', buffer: Buffer.from('Product,Strength,Pack,Qty,Rate\nDolo 650,650mg,15 Tab,40,22.5\nAzee 500,500mg,3 Tab,0,50\nDolo 650,650mg,15 Tab,40,22.5\n') });
+    await page.setInputFiles('#dsFile', { name: 'stock.csv', mimeType: 'text/csv', buffer: Buffer.from('Product,Strength,Pack,Batch,Qty,Rate\nDolo 650,650mg,15 Tab,DL1,40,22.5\nAzee 500,500mg,3 Tab,AZ1,0,50\nDolo 650,650mg,15 Tab,DL1,40,22.5\nDolo 650,650mg,15 Tab,DL2,60,22.5\n') });
     await page.waitForSelector('#dsPublishBtn');
     if (!(await page.textContent('#dsPreview')).includes('Azee 500')) throw new Error('preview missing rows');
     await page.click('#dsPublishBtn'); await page.waitForFunction(() => document.querySelector('.notice.good'));
     if (!distPublished.some((r) => r.name === 'Dolo 650' && r.rate_paise === 2250)) throw new Error('published rows missing');
-    if (distPublished.filter((r) => r.name === 'Dolo 650' && r.distributor_id === me.id).length !== 1) throw new Error('duplicate line not dropped');
+    if (distPublished.filter((r) => r.name === 'Dolo 650' && r.distributor_id === me.id).length !== 2) throw new Error('batches not kept apart / repeat not dropped');
     await page.fill('#dsCode', 'RAVI01'); await page.click('#dsShareBtn'); await page.waitForFunction(() => document.querySelector('#dsGrants') && document.querySelector('#dsGrants').textContent.includes('Ravi Medicals'));
     step('distributor: CSV previewed (duplicate dropped), list published, shared with a shop by code');
     await page.click('#dsGrants [data-dsstop]'); await page.waitForFunction(() => document.querySelector('#dsGrants') && !document.querySelector('#dsGrants [data-dsstop]'));
@@ -929,6 +934,8 @@ const errorsRef = [];
     await page.click('[data-nav=stockhub]'); await page.click('[data-go=distmine]'); await page.waitForSelector('#dmList .card');
     const dm = await page.textContent('#dmList');
     if (!dm.includes('Dolo 650') || !dm.includes('Old Agency')) throw new Error('chemist list');
+    if (dm.split('Dolo 650').length !== 2) throw new Error('batches not shown as one product line');
+    if (dm.includes('DL1') || dm.includes('DL2')) throw new Error('batch numbers leaked to chemist');
     if (!(await page.$('#dmList .notice.warn'))) throw new Error('old list not flagged');
     if (/22\.5|2250|₹/.test(dm)) throw new Error('rate leaked to chemist view');
     const before = shortage.length;

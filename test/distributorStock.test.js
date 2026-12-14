@@ -89,3 +89,31 @@ test('freshness: today and yesterday are fresh; two days old or more is outdated
 test('skuKey ignores case, spaces and punctuation', () => {
   assert.equal(D.skuKey('Dolo-650', '650 mg', '15 Tab'), D.skuKey(' dolo 650 ', '650mg', '15tab'));
 });
+
+test('different batches of one medicine are kept; an exact repeat of a batch is dropped', () => {
+  const table = [
+    ['Product', 'Pack', 'Batch', 'Qty'],
+    ['DOLO 650MG', "15'S", 'DL2411', '420'],
+    ['DOLO 650MG', "15'S", 'DL2500', '100'],
+    ['DOLO 650MG', "15'S", 'DL2411', '420'],
+  ];
+  const r = D.toItems(table);
+  assert.equal(r.items.length, 2);
+  assert.deepEqual(r.items.map((i) => i.batch), ['DL2411', 'DL2500']);
+  assert.equal(r.duplicates.length, 1);
+  assert.equal(r.duplicates[0].line, 4);
+});
+
+test('chemist view: batches of one medicine add up to one line', () => {
+  const lines = [
+    { name: 'DOLO 650MG', strength: '', pack: "15'S", qty: 420 },
+    { name: 'dolo 650mg', strength: '', pack: "15's", qty: 100 },
+    { name: 'PAN 40MG', strength: '', pack: "15'S", qty: 0 },
+  ];
+  const agg = D.aggregateByProduct(lines);
+  assert.equal(agg.length, 2);
+  assert.equal(agg[0].qty, 520);
+  assert.equal(agg[0].batches, 2);
+  assert.equal(agg[0].availability, 'in');
+  assert.equal(agg[1].availability, 'out');
+});

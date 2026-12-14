@@ -179,8 +179,8 @@ function dsPreviewHtml(p) {
   return `<p><b>${esc(p.fileName)}</b> · ${esc(tot.lines)} ${esc(t('dsLines'))} · ${esc(tot.in)} ${esc(t('dsIn'))} · ${esc(tot.low)} ${esc(t('dsLow'))} · ${esc(tot.out)} ${esc(t('dsOut'))}</p>
     ${p.duplicates.length ? `<p class="muted">${esc(p.duplicates.length)} ${esc(t('dsDupes'))}</p>` : ''}
     ${p.errors.length ? `<p class="warn-text">${esc(p.errors.length)} ${esc(t('dsBadLines'))}</p><ul>${errs}</ul>` : ''}
-    <table class="tbl"><thead><tr><th>Product</th><th>Strength</th><th>Pack</th><th>Qty</th><th>Status</th></tr></thead><tbody>
-      ${p.items.slice(0, 15).map((i) => `<tr><td>${esc(i.name)}</td><td>${esc(i.strength)}</td><td>${esc(i.pack)}</td><td>${esc(i.qty ?? '')}</td><td>${esc(dsAvail(i.availability))}</td></tr>`).join('')}
+    <table class="tbl"><thead><tr><th>Product</th><th>Strength</th><th>Pack</th><th>Batch</th><th>Qty</th><th>Status</th></tr></thead><tbody>
+      ${p.items.slice(0, 15).map((i) => `<tr><td>${esc(i.name)}</td><td>${esc(i.strength)}</td><td>${esc(i.pack)}</td><td>${esc(i.batch || '')}</td><td>${esc(i.qty ?? '')}</td><td>${esc(dsAvail(i.availability))}</td></tr>`).join('')}
     </tbody></table>
     ${p.items.length > 15 ? `<small class="muted">… ${esc(p.items.length - 15)}</small>` : ''}
     <label for="dsAsOfInput">${esc(t('dsAsOfLabel'))}</label>
@@ -209,7 +209,7 @@ function wireDistUpload(ctx) {
     const p = dsState.preview; if (!p) return;
     const asOf = app.querySelector('#dsAsOfInput').value || p.asOf;
     if (!confirm(t('dsConfirmPublish'))) return;
-    const items = p.items.map((i) => ({ name: i.name, strength: i.strength, pack: i.pack, qty: i.qty, availability: i.availability, rate_paise: i.rate_paise, sku_key: i.sku_key }));
+    const items = p.items.map((i) => ({ name: i.name, strength: i.strength, pack: i.pack, batch: i.batch, qty: i.qty, availability: i.availability, rate_paise: i.rate_paise, sku_key: i.sku_key }));
     const { error } = await shopFn('publishDistributorStock', { asOf, source: p.source, fileName: p.fileName, items }, ctx.b.id);
     if (error) { dsState.err = friendlyError(error); renderDistShare(); return; }
     dsState.preview = null; dsState.err = ''; dsState.msg = `${t('dsPublished')} · ${items.length}`;

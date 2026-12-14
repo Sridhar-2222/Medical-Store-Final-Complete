@@ -46,6 +46,7 @@ create table if not exists public.distributor_stock_items (
   name            text not null check (length(name) between 1 and 200),
   strength        text,
   pack            text,
+  batch           text check (batch is null or length(batch) <= 60),
   qty             integer check (qty is null or qty >= 0),
   availability    text not null check (availability in ('in', 'low', 'out', 'unknown')),
   rate_paise      integer check (rate_paise is null or rate_paise >= 0),
@@ -76,8 +77,9 @@ grant select on public.distributor_grants, public.distributor_stock_snapshots, p
 
 -- ---------------------------------------------------------------------
 -- Publish a list (the distributor's owner or staff who can operate).
--- p_items: [{name, strength, pack, qty, availability, rate_paise, sku_key}]
--- Duplicate lines within the list are ignored (first one kept).
+-- p_items: [{name, strength, pack, batch, qty, availability, rate_paise, sku_key}]
+-- One line per medicine+strength+pack+batch. Exact duplicates are ignored (first kept);
+-- different batches of one medicine are kept as separate rows.
 -- ---------------------------------------------------------------------
 create or replace function public.distributor_publish(
   p_distributor uuid, p_as_of date, p_source text, p_file_name text, p_items jsonb)
@@ -113,11 +115,12 @@ begin
   returning id into sid;
 
   insert into public.distributor_stock_items
-    (snapshot_id, distributor_id, name, strength, pack, qty, availability, rate_paise, sku_key)
+    (snapshot_id, distributor_id, name, strength, pack, batch, qty, availability, rate_paise, sku_key)
   select sid, p_distributor,
          left(trim(x->>'name'), 200),
          nullif(left(trim(x->>'strength'), 60), ''),
          nullif(left(trim(x->>'pack'), 60), ''),
+         nullif(left(trim(x->>'batch'), 60), ''),
          nullif(x->>'qty', '')::integer,
          coalesce(nullif(x->>'availability', ''), 'unknown'),
          nullif(x->>'rate_paise', '')::integer,
@@ -209,7 +212,7 @@ create or replace function public.chemist_distributor_stock(p_chemist uuid)
 returns table (
   distributor_id uuid, distributor_name text, snapshot_id uuid, as_of date,
   shared_at timestamptz, source text,
-  name text, strength text, pack text, qty integer, availability text, sku_key text)
+  name text, strength text, pack text, qty integer, availability text)
 language plpgsql stable security definer set search_path = ''
 as $$
 begin
@@ -224,11 +227,17 @@ begin
         on g.distributor_id = s.distributor_id and g.chemist_id = p_chemist and g.revoked_at is null
       order by s.distributor_id, s.created_at desc
     )
+    -- One line per medicine: batches are added up here, so batch numbers never reach a chemist.
     select l.distributor_id, b.trade_name, l.id, l.as_of, l.created_at, l.source,
-           i.name, i.strength, i.pack, i.qty, i.availability, i.sku_key
+           i.name, i.strength, i.pack,
+           sum(i.qty)::integer,
+           case when coalesce(sum(i.qty), 0) > 0 then 'in'
+                when count(*) filter (where i.availability = 'unknown') = count(*) then 'unknown'
+                else 'out' end
     from latest l
     join public.businesses b on b.id = l.distributor_id
     join public.distributor_stock_items i on i.snapshot_id = l.id
+    group by l.distributor_id, b.trade_name, l.id, l.as_of, l.created_at, l.source, i.name, i.strength, i.pack
     order by b.trade_name, i.name, i.strength;
 end;
 $$;
