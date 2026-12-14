@@ -169,6 +169,9 @@
   .thumb .ok { position:absolute; top:6px; right:6px; background:var(--accent); color:#fff; border-radius:999px; font-size:11px; padding:1px 6px; }
   img.preview { width:100%; border-radius:12px; display:block; margin-bottom:10px; background:#000; }
   .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .searchrow { display:flex; gap:8px; align-items:center; } .searchrow input { flex:1; min-width:0; }
+  .scanbtn { width:auto; flex:none; margin:0; padding:10px 14px; font-size:20px; line-height:1; }
+  #skuGuess { margin:8px 0 0; } #skuGuess:empty { display:none; }
   .rxchip { background:var(--card2); color:var(--text); border:1px solid var(--accent2); border-radius:999px; padding:7px 12px; font-family:inherit; font-size:14px; }
   .rxchip.done { opacity:.45; border-color:var(--line); }
   .rxchip.on { background:var(--accent); border-color:var(--accentText); color:#fff; }
@@ -199,6 +202,7 @@
 <script src="native.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="../lib/registration.js"></script>
+<script src="../lib/ocrGuess.js"></script>
 <script src="config.js"></script>
 <script src="vendor/billing-engine.js"></script>
 <script src="billing.js"></script>

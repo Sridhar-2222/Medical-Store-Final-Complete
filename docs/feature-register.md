@@ -1,0 +1,37 @@
+# Bharose Pharma: feature register
+
+Per the owner's master instruction (§6). Check here before building anything: if the function
+exists, extend it. Status words: **implemented** (code written), **tested** (automated tests
+pass), **deployed** (live on the WebApp), **verified on device** (checked on a real phone).
+
+WebApp: `app/` → https://sridhar-2222.github.io/Medical-Store-Final-Complete/app/
+Android: `native/` (Capacitor, `in.bharose.pharma`) loads the same WebApp, so both use one
+backend (Supabase `xeedfxkxecegmkxuqpti`), one login and one set of data.
+
+This first section covers camera, photos and text reading. Other areas get added as they are audited.
+
+## Camera, photos, text reading: audit (14 Dec 2026)
+
+| ID | Feature | Purpose | Where | WebApp | Android | Backend | Entry → exit | Status | Decision |
+|---|---|---|---|---|---|---|---|---|---|
+| PH-01 | Shop photos | Prescription / purchase-bill / other photos for the shop, linked to a patient | `app/photos.js` | Camera, gallery and file pickers (browser) | Same pickers; system camera opens through the WebView | `shop_photos` table + storage | More → Photos; Patient → photos → back | deployed | KEEP (the one shop photo store) |
+| PH-02 | Read prescription (server AI) | Prescription photo → medicine lines → chips on the bill | `photos.js` `rxHtml`, `rxChipsHtml` | yes | yes (same code) | `extract-prescription` (Gemini) | Photo → Read → New bill with chips | deployed | KEEP: handwriting needs server AI; device OCR can't read it reliably |
+| PH-03 | Read purchase bill (server AI) | Distributor bill → lines → stock in | `app/pbill.js` | yes | yes | `extract-purchase-bill` (Gemini) | Photo → Read bill → Check → Stock in | deployed | KEEP: table layout needs server AI |
+| PH-04 | Customer files | Patient's own prescriptions/hospital files | `app/circle.js` picker | yes | yes | `customer_files` | Circle → My files / Send prescription | deployed | KEEP (customer data, separate owner); shares the picker markup only |
+| PH-05 | Licence certificate upload | Drug licence proof | `photos.js` cert inputs | yes | yes | `verify-certificate` | Registration → certificate | deployed | KEEP (different purpose) |
+| PH-06 | Share into the app | WhatsApp → Share → Bharose | `sw.js` (web share target), `native.js` `takeShared` | PWA share target | Android share intent | → PH-01 inbox | Share sheet → Photos | deployed (Android: test build) | MERGE done: both lead to the same inbox |
+| PH-07 | **Photo search for a medicine** (new) | Photo of strip/box → name read on the phone → catalog search | `mountSearch` in `app/billing.js`, `lib/ocrGuess.js`, `native.js` `readText` | Not shown; typing the name is the web alternative | 📷 next to medicine search; ML Kit text recognition on the phone (offline, no AI cost) | `search_medicine_sku` (existing) | Every medicine search box (new bill, stock in, purchase-bill line, and the two in hub/manage screens) → results | implemented, tested (simulated reader), deployed; **not yet verified on a device** | NEW: no earlier way to search by photo; it reuses the one search, so no new menu |
+| PH-08 | Barcode scan | Strip barcode → medicine | `native.js` `scanBarcode` | — | Scanner in the app, not on any screen | none yet | — | implemented (bridge only) | REVIEW: needs barcode→medicine data before it can be useful |
+
+No duplicates were found among the photo uploads that users see: each has its own business purpose
+and data destination. The pickers are similar markup in two files (PH-01, PH-04). A shared
+upload module with retry, interrupted-upload recovery and batch photos is the next step (§5).
+It has not been built yet.
+
+### PH-07 details
+- Text reading runs only on the phone (ML Kit), offline, at no cost. The photo is not uploaded.
+- The photo is shrunk to 1600 px before reading (camera photos are 3000–4000 px), so less data crosses the app bridge.
+- Up to 3 name guesses are shown, biggest print first. Batch, expiry, MRP and manufacturer lines are dropped. A strength printed just below the name is joined to it.
+- The first guess is searched at once; the others are one tap away. The person still picks the medicine from the catalog results, so nothing is saved from the photo alone.
+- Tests: `test/ocrGuess.test.js` (name guessing). The browser test simulates the phone's reader: 📷 → guesses → search → pick. It also checks that a plain browser shows no 📷.
+- Still to do: check accuracy on a real phone with real strips (target: the brand is in the top 3 guesses on 9 of 10 common strips).
