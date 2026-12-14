@@ -663,6 +663,26 @@ const errorsRef = [];
     if (!(await page.textContent('h2')).includes('కొనుగోలు బిల్లు')) throw new Error('ai bill button went to ' + await page.textContent('h2'));
     await page.click('[data-back=ddues]'); await page.waitForSelector('#ddList');
     step('distributors page: "📖 AI తో బిల్లు ఎక్కించండి" opens purchase bill upload; back returns');
+    // 📦 Ask for stock list (DS-01): with a phone → WhatsApp at once; without → asks the number once, saves it, then WhatsApp
+    {
+      const withPh = distributors.find((x) => x.phone); const noPh = distributors.find((x) => x.name === 'Sri Balaji Pharma Distributors');
+      if (!withPh || !noPh || noPh.phone) throw new Error('ask setup ' + JSON.stringify(distributors));
+      await page.waitForSelector(`[data-ask="${noPh.id}"]`); await page.evaluate(() => { window.__wa = []; window.open = (u) => { window.__wa.push(u); return null; }; });
+      await page.click(`[data-ask="${withPh.id}"]`);
+      let wa = await page.evaluate(() => window.__wa.slice());
+      const shopName = businesses[0].trade_name;
+      if (wa.length !== 1 || !wa[0].includes('91' + withPh.phone) || !decodeURIComponent(wa[0]).includes(withPh.name) || !decodeURIComponent(wa[0]).includes(shopName) || !decodeURIComponent(wa[0]).includes('PDF')) throw new Error('ask wa ' + JSON.stringify(wa));
+      if (!(await page.textContent(`[data-ask="${withPh.id}"]`)).includes('✓')) throw new Error('ask not marked');
+      await page.click(`[data-ask="${noPh.id}"]`); await page.waitForSelector('.payform [data-ph]');
+      if ((await page.evaluate(() => window.__wa.length)) !== 1) throw new Error('sent without a number');
+      await page.fill('.payform [data-ph]', '12345'); await page.click('.payform [data-s]'); await page.waitForFunction(() => document.querySelector('.payform [data-e]').textContent.length > 0);
+      if (noPh.phone) throw new Error('bad number saved');
+      await page.fill('.payform [data-ph]', '98480 22338'); await page.click('.payform [data-s]'); await page.waitForFunction(() => window.__wa.length === 2);
+      wa = await page.evaluate(() => window.__wa[1]);
+      if (noPh.phone !== '9848022338' || !wa.includes('919848022338') || !decodeURIComponent(wa).includes(noPh.name)) throw new Error('ask no-phone ' + JSON.stringify([noPh, wa]));
+      if (await page.$('.payform')) throw new Error('number form left open');
+      step('📦 stock list ask: distributor with phone → WhatsApp message (shop + distributor name, PDF); without phone → wrong number refused, right number saved on the distributor, then WhatsApp');
+    }
   }
 
   // ---- 1-tap import: PDFs shared from WhatsApp are saved and read without asking ----

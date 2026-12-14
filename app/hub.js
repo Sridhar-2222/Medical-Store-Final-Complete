@@ -24,6 +24,8 @@ const HUB_TEXT = {
     newPatient: '+ కొత్త రోగి', searchPatient: 'పేరు / ఫోన్', age: 'వయసు', conditions: 'జబ్బులు', regularMeds: 'రెగ్యులర్ మందులు', refillOn: 'రీఫిల్ తేదీ',
     refill: 'రీఫిల్', bills: 'బిల్లులు', register: 'రిజిస్టర్', regAlerts: 'అలర్ట్స్', repeat7: '7 రోజుల్లో మళ్లీ', download: 'Excel డౌన్‌లోడ్',
     t_low: 'తక్కువ', t_excess: 'ఎక్కువ', addedShort: 'షార్టేజ్ బుక్‌లో చేర్చాను', toShortage: 'షార్టేజ్ బుక్‌కు', logoutRow: 'లాగౌట్',
+    askStock: '📦 స్టాక్ లిస్ట్ అడగండి', askStockSend: 'సేవ్ చేసి WhatsApp లో పంపండి', askStockDone: '✓ అడిగాం', distPhoneNeed: 'డిస్ట్రిబ్యూటర్ WhatsApp నంబర్',
+    askStockMsg: 'నమస్తే {dist}, నేను {shop} నుండి. ప్రతి బిల్లుతో పాటు మీ స్టాక్ లిస్ట్ (PDF) కూడా పంపండి, లేదా రోజూ మధ్యాహ్నం 12 గంటలకు పంపండి. దాన్ని చూసి మీ దగ్గర ఆర్డర్ పెడతాం. ధన్యవాదాలు.',
   },
   en: {
     nav_home: 'Home', nav_sales: 'Sales', nav_stock: 'Stock', nav_accounts: 'Accounts', nav_patients: 'Patients', nav_more: 'More',
@@ -45,6 +47,8 @@ const HUB_TEXT = {
     newPatient: '+ New patient', searchPatient: 'Name / phone', age: 'Age', conditions: 'Conditions', regularMeds: 'Regular medicines', refillOn: 'Refill date',
     refill: 'Refill', bills: 'Bills', register: 'Register', regAlerts: 'Alerts', repeat7: 'Again within 7 days', download: 'Download Excel',
     t_low: 'Low', t_excess: 'Excess', addedShort: 'Added to shortage book', toShortage: 'To shortage book', logoutRow: 'Logout',
+    askStock: '📦 Ask for stock list', askStockSend: 'Save and send on WhatsApp', askStockDone: '✓ Asked', distPhoneNeed: "Distributor's WhatsApp number",
+    askStockMsg: 'Namaste {dist}, this is {shop}. Please send your stock list (PDF) along with every invoice, or daily at 12 noon. We will check it and place our orders with you. Thank you.',
   },
 };
 
@@ -311,6 +315,7 @@ async function renderDistributorDues() {
       <div class="line-top"><b>${esc(r.name)}</b><b class="${Number(r.due_paise) > 0 ? 'out' : ''}">${esc(rupees(r.due_paise))}</b></div>
       <div class="muted">${esc(r.phone || '')}</div>
       <div class="row"><button type="button" class="linkbtn" data-dbill="${esc(r.distributor_id)}">+ ${esc(t('distBill'))}</button><button type="button" class="linkbtn" data-dpay="${esc(r.distributor_id)}">${esc(t('distPay'))}</button></div>
+      <div class="row"><button type="button" class="linkbtn" data-ask="${esc(r.distributor_id)}">${esc(t('askStock'))}</button></div>
     </div>`).join('');
   const form = (btn, kind) => {
     const card = btn.closest('.card');
@@ -330,6 +335,31 @@ async function renderDistributorDues() {
   };
   el.querySelectorAll('[data-dbill]').forEach((b) => b.addEventListener('click', () => form(b, 'distributor_bill')));
   el.querySelectorAll('[data-dpay]').forEach((b) => b.addEventListener('click', () => form(b, 'distributor_payment')));
+  el.querySelectorAll('[data-ask]').forEach((b) => b.addEventListener('click', () => {
+    const r = rows.find((x) => x.distributor_id === b.dataset.ask); if (!r) return;
+    const send = (phone) => { window.open(waLink(phone, askStockText(ctx.b, r.name)), '_blank', 'noopener'); b.textContent = t('askStockDone'); };
+    if (r.phone) return send(r.phone);
+    // No number yet: ask once, save it on the distributor, then send.
+    const card = b.closest('.card');
+    card.querySelector('.payform')?.remove();
+    card.insertAdjacentHTML('beforeend', `<div class="payform picker"><label>${esc(t('distPhoneNeed'))}<input data-ph type="tel" inputmode="numeric" maxlength="16"></label><div class="err" data-e></div><button class="btn" type="button" data-s>${esc(t('askStockSend'))}</button></div>`);
+    const f = card.querySelector('.payform');
+    f.querySelector('[data-ph]').focus();
+    f.querySelector('[data-s]').addEventListener('click', async () => {
+      const p = R.validateIndianMobile(f.querySelector('[data-ph]').value.trim());
+      if (!p.ok) { f.querySelector('[data-e]').textContent = vmsg(p.message); return; }
+      const { error: e3 } = await db.from('distributors').update({ phone: p.phone }).eq('business_id', ctx.b.id).eq('id', r.distributor_id);
+      if (e3) { f.querySelector('[data-e]').textContent = friendlyError(e3); return; }
+      r.phone = p.phone; f.remove();
+      card.querySelector('.muted').textContent = p.phone;
+      send(p.phone);
+    });
+  }));
+}
+
+// WhatsApp message asking a distributor to send the stock list with each invoice (DS-01 step 2).
+function askStockText(b, distName) {
+  return t('askStockMsg').replace('{dist}', distName || '').replace('{shop}', b.trade_name || '');
 }
 
 // ---------------------------------------------------------------------------

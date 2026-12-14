@@ -21,12 +21,16 @@ so the chemist can order from the shortage book.
 - Each stock-in saves the distributor (with **GSTIN**) and one `purchase_lines` row per medicine.
 - To do: verify on a real phone with real distributor PDFs (still marked "not yet verified on a device").
 
-### Step 2. The link: chemist ↔ distributor: **Live** (data), **Planned** (screen)
+### Step 2. The link: chemist ↔ distributor: **Live** (data); ask button **implemented, tested** (live after merge)
 - The GSTIN on the invoice identifies the distributor in the chemist's `distributors` list.
 - New on the Distributors screen, per distributor: **"📦 Ask for stock list"** → opens WhatsApp to
   the distributor with a ready message (te/en), e.g. "Please send your stock list PDF along with
   each invoice, or daily at 12:00." Uses the existing `waLink`. No new data.
-- Needs the distributor's phone: taken from the distributor row; if empty, the screen asks once.
+- Needs the distributor's phone: taken from the distributor row; if empty, the screen asks once,
+  checks it is a 10-digit mobile, saves it on the distributor, then opens WhatsApp.
+- Where: Accounts → Distributor dues (also Purchases → Distributors), on each distributor card.
+  Code: `renderDistributorDues` + `askStockText` in `app/hub.js`. Test: `tools/app-e2e.cjs` ("📦 stock list ask").
+- The button shows "✓ Asked" after sending (this visit only; nothing is stored).
 
 ### Step 3. Stock list PDF → stock position: **Planned**
 - Same share path as invoices. Today a PDF that is not an invoice goes to the chooser
