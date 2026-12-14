@@ -5,7 +5,7 @@
 
 const HUB_TEXT = {
   te: {
-    nav_home: 'హోమ్', nav_sales: 'అమ్మకాలు', nav_stock: 'స్టాక్', nav_accounts: 'అకౌంట్స్', nav_patients: 'రోగులు', nav_more: 'మరిన్ని',
+    nav_home: 'హోమ్', nav_sales: 'అమ్మకాలు', nav_stock: 'స్టాక్', nav_accounts: 'అకౌంట్స్', nav_patients: 'రోగులు', nav_more: 'మరిన్ని', setPin: 'నా లాగిన్ PIN పెట్టండి', setPinAsk: 'కొత్త 6 అంకెల PIN', setPinAgain: 'అదే PIN మళ్లీ', pinWeak: '6 అంకెలు ఇవ్వండి; 111111, 123456 లాంటివి వద్దు.', pinMismatch: 'రెండు PINలు ఒకటి కాలేదు.', pinSaved: 'PIN సేవ్ అయింది. మొబైల్ నంబర్ + PINతో లాగిన్ అవ్వండి.',
     h_sales: 'అమ్మకాల బిల్లులు', h_purchase: 'కొనుగోలు బిల్లులు', h_shortage: 'షార్టేజ్ బుక్', h_stock: 'స్టాక్ / ఇన్వెంటరీ', h_alerts: 'స్టాక్ అలర్ట్స్',
     h_accounts: 'అకౌంట్ బుక్', h_patients: 'రోగుల వివరాలు', h_schedule: 'షెడ్యూల్ మందులు', h_more: 'మరిన్ని',
     r_newBill: 'కొత్త బిల్లు', r_oldBills: 'పాత బిల్లులు', r_manualEntry: 'చేత్తో ఎంట్రీ', r_distributors: 'డిస్ట్రిబ్యూటర్లు', r_shopStock: 'షాపులో ఉన్న స్టాక్',
@@ -26,7 +26,7 @@ const HUB_TEXT = {
     t_low: 'తక్కువ', t_excess: 'ఎక్కువ', addedShort: 'షార్టేజ్ బుక్‌లో చేర్చాను', toShortage: 'షార్టేజ్ బుక్‌కు', logoutRow: 'లాగౌట్',
   },
   en: {
-    nav_home: 'Home', nav_sales: 'Sales', nav_stock: 'Stock', nav_accounts: 'Accounts', nav_patients: 'Patients', nav_more: 'More',
+    nav_home: 'Home', nav_sales: 'Sales', nav_stock: 'Stock', nav_accounts: 'Accounts', nav_patients: 'Patients', nav_more: 'More', setPin: 'Set my sign-in PIN', setPinAsk: 'New 6-digit PIN', setPinAgain: 'Same PIN again', pinWeak: 'Use 6 digits, not 111111 or 123456.', pinMismatch: 'The two PINs do not match.', pinSaved: 'PIN saved. Sign in with mobile number + PIN.',
     h_sales: 'Sales bills', h_purchase: 'Purchase bills', h_shortage: 'Shortage book', h_stock: 'Stock / inventory', h_alerts: 'Stock alerts',
     h_accounts: 'Account book', h_patients: 'Patients', h_schedule: 'Schedule drugs', h_more: 'More',
     r_newBill: 'New bill', r_oldBills: 'Old bills', r_manualEntry: 'Manual entry', r_distributors: 'Distributors', r_shopStock: 'Stock in shop',
@@ -161,10 +161,21 @@ function renderMore() {
     ${hrow('scircle', '🤝', 's_circle')}
     ${state.circles && state.circles.length ? hrow('chome', '👤', 'customerAppRow') : ''}
     ${hrow('register', '🏪', 'addBusiness')}
+    ${/^91\d{10}@phone\.rxfingertip\.app$/i.test((state.session && state.session.user.email) || '') ? `<button type="button" class="hrow" id="moreSetPin"><span class="i">🔢</span><b>${esc(t('setPin'))}</b><span class="ch">›</span></button>` : ''}
     <button type="button" class="hrow" id="moreLogout"><span class="i">🚪</span><b>${esc(t('logoutRow'))}</b><span class="ch">›</span></button>
     ${navBar('more')}`;
   finish();
   app.querySelector('#moreLogout').addEventListener('click', () => { if (confirm(t('confirmLogout'))) db.auth.signOut(); });
+  // Mobile logins: a 6-digit PIN of their own, typed with the mobile number on sign-in.
+  const sp = app.querySelector('#moreSetPin');
+  if (sp) sp.addEventListener('click', async () => {
+    const a = (prompt(t('setPinAsk')) || '').trim();
+    if (!a) return;
+    if (!/^\d{6}$/.test(a) || /^(\d)\1{5}$/.test(a) || '0123456789'.includes(a) || '9876543210'.includes(a)) { alert(t('pinWeak')); return; }
+    if ((prompt(t('setPinAgain')) || '').trim() !== a) { alert(t('pinMismatch')); return; }
+    const { error } = await db.auth.updateUser({ password: a });
+    alert(error ? friendlyError(error) : t('pinSaved'));
+  });
 }
 
 // ---------------------------------------------------------------------------

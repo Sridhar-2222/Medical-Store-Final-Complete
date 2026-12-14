@@ -59,6 +59,7 @@ async function handle(route) {
   if (p === '/auth/v1/token') { const x = users[body.email]; if (!x || x.password !== body.password) return json(400, { error: 'invalid_grant', error_description: 'Invalid login credentials', error_code: 'invalid_credentials', msg: 'Invalid login credentials' }); return json(200, session(x)); }
   if (p === '/auth/v1/otp') { if (!smsOn) return json(400, { code: 400, error_code: 'sms_send_failed', msg: 'Unsupported phone provider' }); otps[body.phone] = '123456'; return json(200, {}); }
   if (p === '/auth/v1/verify' && body && body.token_hash) { const em = magicTokens[body.token_hash]; delete magicTokens[body.token_hash]; if (!em || body.type !== 'magiclink') return json(403, { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' }); return json(200, session(users[em])); }
+  if (p === '/functions/v1/redeem-signin' && body && body.pin) { if (body.pin !== '123456') return json(400, { error: 'expired' }); const key = 'ph+91' + body.phone + '@phone.local'; if (!users[key]) users[key] = { id: uuid(), email: key, phone: '91' + body.phone }; const th = 'th-' + uuid(); magicTokens[th] = key; return json(200, { token_hash: th, open: null }); }
   if (p === '/functions/v1/redeem-signin') { const c = botCodes[body && body.code]; if (!c || c.used) return json(400, { error: 'expired' }); c.used = true; if ((c.open || null) !== (body.open || null)) return json(400, { error: 'expired' }); const th = 'th-' + uuid(); magicTokens[th] = c.email; return json(200, { token_hash: th, open: c.open }); }
   if (p === '/auth/v1/verify') { if (otps[body.phone] !== body.token) return json(403, { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' }); const key = 'ph' + body.phone + '@phone.local'; if (!users[key]) users[key] = { id: uuid(), email: key, phone: body.phone.slice(1) }; return json(200, session(users[key])); }
   if (p === '/auth/v1/user') return u ? json(200, { id: u.id, email: u.email, aud: 'authenticated', role: 'authenticated' }) : json(401, { msg: 'no' });
@@ -332,8 +333,8 @@ const errorsRef = [];
   await page.waitForSelector('#otpForm'); await shot('1-login-te'); step('login screen opens on mobile OTP (Telugu)');
   await page.fill('#otpPhone', '98765'); await page.click('#otpForm button[type=submit]');
   if (!(await page.textContent('#otpErr'))) throw new Error('bad mobile not caught');
-  await page.fill('#otpPhone', '9123456780'); await page.click('#otpForm button[type=submit]');
-  await page.waitForFunction(() => document.querySelector('#otpErr').textContent.includes('SMS')); step('SMS provider off -> tells user to use email');
+  await page.fill('#otpPhone', '9123456780'); await page.fill('#otpCode', '000000'); await page.click('#otpForm button[type=submit]');
+  await page.waitForFunction(() => document.querySelector('#otpErr').textContent.includes('PIN')); step('wrong PIN rejected');
   await page.click('[data-tab=signup]');
   await page.fill('#email', 'owner@test.local'); await page.fill('#password', 'short'); await page.click('#authForm button[type=submit]');
   if (!(await page.textContent('#authErr')).includes('8')) throw new Error('short password not caught'); step('short password rejected');
@@ -556,11 +557,9 @@ const errorsRef = [];
 
   // ---- phone OTP user: pharmacy with no GSTIN / licence yet ----
   await page.click('#logoutBtn'); await page.waitForSelector('#otpForm');
-  smsOn = true;
-  await page.fill('#otpPhone', '+91 91234 56780'); await page.click('#otpForm button[type=submit]');
-  await page.waitForSelector('#otpCode'); if (!(await page.textContent('#otpResend')).includes('Resend in')) throw new Error('no resend timer'); await shot('9-otp');
+  await page.fill('#otpPhone', '+91 91234 56780'); if (!(await page.getAttribute('#pinAsk', 'href')).includes('wa.me/917842449808?text=PIN')) throw new Error('no WhatsApp PIN link'); await shot('9-pin');
   await page.fill('#otpCode', '111111'); await page.click('#otpForm button[type=submit]');
-  await page.waitForFunction(() => document.querySelector('#otpErr').textContent.includes('OTP')); step('wrong OTP rejected');
+  await page.waitForFunction(() => document.querySelector('#otpErr').textContent.includes('PIN')); step('wrong PIN rejected');
   await page.fill('#otpCode', '123456'); await page.click('#otpForm button[type=submit]');
   await page.waitForSelector('#stShop'); await shot('29-start-te'); await page.click('#stShop');
   await page.waitForSelector('#regForm'); step('OTP login -> shop / customer choice -> registration');
@@ -850,7 +849,7 @@ const errorsRef = [];
   { const sctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
     const sp = await sctx.newPage(); sp.on('pageerror', (e) => errors.push('sita pageerror: ' + e.message));
     await sp.route('https://xeedfxkxecegmkxuqpti.supabase.co/**', handle); await sp.goto('http://localhost:8765/app/index.html');
-    await sp.fill('#otpPhone', '9012345678'); await sp.click('#otpForm button[type=submit]'); await sp.waitForSelector('#otpCode'); await sp.fill('#otpCode', '123456'); await sp.click('#otpForm button[type=submit]');
+    await sp.fill('#otpPhone', '9012345678'); await sp.fill('#otpCode', '123456'); await sp.click('#otpForm button[type=submit]');
     await sp.waitForSelector('#chWelcome'); if (!(await sp.textContent('.shopline')).includes(shop.trade_name)) throw new Error('auto circle shop');
     if (!circleMembers.some((m) => m.phone === '9012345678' && m.name === 'Sita Devi')) throw new Error('auto member');
     await sp.click('#chNo'); await sp.waitForSelector('#stShop');
@@ -864,7 +863,7 @@ const errorsRef = [];
   const cp = await cctx.newPage(); cp.on('pageerror', (e) => errors.push('customer pageerror: ' + e.message));
   await cp.route('https://xeedfxkxecegmkxuqpti.supabase.co/**', handle);
   await cp.goto(joinLink); await cp.waitForSelector('#otpPhone');
-  await cp.fill('#otpPhone', '9988776655'); await cp.click('#otpForm button[type=submit]'); await cp.waitForSelector('#otpCode'); await cp.fill('#otpCode', '123456'); await cp.click('#otpForm button[type=submit]');
+  await cp.fill('#otpPhone', '9988776655'); await cp.fill('#otpCode', '123456'); await cp.click('#otpForm button[type=submit]');
   await cp.waitForSelector('#jnForm'); await cp.fill('#jnName', 'Ravi Kumar'); await cp.check('input[name=jnType][value=professional]'); await cp.fill('#jnProf', 'Nurse');
   await cp.click('#jnForm button[type=submit]'); await cp.waitForSelector('[data-cgo=csend]'); await cp.screenshot({ path: path.join(OUT, '30-customer-home-te.png') });
   { const c = circleMembers.find((x) => x.name === 'Ravi Kumar'); if (!c || c.phone !== '9988776655' || c.account_type !== 'professional' || c.profession !== 'Nurse') throw new Error('member ' + JSON.stringify(c)); }

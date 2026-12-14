@@ -19,6 +19,10 @@
 //        -> { "url": "https://…/app/?open=stock#bh=<code>", "signed_in": true,  "expires_in": 600 }
 //        -> { "url": "https://…/app/?open=stock",           "signed_in": false }  (unknown number,
 //           several accounts on one number, or too many codes asked for)
+//   { "key": "…", "action": "pin",       "phone": "9848022338" }
+//        -> { "pin": "482913", "expires_in": 300 }   the bot sends this PIN in the chat; the
+//           person types it in the app with their mobile number (redeem-signin)
+//        -> { "pin": null }   unknown number, several accounts on one number, or too many asked for
 // The code is in the #fragment, so it never reaches a web server log.
 // =====================================================================
 
@@ -50,6 +54,12 @@ function sameKey(a: string, b: string): boolean {
 function newCode(): string {
   const b = crypto.getRandomValues(new Uint8Array(32));
   return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+// 6 digits, every value equally likely.
+function newPin(): string {
+  const a = new Uint32Array(1);
+  do crypto.getRandomValues(a); while (a[0] >= 4294000000);
+  return String(a[0] % 1000000).padStart(6, "0");
 }
 async function sha256(s: string): Promise<string> {
   const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
@@ -112,6 +122,21 @@ Deno.serve(async (req) => {
       // Old rows are of no use to anyone.
       await db.from("signin_codes").delete().lt("expires_at", new Date(Date.now() - 24 * 3600 * 1000).toISOString());
       return json(200, { url: `${plain}#bh=${code}`, signed_in: true, expires_in: 600 });
+    }
+
+    if (body.action === "pin") {
+      const { ids } = await usersFor(phone);
+      if (ids.length !== 1) return json(200, { pin: null });
+      const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+      const recent = await db.from("signin_codes").select("id", { count: "exact", head: true }).eq("phone", phone).gte("created_at", since);
+      if ((recent.count ?? 0) >= MAX_CODES_PER_10_MIN) return json(200, { pin: null });
+      const pin = newPin();
+      const ins = await db.from("signin_codes").insert({
+        code_hash: await sha256(`${phone}:${pin}`), user_id: ids[0], phone, kind: "pin",
+        expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+      });
+      if (ins.error) throw ins.error;
+      return json(200, { pin, expires_in: 300 });
     }
 
     return json(400, { error: "unknown action" });

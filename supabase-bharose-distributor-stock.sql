@@ -175,6 +175,30 @@ begin
 end;
 $$;
 
+-- Share with a chemist shop the same person owns (pilot: one login, many test shops,
+-- often with the same mobile number). Picks the shop by id, so numbers can't clash.
+create or replace function public.distributor_grant_own(p_distributor uuid, p_chemist uuid)
+returns text
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  cname text;
+begin
+  if not public.is_owner(p_distributor) or not public.is_owner(p_chemist) then
+    raise exception 'Only the owner of both shops can do this' using errcode = '42501';
+  end if;
+  select b.trade_name into cname from public.businesses b
+   where b.id = p_chemist and b.business_type = 'pharmacy' and b.status in ('approved', 'trial');
+  if cname is null then
+    raise exception 'No active chemist with this shop code or mobile number' using errcode = 'P0002';
+  end if;
+  insert into public.distributor_grants (distributor_id, chemist_id, created_by)
+  values (p_distributor, p_chemist, auth.uid())
+  on conflict (distributor_id, chemist_id) do update set revoked_at = null;
+  return cname;
+end;
+$$;
+
 -- Stop sharing with a chemist. The chemist keeps nothing: their view is checked each time.
 create or replace function public.distributor_revoke(p_distributor uuid, p_chemist uuid)
 returns void
@@ -251,11 +275,13 @@ $$;
 -- Only the functions above are for the app; nobody else may call them.
 revoke all on function public.distributor_publish(uuid, date, text, text, jsonb) from public, anon;
 revoke all on function public.distributor_grant(uuid, text) from public, anon;
+revoke all on function public.distributor_grant_own(uuid, uuid) from public, anon;
 revoke all on function public.distributor_revoke(uuid, uuid) from public, anon;
 revoke all on function public.distributor_grants_list(uuid) from public, anon;
 revoke all on function public.chemist_distributor_stock(uuid) from public, anon;
 grant execute on function public.distributor_publish(uuid, date, text, text, jsonb) to authenticated;
 grant execute on function public.distributor_grant(uuid, text) to authenticated;
+grant execute on function public.distributor_grant_own(uuid, uuid) to authenticated;
 grant execute on function public.distributor_revoke(uuid, uuid) to authenticated;
 grant execute on function public.distributor_grants_list(uuid) to authenticated;
 grant execute on function public.chemist_distributor_stock(uuid) to authenticated;
