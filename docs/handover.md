@@ -45,25 +45,30 @@ Read this first when continuing in a new session. Also read `docs/feature-regist
    - fall back to the plain link on any failure or after 3 s;
    - put the url only in a `cta_url` button, never logged.
    - Then test on a real phone.
-4. **Workspaces, step 3** (this app):
+4. **Daily distributor stock list.** Each distributor sends their stock once a day; chemists see what is
+   available and at which distributor. Live stock later, once a distributor agrees to connect their
+   billing software.
+   - Includes the distributor "ask to show stock" request (moved here from "Later").
+   - The list must show its date ("stock as of …"). It is never presented as live stock.
+   - Only the distributor's own data, sent by them. No copying from other apps (e.g. ValueMedi).
+5. **Workspaces, step 3** (this app):
    - a per-shop setting: Full app / Shortage book only / Patients only;
    - "Shortage book only" shows the shortage book plus stock-in;
    - other pages are hidden, not deleted.
-5. **Sign-up page for new chemists:**
+6. **Sign-up page for new chemists:**
    - opened from the bot's Start button;
    - fields: role, shop name, owner name, page choice;
    - mobile number from WhatsApp; licence upload as today.
    - The bot's Start button only works after the person writes first (24-hour rule).
-6. **"who" roles in the bot:** the bot shows each number its own screen (Pharma / Temple / Jobs chooser). Bot session's work.
-7. **Ask box (workspaces step 4):** a question box in the app.
+7. **"who" roles in the bot:** the bot shows each number its own screen (Pharma / Temple / Jobs chooser). Bot session's work.
+8. **Ask box (workspaces step 4):** a question box in the app.
    - Ordinary words go straight to library functions; the AI is used only to pick a function.
    - It never invents stock.
    - Orders and deletes ask the chemist first.
-8. **Optional PIN lock** on a phone that has signed in before (5 tries).
-9. **Landing website** for chemists: demo, "Chat on WhatsApp", sign-in. Ready-made answers, no AI.
-10. Later:
+9. **Optional PIN lock** on a phone that has signed in before (5 tries).
+10. **Landing website** for chemists: demo, "Chat on WhatsApp", sign-in. Ready-made answers, no AI.
+11. Later:
     - ValueMedi "open" button (hand-off only, no copying of their data);
-    - distributor "ask to show stock";
     - batch photos and upload retry;
     - printing;
     - Play Store release (needs the signing key in GitHub Secrets).
