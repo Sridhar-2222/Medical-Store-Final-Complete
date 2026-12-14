@@ -59,17 +59,20 @@ The bot asks each product who the number is (§5). It stores no product data its
 
 ## 5. What each product provides the bot
 
-Each product runs its own small server functions; the bot calls them with a shared bot key
-(kept in the bot's secrets, never in code or chat):
+Each product runs its own small server functions. The bot proves itself with a key kept only
+in the bot's secrets; the product stores just its SHA-256 (the DIGEST Supabase shows next to the
+secret), so the key is typed in one place only and never appears in code or chat. The bot sends
+the key's value, exactly as stored, in the JSON body field `key`.
 
 | Function | Input | Returns |
 |---|---|---|
 | `who` | WhatsApp number | role names only, e.g. `["chemist"]`, or `[]` for unknown |
 | `open-link` | number, page name | a one-time address for the button |
 
-**Pharma status:** both are **planned, not built**. Pharma's database is a different Supabase
-project from the bot's, so the bot calls them over HTTPS. Their exact address and key are
-handed to the bot session when built.
+**Pharma status:** both are live as one function, `bot-gateway`
+(`POST https://xeedfxkxecegmkxuqpti.supabase.co/functions/v1/bot-gateway`, body
+`{key, action: "who" | "open-link", phone, open}`). The key is the bot project's secret
+`PHARMA_BOT_GATEWAY_KEY` (set 14 Dec 2026). The bot does not use it yet.
 
 ## 6. Pharma screens
 

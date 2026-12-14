@@ -26,8 +26,7 @@ Read this first when continuing in a new session. Also read `docs/feature-regist
   - the app reads `#bh=`, removes it, signs in, and lands on the page;
   - a code works once, for 10 minutes, only for its page.
   - Live checks: fake code → expired; wrong key → 401.
-- Shared key: `BOT_GATEWAY_KEY` is set on Pharma (confirmed: wrong key → "bad key"), but the same value
-  could not be pasted into the bot project. See plan step 1 for the digest method.
+- Bot key: done. It is set in the bot project only; Pharma checks its fingerprint (plan step 1).
 
 ## Not verified yet
 
@@ -36,11 +35,10 @@ Read this first when continuing in a new session. Also read `docs/feature-regist
 
 ## Plan, in order
 
-1. **Finish the key (changed: one paste only).** Copying one key into two projects failed on the phone. New method:
-   - the owner makes a key in the **bot** project only, saved as `PHARMA_BOT_GATEWAY_KEY`;
-   - the owner sends a screenshot of its **DIGEST** (SHA-256 shown by Supabase; safe to share);
-   - the session stores that digest on the Pharma side and changes `bot-gateway` to accept a key whose SHA-256 equals the stored digest (constant-time compare), instead of reading `BOT_GATEWAY_KEY`;
-   - test with a wrong key (→ 401). First confirm Supabase's DIGEST is the plain SHA-256 hex of the value: compare the digest of Pharma's existing `BOT_GATEWAY_KEY`.
+1. ~~Finish the key~~ **Done 14 Dec.** The key lives only in the bot project (`PHARMA_BOT_GATEWAY_KEY`).
+   `bot-gateway` (v4) keeps just its SHA-256, which was confirmed to equal Supabase's DIGEST, and
+   reads the key from the JSON body field `key`. Live: wrong key → 401. Pharma's old
+   `BOT_GATEWAY_KEY` secret is no longer used (it can be deleted).
 2. **Bot PR #839** (CHEMIST/STOCK/BILLING buttons with plain links): supervisor review → live (bot session).
 3. **Bot slice "one-time button"** (bot session, after #839, needs owner + supervisor OK):
    - on a tap, call `bot-gateway` `open-link` with the sender's own number;
@@ -72,7 +70,6 @@ Read this first when continuing in a new session. Also read `docs/feature-regist
 
 ## Owner to-dos
 
-- Make the key in the bot project and send a screenshot of its DIGEST (step 1).
 - Supervisor review of bot PR #839.
 - Real-phone tests listed above.
 - Do not print the WhatsApp QR codes (`docs/qr/`) until the bot change is live.
