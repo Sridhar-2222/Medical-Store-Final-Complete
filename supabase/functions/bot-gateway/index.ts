@@ -25,6 +25,11 @@
 //        -> { "pin": null, "reason": "none" | "many" | "rate" }   no account on this number,
 //           more than one account on it, or 5 already asked for in 10 minutes
 //   open-link with no sign-in also carries "reason" the same way.
+//   { "key": "…", "action": "pin-open",  "phone": "9848022338", "pin": "123456", "open": "stock" }
+//        the PIN the person set in the app (More > Set my sign-in PIN); it picks the account
+//        when one number has several. Never logged or returned.
+//        -> { "url": "https://…/app/?open=stock#bh=<code>", "signed_in": true, "expires_in": 600 }
+//        -> { "url": "https://…/app/?open=stock", "signed_in": false, "reason": "wrong_pin" | "none" | "rate" }
 // Call with the header  x-region: ap-south-1  so the function runs next to the database.
 // The code is in the #fragment, so it never reaches a web server log.
 // =====================================================================
@@ -72,7 +77,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json(405, { error: "POST only" });
   if (!KEY_DIGESTS.length) return json(503, { error: "not set up" });
 
-  let body: { key?: string; action?: string; phone?: string; open?: string };
+  let body: { key?: string; action?: string; phone?: string; open?: string; pin?: unknown };
   try { body = await req.json(); } catch { return json(401, { error: "bad key" }); }
   const given = typeof body.key === "string" ? body.key : (req.headers.get("x-bot-key") ?? "");
   const digest = given ? await sha256(given) : "";
@@ -100,6 +105,17 @@ Deno.serve(async (req) => {
       const code = newCode();
       const r = await db.rpc("bot_issue_signin", { p_phone: phone, p_kind: "link", p_hash: await sha256(code), p_open: open });
       if (r.error) throw r.error;
+      if (r.data !== "ok") return json(200, { url: plain, signed_in: false, reason: r.data });
+      return json(200, { url: `${plain}#bh=${code}`, signed_in: true, expires_in: 600 });
+    }
+
+    if (body.action === "pin-open") {
+      const open = body.open && PAGES.has(body.open) ? body.open : null;
+      const plain = APP_URL + (open ? `?open=${open}` : "");
+      const pin = String(body.pin ?? "").replace(/\s/g, "");
+      const code = newCode();
+      const r = await db.rpc("bot_pin_open", { p_phone: phone, p_pin: pin, p_hash: await sha256(code), p_open: open });
+      if (r.error) throw new Error("bot_pin_open failed"); // no request data in the log
       if (r.data !== "ok") return json(200, { url: plain, signed_in: false, reason: r.data });
       return json(200, { url: `${plain}#bh=${code}`, signed_in: true, expires_in: 600 });
     }

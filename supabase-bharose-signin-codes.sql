@@ -151,3 +151,49 @@ end;
 $$;
 revoke all on function public.bot_issue_signin(text, text, text, text) from public, anon, authenticated;
 grant execute on function public.bot_issue_signin(text, text, text, text) to service_role;
+
+-- Sign in from the bot with the PIN set in the app (14 Dec 2026). The PIN is the
+-- password of the mobile login (More > Set my sign-in PIN). The bot sends the WhatsApp
+-- number, the PIN and the page; when one number has several accounts, the PIN picks the
+-- one whose password matches. Answers 'ok' (and stores a one-time link code, hash only),
+-- or 'wrong_pin', 'none' (no account on this number), 'rate' (5 tries or codes already
+-- in 10 minutes). A wrong PIN counts as a try. The PIN is never stored.
+create or replace function public.bot_pin_open(p_phone text, p_pin text, p_hash text, p_open text default null)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  ids uuid[];
+  hit uuid[];
+begin
+  if p_phone !~ '^[6-9][0-9]{9}$' then return 'none'; end if;
+  if (select count(*) from public.signin_codes c
+       where c.phone = p_phone and c.created_at >= now() - interval '10 minutes') >= 5 then
+    return 'rate';
+  end if;
+  select a.user_ids into ids from public.bot_accounts(p_phone) a;
+  if coalesce(array_length(ids, 1), 0) = 0 then return 'none'; end if;
+  if p_pin ~ '^[0-9]{6}$' then
+    select array_agg(u.id) into hit
+      from auth.users u
+     where u.id = any(ids)
+       and u.deleted_at is null
+       and (u.banned_until is null or u.banned_until < now())
+       and coalesce(u.encrypted_password, '') <> ''
+       and u.encrypted_password = extensions.crypt(p_pin, u.encrypted_password);
+  end if;
+  if coalesce(array_length(hit, 1), 0) <> 1 then
+    -- A try that didn't sign in: kept only so it counts toward the limit.
+    insert into public.signin_codes (code_hash, user_id, phone, kind, used_at, expires_at)
+    values (encode(extensions.gen_random_bytes(32), 'hex'), ids[1], p_phone, 'fail', now(), now());
+    return 'wrong_pin';
+  end if;
+  insert into public.signin_codes (code_hash, user_id, phone, kind, open_page)
+  values (p_hash, hit[1], p_phone, 'link', p_open);
+  return 'ok';
+end;
+$$;
+revoke all on function public.bot_pin_open(text, text, text, text) from public, anon, authenticated;
+grant execute on function public.bot_pin_open(text, text, text, text) to service_role;
