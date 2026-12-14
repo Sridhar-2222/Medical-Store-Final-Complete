@@ -65,6 +65,11 @@ function bizCtx() {
   const m = state.memberships.find((x) => x.business.id === state.selected);
   return m ? { m, b: m.business } : null;
 }
+// Run a functions-library action for the open shop (lib/bharoseFunctions.js).
+function shopFn(name, args, bizId) {
+  const id = bizId || (bizCtx() || { b: {} }).b.id;
+  return BharoseFn.call(name, { db, bizId: id }, args);
+}
 function billSettings(b) {
   return Eng().pharmacy.pharmacySettings({ gstBilling: b.gst_billing === true, invoicePrefix: b.invoice_prefix || '', maxDiscountPercent: Number(b.max_discount_percent ?? 20) });
 }
@@ -161,29 +166,19 @@ function mountSearch(container, { withStock, businessId, onPick, onAddNew }) {
     const q = input.value.trim();
     const my = ++seq;
     if (q.length < 2) { out.innerHTML = ''; return; }
-    const { data, error } = await db.rpc('search_medicine_sku', { search_text: q, result_limit: 8 });
+    const { data, error } = await shopFn('findMedicine', { query: q, withStock: !!withStock }, businessId);
     if (my !== seq) return;
     if (error) { out.innerHTML = `<div class="notice error">${esc(friendlyError(error))}</div>`; return; }
-    const ids = (data || []).map((r) => r.sku_id);
-    let details = [];
-    const stock = {};
-    if (ids.length) {
-      const d = await db.from('medicine_master').select('id,brand_name,salt_composition,dosage_form,pack_size,pack_label,mrp,schedule,category,gst_rate,hsn,verified').in('id', ids);
-      details = d.data || [];
-      if (withStock) {
-        const s = await db.from('stock_batches').select('sku_id,stock_units').eq('business_id', businessId).in('sku_id', ids).gt('stock_units', 0);
-        for (const r of s.data || []) stock[r.sku_id] = (stock[r.sku_id] || 0) + r.stock_units;
-      }
-    }
-    if (my !== seq) return;
-    const byId = Object.fromEntries(details.map((x) => [x.id, x]));
-    const rows = ids.map((id) => byId[id]).filter(Boolean);
+    const rows = data.items;
+    const byId = Object.fromEntries(rows.map((x) => [x.id, x]));
+    // A shop that never entered stock: say nothing about stock rather than "no stock".
+    const showStock = withStock && data.stockTracked !== false;
     out.innerHTML = (rows.length ? rows.map((s) => `
       <button type="button" class="result" data-id="${esc(s.id)}">
         <b>${esc(s.brand_name)}</b>
         ${s.schedule && s.schedule !== 'none' ? `<span class="badge b-pending">${esc(s.schedule)}</span>` : ''}
         ${s.verified === false ? `<span class="badge b-suspended">${esc(t('unverified'))}</span>` : ''}
-        <span class="muted">${esc(s.pack_label)} · MRP ${esc(rupees(Math.round(Number(s.mrp) * 100)))}${withStock ? ` · ${stock[s.id] ? `${esc(t('inStock'))} ${esc(packsLabel(stock[s.id], s.pack_size))}` : `<span class="warn-text">${esc(t('noStock'))}</span>`}` : ''}</span>
+        <span class="muted">${esc(s.pack_label)} · MRP ${esc(rupees(Math.round(Number(s.mrp) * 100)))}${showStock ? ` · ${s.stock_units ? `${esc(t('inStock'))} ${esc(packsLabel(s.stock_units, s.pack_size))}` : `<span class="warn-text">${esc(t('noStock'))}</span>`}` : ''}</span>
       </button>`).join('') : `<p class="muted">${esc(t('notFound'))}</p>`)
       + (onAddNew ? `<button type="button" class="linkbtn" id="addNewMed">${esc(t('addNewMed'))}</button>` : '');
     out.querySelectorAll('[data-id]').forEach((btn) => btn.addEventListener('click', () => onPick(byId[btn.dataset.id])));
@@ -327,7 +322,7 @@ async function openPicker(sku, search) {
   const ctx = bizCtx();
   const box = app.querySelector('#picker');
   box.innerHTML = `<p class="muted">${esc(t('loading'))}</p>`;
-  const { data, error } = await db.from('stock_batches').select('*').eq('business_id', ctx.b.id).eq('sku_id', sku.id).gt('stock_units', 0).order('expiry', { ascending: true, nullsFirst: false });
+  const { data, error } = await shopFn('stockBatches', { skuId: sku.id });
   if (error) { box.innerHTML = `<div class="notice error">${esc(friendlyError(error))}</div>`; return; }
   const E = Eng();
   const batches = data || [];
@@ -344,7 +339,7 @@ async function openPicker(sku, search) {
     box.querySelector('#akSave').addEventListener('click', async () => {
       const p = R.validateIndianMobile(box.querySelector('#akPhone').value.trim());
       if (!p.ok) { box.querySelector('#akErr').textContent = vmsg(p.message); return; }
-      const { error: e } = await db.from('shortage_items').insert({ business_id: ctx.b.id, sku_id: sku.id, name: sku.brand_name, qty: 1, source: 'customer', customer_name: box.querySelector('#akName').value.trim() || null, customer_phone: p.phone });
+      const { error: e } = await shopFn('addShortage', { skuId: sku.id, name: sku.brand_name, qty: 1, source: 'customer', customerName: box.querySelector('#akName').value.trim(), customerPhone: p.phone });
       if (e) { box.querySelector('#akErr').textContent = friendlyError(e); return; }
       box.innerHTML = `<div class="notice good">✓ ${esc(sku.brand_name)} · ${esc(t('askSaved'))}</div>`;
     });

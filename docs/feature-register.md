@@ -24,6 +24,7 @@ This first section covers camera, photos and text reading. Other areas get added
 | PH-09 | **1-tap purchase bill import** (new) | Distributor PDFs shared from WhatsApp → saved and read by AI without questions → list to check | `importSharedBills`, `renderPbBatch` in `app/pbill.js`; `renderInbox` in `app/photos.js` | Installed WebApp (share target) and desktop drag/paste | Android share intent | PH-01 store + `extract-purchase-bill` | Share → "Bills received" list → ✅ Check → stock in → back to list | implemented, tested (browser, mocked AI), deployed; not yet verified on a device | EXTENDS PH-03/PH-06: same store, same reader, same check screen; only the questions are removed |
 | SB-01 | **Patient reminder when stock arrives** (extends shortage book) | Patient asked for a medicine not in stock → told on WhatsApp when it comes | `renderShortage`, `stockArrived` in `app/hub.js`; no-stock picker in `app/billing.js`; stock-in in `billing.js` + `pbill.js` | yes | yes (same code) | `shortage_items` (+ `notified_at`) | Bill → no stock → 🔔 Patient asked → (stock in) → 🔔 on Shortage tile → Received tab → 💬 Tell patient | implemented, tested (browser, mocked), deployed | EXTENDS the existing shortage book ("customer asked" rows already existed); no new list |
 | PU-01 | **Purchase history** (purchase_lines) | Who supplied which medicine, when, at what rate | `recordPurchases`, `lastPurchases` in `app/hub.js`; called from `savePb` (`app/pbill.js`) and stock-in (`app/billing.js`) | yes | yes (same code) | `purchase_lines` table (insert + read only; no edits) | Stock-in (bill or typed) → row per medicine; shown as "🕘 Last bought" in stock-in and shortage book | implemented, tested (browser, mocked DB), deployed; table live | NEW data layer for workspaces/AI (§ standard); history starts from the day it went live, older stock has none |
+| FN-01 | **Functions library** (workspaces step 2) | Each shop action written once, used by every screen (and later by workspaces and the Ask box) | `lib/bharoseFunctions.js` (`BharoseFn.call/list`), `shopFn()` in `app/billing.js` | yes | yes (same code) | same tables; every query limited to the shop | No screen of its own | implemented, tested (unit + browser, mocked DB), deployed after merge | MERGE: shortage book, patient reminders, purchase history, stock search and low stock now run through it; other screens move in later |
 | PH-08 | Barcode scan | Strip barcode → medicine | `native.js` `scanBarcode` | — | Scanner in the app, not on any screen | none yet | — | implemented (bridge only) | REVIEW: needs barcode→medicine data before it can be useful |
 
 No duplicates were found among the photo uploads that users see: each has its own business purpose
@@ -46,3 +47,30 @@ It has not been built yet.
 - The first guess is searched at once; the others are one tap away. The person still picks the medicine from the catalog results, so nothing is saved from the photo alone.
 - Tests: `test/ocrGuess.test.js` (name guessing). The browser test simulates the phone's reader: 📷 → guesses → search → pick. It also checks that a plain browser shows no 📷.
 - Still to do: check accuracy on a real phone with real strips (target: the brand is in the top 3 guesses on 9 of 10 common strips).
+
+## Functions library (FN-01)
+
+`lib/bharoseFunctions.js`. Screens call `shopFn('name', {args})`; the library adds the open shop,
+checks the arguments and returns `{ data, error }`. `BharoseFn.list()` gives name, label (te/en),
+kind (read / write) and whether the user must confirm, for workspaces and the Ask box.
+
+| Function | Kind | Confirm | Used by |
+|---|---|---|---|
+| findMedicine | read | | every medicine search box; returns `stockTracked: false` when the shop never entered stock, and then the search says nothing about stock |
+| stockBatches | read | | bill: batch picker |
+| lowStock | read | | shortage book, alerts |
+| distributors | read | | shortage book |
+| shortageList | read | | shortage book |
+| addShortage | write | | shortage book, bill (patient asked), alerts |
+| addLowToShortage | write | | shortage book |
+| orderShortage | write | yes | shortage book (WhatsApp to distributor) |
+| markReceived | write | | shortage book |
+| removeShortage | write | yes | shortage book |
+| waitingPatients | read | | home Shortage tile 🔔 |
+| markTold | write | | shortage book |
+| stockArrived | write | | stock in (typed and bill) |
+| recordPurchases | write | | stock in (typed and bill) |
+| lastPurchases | read | | stock in, shortage book |
+
+Not yet in the library: billing (save bill, invoice number, customers), stock in (`receive_stock`),
+accounts, patients, photos, circle, staff. They move in when a workspace needs them.
