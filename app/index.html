@@ -323,6 +323,7 @@ document.getElementById('langBtn').addEventListener('click', () => {
   render();
 });
 document.getElementById('logoutBtn').addEventListener('click', async () => {
+  openViewUsed();
   await db.auth.signOut();
 });
 
@@ -685,7 +686,7 @@ function renderHome() {
     ${state.memberships.map((m) => businessCard(m, true)).join('')}
     <button class="btn secondary" type="button" id="addBtn">${esc(t('addBusiness'))}</button>`;
   app.querySelectorAll('[data-open]').forEach((el) => {
-    const open = () => { state.selected = el.dataset.open; state.view = state.openView || 'business'; state.openView = null; render(); };
+    const open = () => { state.selected = el.dataset.open; state.view = state.openView || 'business'; openViewUsed(); render(); };
     el.addEventListener('click', open);
     el.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
   });
@@ -904,7 +905,7 @@ async function onSession(session) {
     if (state.joinId) state.view = 'cjoin';
     else if (state.openView) {
       if (!state.selected && state.memberships.length === 1) state.selected = state.memberships[0].business.id;
-      if (state.selected) { state.view = state.openView; state.openView = null; }
+      if (state.selected) { state.view = state.openView; openViewUsed(); }
     }
     flushPendingBills();
   } catch (err) {
@@ -921,7 +922,13 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
   // Direct links from WhatsApp / the chatbot: ?open=billing etc. Only these names are accepted.
   const OPEN = { billing: 'bill', sales: 'sales', purchase: 'purchase', stock: 'stock', stockin: 'stockin', alerts: 'alerts', shortage: 'shortage', accounts: 'accounts', patients: 'patients', photos: 'photos', summary: 'summary', circle: 'scircle', orders: 'sorders' };
   const o = q.get('open'); if (o && OPEN[o]) state.openView = OPEN[o];
+  // Keep the destination through sign-in (page reloads, email links) for 30 minutes.
+  try {
+    if (state.openView) localStorage.setItem('bharoseOpen', JSON.stringify({ v: state.openView, at: Date.now() }));
+    else { const k = JSON.parse(localStorage.getItem('bharoseOpen') || 'null'); if (k && Date.now() - k.at < 30 * 60 * 1000 && Object.values(OPEN).includes(k.v)) state.openView = k.v; else localStorage.removeItem('bharoseOpen'); }
+  } catch (_) { /* storage blocked: the link still works in this tab */ }
   if (o || j) history.replaceState(null, '', location.pathname); }
+function openViewUsed() { state.openView = null; try { localStorage.removeItem('bharoseOpen'); } catch (_) {} }
 (new URLSearchParams(location.search).has('shared') ? takeSharedFiles().catch(() => []) : Promise.resolve([])).then(async (files) => {
   if (!files.length && BharoseNative.isApp) files = await BharoseNative.takeShared();
   if (files.length) { state.inbox = files; history.replaceState(null, '', location.pathname); }

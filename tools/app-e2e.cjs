@@ -666,6 +666,15 @@ const errorsRef = [];
   await page.waitForSelector('[data-nav=more], [data-open]'); if (await page.$('[data-open]')) { await page.click('[data-open]'); await page.waitForSelector('[data-nav=more]'); }
   if (await page.$('#stockList')) throw new Error('unknown open= should go home');
   step('direct link ?open=stock lands on the stock list; unknown names go home');
+  await page.click('#logoutBtn'); await page.waitForSelector('#otpForm');
+  await page.goto('http://localhost:8765/app/index.html?open=billing'); await page.waitForSelector('#otpForm');
+  await page.reload(); await page.waitForSelector('#otpForm'); await page.click('[data-tab=signin]');
+  await page.fill('#email', 'owner@test.local'); await page.fill('#password', 'pilot-pass-123'); await page.click('#authForm button[type=submit]');
+  await page.waitForSelector('[data-open], #cTier'); if (!(await page.$('#cTier'))) await page.click('[data-open]');
+  await page.waitForSelector('#cTier');
+  if (await page.evaluate(() => localStorage.getItem('bharoseOpen'))) throw new Error('destination not cleared after use');
+  step('signed out: ?open=billing survives reload + sign-in and lands on billing');
+  await page.click('[data-back]'); await page.waitForSelector('[data-nav=more]');
 
   // ---- Customer circle ----
   await ctx.grantPermissions(['geolocation'], { origin: 'http://localhost:8765' }); await ctx.setGeolocation({ latitude: 17.385, longitude: 78.4867 });
