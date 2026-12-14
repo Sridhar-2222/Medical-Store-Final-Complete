@@ -58,7 +58,7 @@ async function handle(route) {
   if (p === '/auth/v1/token') { const x = users[body.email]; if (!x || x.password !== body.password) return json(400, { error: 'invalid_grant', error_description: 'Invalid login credentials', error_code: 'invalid_credentials', msg: 'Invalid login credentials' }); return json(200, session(x)); }
   if (p === '/auth/v1/otp') { if (!smsOn) return json(400, { code: 400, error_code: 'sms_send_failed', msg: 'Unsupported phone provider' }); otps[body.phone] = '123456'; return json(200, {}); }
   if (p === '/auth/v1/verify' && body && body.token_hash) { const em = magicTokens[body.token_hash]; delete magicTokens[body.token_hash]; if (!em || body.type !== 'magiclink') return json(403, { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' }); return json(200, session(users[em])); }
-  if (p === '/functions/v1/redeem-signin') { const c = botCodes[body && body.code]; if (!c || c.used) return json(400, { error: 'expired' }); c.used = true; const th = 'th-' + uuid(); magicTokens[th] = c.email; return json(200, { token_hash: th, open: c.open }); }
+  if (p === '/functions/v1/redeem-signin') { const c = botCodes[body && body.code]; if (!c || c.used) return json(400, { error: 'expired' }); c.used = true; if ((c.open || null) !== (body.open || null)) return json(400, { error: 'expired' }); const th = 'th-' + uuid(); magicTokens[th] = c.email; return json(200, { token_hash: th, open: c.open }); }
   if (p === '/auth/v1/verify') { if (otps[body.phone] !== body.token) return json(403, { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' }); const key = 'ph' + body.phone + '@phone.local'; if (!users[key]) users[key] = { id: uuid(), email: key, phone: body.phone.slice(1) }; return json(200, session(users[key])); }
   if (p === '/auth/v1/user') return u ? json(200, { id: u.id, email: u.email, aud: 'authenticated', role: 'authenticated' }) : json(401, { msg: 'no' });
   if (p === '/auth/v1/logout') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
@@ -765,13 +765,17 @@ const errorsRef = [];
     await page.goto(`http://localhost:8765/app/index.html?open=stock#bh=${code1}`); await page.waitForSelector('#otpForm');
     if (!(await page.textContent('body')).includes('Button expired')) throw new Error('used code should say expired');
     await page.goto(`http://localhost:8765/app/index.html#bh=${'x'.repeat(10)}`); await page.waitForSelector('#otpForm');
+    const code3 = 'c3' + 'C'.repeat(41); botCodes[code3] = { email: 'owner@test.local', open: 'stock' };
+    await page.goto(`http://localhost:8765/app/index.html?open=billing#bh=${code3}`); await page.waitForSelector('#otpForm');
+    if (!(await page.textContent('body')).includes('Button expired')) throw new Error('code made for stock must not work on billing');
+    await page.goto(`http://localhost:8765/app/index.html?open=stock`); await page.waitForSelector('#otpForm');
     // Android app: the button opens on the page already showing, only the #code changes.
     await page.evaluate((c) => { location.hash = 'bh=' + c; }, code2);
     // The expired button's page (stock) was kept through sign-in, so it opens now.
     await page.waitForSelector('#stockList', { timeout: 8000 }).catch(async () => { throw new Error('hash sign-in: ' + await page.evaluate(() => location.href + ' | ' + document.querySelector('#app').innerText.slice(0, 200))); });
     await page.click('[data-back]'); await page.waitForSelector('[data-nav=more]');
     if (!botCodes[code2].used) throw new Error('hash code not used');
-    step('WhatsApp button code: signs in with no password → stock list; code removed from the address; used code → "Button expired" and the page is kept for sign-in; Android same-page open works');
+    step('WhatsApp button code: signs in with no password → stock list; code removed from the address; used code or another page → "Button expired" and the page is kept for sign-in; Android same-page open works');
   }
 
   // ---- Android app: photo search on the bill screen (native reader simulated) ----
