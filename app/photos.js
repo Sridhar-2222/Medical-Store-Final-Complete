@@ -377,6 +377,11 @@ async function takeSharedFiles() {
 
 async function renderInbox() {
   const ctx = hubCtx(); if (!ctx) return;
+  // PDFs from distributors: saved and read as purchase bills without asking.
+  if (canBill(ctx.b) && !(state.pbBatch && state.pbBatch.running)) {
+    const pdfs = state.inbox.filter((f) => isPdf(f) && fileAllowed(f) && !f.bhAsk);
+    if (pdfs.length) { state.inbox = state.inbox.filter((f) => !pdfs.includes(f)); return importSharedBills(ctx, pdfs); }
+  }
   const file = state.inbox[0];
   const owner = isOwner(ctx);
   const ok = fileAllowed(file);

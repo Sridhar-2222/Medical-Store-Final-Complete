@@ -245,6 +245,7 @@ async function handle(route) {
   }
   if (p === '/functions/v1/extract-purchase-bill') {
     const row = shopPhotos.find((x) => x.id === body.photo_id); if (!row || row.kind !== 'purchase_bill') return json(400, { error: 'Only purchase bills can be read here.' });
+    if (row.size_bytes === 4444) { row.ai_items = { kind: 'purchase_bill', is_invoice: false, supplier: { name: null, gstin: null }, invoice: { no: null, date: null }, totals: {}, lines: [], warnings: ['This does not look like a purchase bill.'] }; return json(200, row.ai_items); }
     const cand = (id) => { const m = catalog.find((x) => x.id === id); return { sku_id: m.id, brand_name: m.brand_name, pack_label: m.pack_label, pack_size: m.pack_size, mrp: m.mrp, similarity_score: 0.9 }; };
     const result = { kind: 'purchase_bill', is_invoice: true, supplier: { name: 'Sri Balaji Pharma Distributors', gstin: '36AABCB1234C1Z5' }, invoice: { no: 'SB/1234', date: '2026-12-10' }, totals: { taxable: 695, gst: 83.4, grand_total: 778.4 }, warnings: [], lines: [
       { line_no: 1, product_name: 'DOLO 650 TAB', pack: '15 TAB', hsn: '3004', batch_no: 'DL123', expiry: '08/28', qty: 10, free_qty: 2, mrp: 30.91, rate: 22.5, discount_percent: 0, gst_percent: 12, amount: 225, ai_confidence: 0.95, status: 'auto_matched', selected_sku_id: 'sku-dolo', candidates: [cand('sku-dolo')] },
@@ -655,6 +656,34 @@ const errorsRef = [];
     if (!(await page.textContent('h2')).includes('కొనుగోలు బిల్లు')) throw new Error('ai bill button went to ' + await page.textContent('h2'));
     await page.click('[data-back=ddues]'); await page.waitForSelector('#ddList');
     step('distributors page: "📖 AI తో బిల్లు ఎక్కించండి" opens purchase bill upload; back returns');
+  }
+
+  // ---- 1-tap import: PDFs shared from WhatsApp are saved and read without asking ----
+  { const share = (files) => page.evaluate((list) => {
+      const f = document.createElement('form'); f.method = 'post'; f.enctype = 'multipart/form-data'; f.action = 'share-target';
+      const i = document.createElement('input'); i.type = 'file'; i.name = 'file'; i.multiple = true; const dt = new DataTransfer();
+      for (const [name, ch, n] of list) dt.items.add(new File(['%PDF-1.4\n' + ch.repeat(n - 9)], name, { type: 'application/pdf' }));
+      i.files = dt.files; f.appendChild(i); document.body.appendChild(f); f.submit();
+    }, files);
+    const n0 = shopPhotos.length;
+    await share([['INV-A.pdf', 'a', 3000], ['INV-B.pdf', 'b', 3000], ['letter.pdf', 'c', 4444]]);
+    await page.waitForSelector('#pbBatchDone'); await shot('35-pb-batch-te');
+    if ((await page.$$('[data-pbopen]')).length !== 2 || shopPhotos.length !== n0 + 2 || shopPhotos.slice(n0).some((r) => r.kind !== 'purchase_bill' || !r.ai_items)) throw new Error('batch import ' + shopPhotos.length);
+    if (!(await page.textContent('#pbBatch')).includes('Sri Balaji')) throw new Error('supplier not shown');
+    step('3 PDFs shared at once → 2 bills saved and read by AI automatically, the non-bill left out');
+    await page.click('[data-pbopen="0"]'); await page.waitForSelector('#pbSave'); await page.click('[data-back=pbbatch]'); await page.waitForSelector('#pbBatchDone');
+    await page.click('#pbBatchDone'); await page.waitForSelector('#inDrop');
+    if (!(await page.textContent('#app')).includes('letter.pdf')) throw new Error('non-bill PDF not offered in chooser');
+    await page.click('#inDrop'); await page.waitForSelector('[data-nav=more]');
+    step('bill opens for checking and back returns to the list; the non-bill PDF goes to the normal chooser');
+    await share([['INV-A.pdf', 'a', 3000]]); await page.waitForSelector('#pbBatchDone');
+    if (shopPhotos.length !== n0 + 2 || !(await page.textContent('#pbBatch')).includes('ఇప్పటికే')) throw new Error('same PDF imported twice');
+    await page.click('#pbBatchDone'); await page.waitForSelector('[data-nav=more]');
+    await share([['INV-C.pdf', 'd', 3000]]); await page.waitForSelector('#pbSave');
+    if (shopPhotos.length !== n0 + 3) throw new Error('single bill not saved');
+    await page.click('[data-back=photo]'); await page.waitForSelector('#pbCheck');
+    step('same PDF again → "already received", no second upload or AI read; one new PDF → straight to the bill check');
+    await page.click('[data-back]'); await page.waitForSelector('#phList'); await page.click('[data-back]');
   }
 
   // ---- Direct links (WhatsApp / chatbot / Android App Links) ----
