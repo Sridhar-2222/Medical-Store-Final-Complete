@@ -329,8 +329,9 @@ const errorsRef = [];
   const shot = (name) => page.screenshot({ path: `${OUT}/${name}.png`, fullPage: true });
   const step = (s) => console.log('✔', s);
 
-  await page.goto('http://localhost:8765/app/index.html');
-  await page.waitForSelector('#otpForm'); await shot('1-login-te'); step('login screen opens on mobile OTP (Telugu)');
+  await page.goto('http://localhost:8765/app/index.html#m=9123456780');
+  await page.waitForSelector('#otpForm'); if ((await page.inputValue('#otpPhone')) !== '9123456780' || (await page.evaluate(() => location.hash))) throw new Error('bot mobile not filled'); step('chatbot button fills the mobile number');
+  await page.fill('#otpPhone', ''); await shot('1-login-te'); step('login screen opens on mobile OTP (Telugu)');
   await page.fill('#otpPhone', '98765'); await page.click('#otpForm button[type=submit]');
   if (!(await page.textContent('#otpErr'))) throw new Error('bad mobile not caught');
   await page.fill('#otpPhone', '9123456780'); await page.fill('#otpCode', '000000'); await page.click('#otpForm button[type=submit]');
@@ -557,7 +558,7 @@ const errorsRef = [];
 
   // ---- phone OTP user: pharmacy with no GSTIN / licence yet ----
   await page.click('#logoutBtn'); await page.waitForSelector('#otpForm');
-  await page.fill('#otpPhone', '+91 91234 56780'); if (!(await page.getAttribute('#pinAsk', 'href')).includes('wa.me/917842449808?text=PIN')) throw new Error('no WhatsApp PIN link'); await shot('9-pin');
+  await page.fill('#otpPhone', '+91 91234 56780'); await shot('9-pin');
   await page.fill('#otpCode', '111111'); await page.click('#otpForm button[type=submit]');
   await page.waitForFunction(() => document.querySelector('#otpErr').textContent.includes('PIN')); step('wrong PIN rejected');
   await page.fill('#otpCode', '123456'); await page.click('#otpForm button[type=submit]');

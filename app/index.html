@@ -244,7 +244,7 @@ const TEXT = {
     s_trial: 'ఉచిత ట్రయల్', trialMsg: 'ఉచిత ట్రయల్ — ఇంకా {n} రోజులు మిగిలి ఉన్నాయి. బిల్లింగ్ పూర్తిగా పనిచేస్తుంది.', trialEnded: 'ట్రయల్ ముగిసింది. కొనసాగించడానికి హెల్ప్ డెస్క్‌ను సంప్రదించండి. మీ బిల్లులు, స్టాక్ భద్రంగా ఉన్నాయి.',
     idsNote: 'నోట్', idsMissing: 'GSTIN / Drug Licence ఇంకా ఇవ్వలేదు. GST ఫైలింగ్ లేదా ఆడిట్ ముందు చేర్చండి.', addIdsNow: 'GSTIN / లైసెన్స్ చేర్చండి',
     idsTitle: 'GSTIN / Drug Licence', saveIds: 'సేవ్ చేయి', idsSaved: 'లైసెన్స్ వివరాలు సేవ్ అయ్యాయి', trialDays: 'ట్రయల్ రోజులు మిగిలి', restartTrial: 'మళ్లీ ట్రయల్ (100 రోజులు)', newList: 'ట్రయల్ / కొత్తవి',
-    otpTab: 'మొబైల్ + PIN', pinAsk: 'WhatsAppలో PIN అడగండి', pinHelp: 'మీ PIN టైప్ చేయండి. PIN లేకపోతే బోట్‌కు PIN అని పంపండి, వచ్చిన 6 అంకెలు టైప్ చేయండి (5 నిమిషాలు).', pinCode: 'PIN (6 అంకెలు)', emailTab: 'ఈమెయిల్', sendOtp: 'OTP పంపండి', otpSent: 'OTP పంపాం:', otpCode: 'OTP (6 అంకెలు)', verifyOtp: 'లాగిన్ అవ్వండి', resendIn: 'మళ్లీ పంపడానికి', resend: 'OTP మళ్లీ పంపండి', changeNumber: 'నంబర్ మార్చండి',
+    otpTab: 'మొబైల్ + PIN', pinHelp: 'యాప్‌లో మీరు పెట్టుకున్న 6 అంకెల PIN టైప్ చేయండి (మరిన్ని → సైన్-ఇన్ PIN). PIN లేకపోతే ఒకసారి ఈమెయిల్‌తో లాగిన్ అయి PIN పెట్టుకోండి.', pinCode: 'PIN (6 అంకెలు)', emailTab: 'ఈమెయిల్', sendOtp: 'OTP పంపండి', otpSent: 'OTP పంపాం:', otpCode: 'OTP (6 అంకెలు)', verifyOtp: 'లాగిన్ అవ్వండి', resendIn: 'మళ్లీ పంపడానికి', resend: 'OTP మళ్లీ పంపండి', changeNumber: 'నంబర్ మార్చండి',
     badOtp: 'PIN తప్పు లేదా గడువు ముగిసింది.', smsOff: 'SMS OTP ఇంకా ఆన్ చేయలేదు. ప్రస్తుతానికి ఈమెయిల్‌తో లాగిన్ అవ్వండి.', emailSignup: 'కొత్త ఖాతా', emailSignin: 'లాగిన్',
     genericError: 'ఏదో తప్పు జరిగింది. మళ్లీ ప్రయత్నించండి.', offline: 'ఇంటర్నెట్ లేదు. కనెక్షన్ చూసి మళ్లీ ప్రయత్నించండి.', fixErrors: 'ఎరుపు రంగులో ఉన్న వివరాలు సరిచేయండి.',
   },
@@ -269,7 +269,7 @@ const TEXT = {
     s_trial: 'Free trial', trialMsg: 'Free trial — {n} days left. Billing works fully.', trialEnded: 'Your trial has ended. Contact the help desk to continue. Your bills and stock are safe.',
     idsNote: 'Note', idsMissing: 'GSTIN / drug licence not added yet. Add them before GST filing or audit.', addIdsNow: 'Add GSTIN / licence',
     idsTitle: 'GSTIN / drug licence', saveIds: 'Save', idsSaved: 'Licence details saved', trialDays: 'Trial days left', restartTrial: 'Restart trial (100 days)', newList: 'Trial / new',
-    otpTab: 'Mobile + PIN', pinAsk: 'Ask for a PIN on WhatsApp', pinHelp: 'Type your PIN. No PIN yet? Send PIN to the bot and type the 6 digits it sends (valid 5 minutes).', pinCode: 'PIN (6 digits)', emailTab: 'Email', sendOtp: 'Send OTP', otpSent: 'OTP sent to', otpCode: 'OTP (6 digits)', verifyOtp: 'Sign in', resendIn: 'Resend in', resend: 'Resend OTP', changeNumber: 'Change number',
+    otpTab: 'Mobile + PIN', pinHelp: 'Type the 6-digit PIN you set in the app (More → Set my sign-in PIN). No PIN yet? Sign in with Email once and set it.', pinCode: 'PIN (6 digits)', emailTab: 'Email', sendOtp: 'Send OTP', otpSent: 'OTP sent to', otpCode: 'OTP (6 digits)', verifyOtp: 'Sign in', resendIn: 'Resend in', resend: 'Resend OTP', changeNumber: 'Change number',
     badOtp: 'Wrong or expired PIN.', smsOff: 'SMS OTP is not switched on yet. Please use email for now.', emailSignup: 'New account', emailSignin: 'Sign in',
     genericError: 'Something went wrong. Please try again.', offline: 'No internet. Check the connection and try again.', fixErrors: 'Fix the details marked in red.',
   },
@@ -479,7 +479,6 @@ function wireAuthTabs() {
 // Mobile number + WhatsApp PIN: the person sends "PIN" to the Bharose WhatsApp bot, the
 // bot replies with a 6-digit PIN (bot-gateway "pin"), and redeem-signin turns mobile + PIN
 // into a one-time login. 5 minutes, once, 5 wrong tries end it. No SMS needed.
-const BOT_WA = '917842449808';
 function renderOtp(tabs) {
   const o = state.otp || (state.otp = { phone: '' });
   app.innerHTML = `
@@ -489,7 +488,6 @@ function renderOtp(tabs) {
       <form id="otpForm" novalidate>
         <label for="otpPhone">${esc(t('phone'))}</label>
         <input id="otpPhone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="16" value="${esc(o.phone)}" placeholder="98765 43210">
-        <a class="btn secondary" id="pinAsk" href="https://wa.me/${BOT_WA}?text=PIN" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:10px">💬 ${esc(t('pinAsk'))}</a>
         <small class="muted">${esc(t('pinHelp'))}</small>
         <label for="otpCode">${esc(t('pinCode'))}</label>
         <input id="otpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" style="letter-spacing:6px;font-size:22px;text-align:center">
@@ -498,6 +496,7 @@ function renderOtp(tabs) {
       </form>
     </div>`;
   wireAuthTabs();
+  if (o.phone && R.validateIndianMobile(o.phone).ok) app.querySelector('#otpCode').focus();
   const errEl = app.querySelector('#otpErr');
   app.querySelector('#otpPhone').addEventListener('input', (e) => { o.phone = e.target.value; });
   app.querySelector('#otpForm').addEventListener('submit', async (e) => {
@@ -915,6 +914,16 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 const BH_RE = /(?:^#|&)bh=([A-Za-z0-9_-]{40,60})/;
 let botCode = null; let botOpen = null;
 { const m = BH_RE.exec(location.hash); if (m) { botCode = m[1]; botOpen = new URLSearchParams(location.search).get('open'); history.replaceState(null, '', location.pathname + location.search); } }
+// The chatbot's sign-in button (#m=<10-digit mobile>): opens Mobile + PIN with the number
+// filled in, so the person types only the PIN. Nothing secret in it; taken out of the address.
+const M_RE = /(?:^#|&)m=([6-9]\d{9})(?=&|$)/;
+function takeBotMobile() {
+  const m = M_RE.exec(location.hash); if (!m) return false;
+  history.replaceState(null, '', location.pathname + location.search);
+  state.authTab = 'otp'; state.otp = { phone: m[1] };
+  return true;
+}
+takeBotMobile();
 async function botSignIn(code, open) {
   state.botSigning = true;
   try {
@@ -928,6 +937,7 @@ async function botSignIn(code, open) {
 }
 // The Android app opens a button on the page already showing: only the #code changes.
 window.addEventListener('hashchange', () => {
+  if (takeBotMobile()) { if (!state.session) render(); return; }
   const m = BH_RE.exec(location.hash); if (!m) return;
   const open = new URLSearchParams(location.search).get('open');
   history.replaceState(null, '', location.pathname + location.search);

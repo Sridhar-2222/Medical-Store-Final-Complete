@@ -14,11 +14,18 @@
 //
 // POST  body field "key": the secret's value exactly as stored (not trimmed; it may hold
 //       line breaks, which is why it goes in the body, not a header).
+//   "phone" may be 10 digits, 919848022338 (WhatsApp's form) or +91 98480 22338; all read
+//   as 9848022338, and urls carry only those 10 digits.
 //   { "key": "…", "action": "who",       "phone": "9848022338" }   -> { "roles": ["chemist"] }
 //   { "key": "…", "action": "open-link", "phone": "9848022338", "open": "stock" }
 //        -> { "url": "https://…/app/?open=stock#bh=<code>", "signed_in": true,  "expires_in": 600 }
 //        -> { "url": "https://…/app/?open=stock",           "signed_in": false }  (unknown number,
 //           several accounts on one number, or too many codes asked for)
+//   { "key": "…", "action": "signin-link", "phone": "9848022338", "open": "stock" }
+//        -> { "url": "https://…/app/?open=stock#m=9848022338", "has_account": true }
+//           opens Mobile + PIN with the number filled in; the person types only the PIN they
+//           set in the app, then lands on the open page. No sign-in code in it.
+//           has_account false: no account on this number (the page still opens).
 //   { "key": "…", "action": "pin",       "phone": "9848022338" }
 //        -> { "pin": "482913", "expires_in": 300 }   the bot sends this PIN in the chat; the
 //           person types it in the app with their mobile number (redeem-signin)
@@ -92,6 +99,14 @@ Deno.serve(async (req) => {
       if (r.error) throw r.error;
       const a = (r.data ?? [])[0] ?? { user_ids: [], chemist: false };
       return json(200, { roles: a.chemist ? ["chemist"] : (a.user_ids ?? []).length ? ["user"] : [] });
+    }
+
+    if (body.action === "signin-link") {
+      const open = body.open && PAGES.has(body.open) ? body.open : null;
+      const r = await db.rpc("bot_accounts", { p_phone: phone });
+      if (r.error) throw r.error;
+      const a = (r.data ?? [])[0] ?? { user_ids: [] };
+      return json(200, { url: `${APP_URL}${open ? `?open=${open}` : ""}#m=${phone}`, has_account: (a.user_ids ?? []).length > 0 });
     }
 
     if (body.action === "open-link") {
