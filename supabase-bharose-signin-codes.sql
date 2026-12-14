@@ -95,3 +95,59 @@ as $$
 $$;
 revoke all on function public.user_id_by_phone(text) from public, anon, authenticated;
 grant execute on function public.user_id_by_phone(text) to service_role;
+
+-- One database round trip for the bot (15 Dec 2026). The gateway used to make five calls
+-- in a row; from a far edge region that took over 4 seconds and the bot gave up.
+-- The accounts behind a 10-digit mobile: owners of shops registered with it, and the login
+-- made with it. chemist = true when a shop with this number has an owner.
+create or replace function public.bot_accounts(p_phone text)
+returns table (user_ids uuid[], chemist boolean)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with owners as (
+    select m.user_id
+      from public.businesses b
+      join public.business_members m on m.business_id = b.id and m.role = 'owner' and m.active
+     where b.phone = p_phone
+  ), login as (
+    select public.user_id_by_phone('91' || p_phone) as user_id
+  ), ids as (
+    select user_id from owners union select user_id from login where user_id is not null
+  )
+  select coalesce(array_agg(user_id), '{}'), exists (select 1 from owners) from ids;
+$$;
+revoke all on function public.bot_accounts(text) from public, anon, authenticated;
+grant execute on function public.bot_accounts(text) to service_role;
+
+-- Makes a sign-in link code or a WhatsApp PIN for the one account behind a mobile.
+-- Returns 'ok', or why not: 'none' (no account), 'many' (more than one account),
+-- 'rate' (5 already in the last 10 minutes). Stores the hash only.
+create or replace function public.bot_issue_signin(p_phone text, p_kind text, p_hash text, p_open text default null)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  ids uuid[];
+begin
+  if p_phone !~ '^[6-9][0-9]{9}$' or p_kind not in ('link', 'pin') then return 'none'; end if;
+  select a.user_ids into ids from public.bot_accounts(p_phone) a;
+  if coalesce(array_length(ids, 1), 0) = 0 then return 'none'; end if;
+  if array_length(ids, 1) > 1 then return 'many'; end if;
+  if (select count(*) from public.signin_codes c
+       where c.phone = p_phone and c.created_at >= now() - interval '10 minutes') >= 5 then
+    return 'rate';
+  end if;
+  insert into public.signin_codes (code_hash, user_id, phone, kind, open_page, expires_at)
+  values (p_hash, ids[1], p_phone, p_kind, case when p_kind = 'link' then p_open end,
+          now() + case when p_kind = 'pin' then interval '5 minutes' else interval '10 minutes' end);
+  delete from public.signin_codes where expires_at < now() - interval '24 hours';
+  return 'ok';
+end;
+$$;
+revoke all on function public.bot_issue_signin(text, text, text, text) from public, anon, authenticated;
+grant execute on function public.bot_issue_signin(text, text, text, text) to service_role;

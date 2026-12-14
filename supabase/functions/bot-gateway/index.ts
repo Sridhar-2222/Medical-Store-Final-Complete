@@ -22,7 +22,10 @@
 //   { "key": "…", "action": "pin",       "phone": "9848022338" }
 //        -> { "pin": "482913", "expires_in": 300 }   the bot sends this PIN in the chat; the
 //           person types it in the app with their mobile number (redeem-signin)
-//        -> { "pin": null }   unknown number, several accounts on one number, or too many asked for
+//        -> { "pin": null, "reason": "none" | "many" | "rate" }   no account on this number,
+//           more than one account on it, or 5 already asked for in 10 minutes
+//   open-link with no sign-in also carries "reason" the same way.
+// Call with the header  x-region: ap-south-1  so the function runs next to the database.
 // The code is in the #fragment, so it never reaches a web server log.
 // =====================================================================
 
@@ -30,7 +33,6 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const APP_URL = Deno.env.get("APP_URL") ?? "https://sridhar-2222.github.io/Medical-Store-Final-Complete/app/";
 const PAGES = new Set(["billing", "sales", "purchase", "stock", "stockin", "alerts", "shortage", "accounts", "patients", "photos", "summary", "circle", "orders"]);
-const MAX_CODES_PER_10_MIN = 5;
 // SHA-256 of the bot project's PHARMA_BOT_GATEWAY_KEY (set 14 Dec 2026).
 const KEY_DIGESTS = (Deno.env.get("BOT_GATEWAY_DIGESTS") ?? "bc21b4bdc32daf7580430416a0631d281ce3767d47b0a666a891fd8cfe8f005d")
   .split(",").map((d) => d.trim().toLowerCase()).filter((d) => /^[0-9a-f]{64}$/.test(d));
@@ -82,60 +84,31 @@ Deno.serve(async (req) => {
 
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
-  // Accounts behind this number: owners of shops registered with it, and any
-  // login made with this mobile number.
-  async function usersFor(p: string): Promise<{ ids: string[]; chemist: boolean }> {
-    const ids = new Set<string>();
-    let chemist = false;
-    const shops = await db.from("businesses").select("id").eq("phone", p);
-    if (shops.error) throw shops.error;
-    const shopIds = (shops.data ?? []).map((s) => s.id);
-    if (shopIds.length) {
-      const m = await db.from("business_members").select("user_id").in("business_id", shopIds).eq("role", "owner").eq("active", true);
-      if (m.error) throw m.error;
-      for (const r of m.data ?? []) { ids.add(r.user_id); chemist = true; }
-    }
-    const u = await db.rpc("user_id_by_phone", { p_phone: "91" + p });
-    if (!u.error && u.data) ids.add(u.data as string);
-    return { ids: [...ids], chemist };
-  }
-
+  // Everything below is one database call per request: the edge runtime may run far from
+  // the database (seen: Ohio vs Mumbai, about 1 second per call), and the bot waits 4 seconds.
   try {
     if (body.action === "who") {
-      const { ids, chemist } = await usersFor(phone);
-      return json(200, { roles: chemist ? ["chemist"] : ids.length ? ["user"] : [] });
+      const r = await db.rpc("bot_accounts", { p_phone: phone });
+      if (r.error) throw r.error;
+      const a = (r.data ?? [])[0] ?? { user_ids: [], chemist: false };
+      return json(200, { roles: a.chemist ? ["chemist"] : (a.user_ids ?? []).length ? ["user"] : [] });
     }
 
     if (body.action === "open-link") {
       const open = body.open && PAGES.has(body.open) ? body.open : null;
       const plain = APP_URL + (open ? `?open=${open}` : "");
-      const { ids } = await usersFor(phone);
-      if (ids.length !== 1) return json(200, { url: plain, signed_in: false });
-
-      const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-      const recent = await db.from("signin_codes").select("id", { count: "exact", head: true }).eq("phone", phone).gte("created_at", since);
-      if ((recent.count ?? 0) >= MAX_CODES_PER_10_MIN) return json(200, { url: plain, signed_in: false });
-
       const code = newCode();
-      const ins = await db.from("signin_codes").insert({ code_hash: await sha256(code), user_id: ids[0], phone, open_page: open });
-      if (ins.error) throw ins.error;
-      // Old rows are of no use to anyone.
-      await db.from("signin_codes").delete().lt("expires_at", new Date(Date.now() - 24 * 3600 * 1000).toISOString());
+      const r = await db.rpc("bot_issue_signin", { p_phone: phone, p_kind: "link", p_hash: await sha256(code), p_open: open });
+      if (r.error) throw r.error;
+      if (r.data !== "ok") return json(200, { url: plain, signed_in: false, reason: r.data });
       return json(200, { url: `${plain}#bh=${code}`, signed_in: true, expires_in: 600 });
     }
 
     if (body.action === "pin") {
-      const { ids } = await usersFor(phone);
-      if (ids.length !== 1) return json(200, { pin: null });
-      const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-      const recent = await db.from("signin_codes").select("id", { count: "exact", head: true }).eq("phone", phone).gte("created_at", since);
-      if ((recent.count ?? 0) >= MAX_CODES_PER_10_MIN) return json(200, { pin: null });
       const pin = newPin();
-      const ins = await db.from("signin_codes").insert({
-        code_hash: await sha256(`${phone}:${pin}`), user_id: ids[0], phone, kind: "pin",
-        expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
-      });
-      if (ins.error) throw ins.error;
+      const r = await db.rpc("bot_issue_signin", { p_phone: phone, p_kind: "pin", p_hash: await sha256(`${phone}:${pin}`), p_open: null });
+      if (r.error) throw r.error;
+      if (r.data !== "ok") return json(200, { pin: null, reason: r.data });
       return json(200, { pin, expires_in: 300 });
     }
 
