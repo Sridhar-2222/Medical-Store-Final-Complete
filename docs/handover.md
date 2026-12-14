@@ -50,13 +50,13 @@ Read this first when continuing in a new session. Also read `docs/feature-regist
    billing software.
    - Includes the distributor "ask to show stock" request (moved here from "Later").
    - The list must show its date ("stock as of …"). It is never presented as live stock.
-   - **Status:** built and unit-tested; latest work on branch `claude/project-thread-qgedbj` (on top of
-     `claude/prescription-sku-extraction-m9h5d8` 70005c9); not merged, not deployed.
+   - **Status:** live 14 Dec 2026 (owner's OK): SQL applied to the Pharma database (migration
+     `bharose_distributor_stock`), app merged in PR #37 and deployed. Not verified on a real phone yet.
      Chemists see per medicine only: In stock / Low / Out / Not stated, the list date and outdated flag.
      No quantities, batch numbers or prices reach chemists (the database function leaves them out).
-     Batches of one medicine are separate rows for the distributor; best batch wins for chemists.
-     Needs owner approval before the SQL (`supabase-bharose-distributor-stock.sql`) is applied to the live database and before merge/deploy.
-     Files: `lib/distributorStock.js` (parse Excel/CSV, duplicates, availability, freshness), `app/distributor.js` (chemist list + distributor upload/share), `app/vendor/xlsx.mini.min.js` (SheetJS, Apache-2.0), `lib/bharoseFunctions.js` (5 actions).
+     Sharing works by the chemist's mobile number; shop code needs `supabase-bharose-shop-code.sql` (not applied).
+     Files: `lib/distributorStock.js`, `app/distributor.js`, `app/vendor/xlsx.mini.min.js` (SheetJS, Apache-2.0),
+     `lib/bharoseFunctions.js` (5 actions), `supabase-bharose-distributor-stock.sql`.
    - Only the distributor's own data, sent by them. No copying from other apps (e.g. ValueMedi).
 5. **Workspaces, step 3** (this app):
    - a per-shop setting: Full app / Shortage book only / Patients only;
