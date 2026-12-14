@@ -203,6 +203,7 @@
 <script src="vendor/supabase.js"></script>
 <script src="../lib/registration.js"></script>
 <script src="../lib/ocrGuess.js"></script>
+<script src="../lib/bharoseFunctions.js"></script>
 <script src="config.js"></script>
 <script src="vendor/billing-engine.js"></script>
 <script src="billing.js"></script>
@@ -742,7 +743,7 @@ async function renderBusiness() {
     state.view = el.dataset.go;
     render();
   }));
-  db.from('shortage_items').select('id', { count: 'exact', head: true }).eq('business_id', b.id).eq('status', 'received').not('customer_phone', 'is', null).is('notified_at', null).then(({ count }) => { const el = document.getElementById('shortCount'); if (el && count) { el.textContent = '🔔' + count; state.short = { tab: 'received' }; } });
+  shopFn('waitingPatients', { countOnly: true }, b.id).then(({ data: count }) => { const el = document.getElementById('shortCount'); if (el && count) { el.textContent = '🔔' + count; state.short = { tab: 'received' }; } });
   db.from('circle_orders').select('id', { count: 'exact', head: true }).eq('business_id', b.id).eq('status', 'new').then(({ count }) => { const el = document.getElementById('orderCount'); if (el && count) el.textContent = count; });
   if (canBill(b)) {
     const { data, error } = await db.rpc('business_alerts', { p_business: b.id });

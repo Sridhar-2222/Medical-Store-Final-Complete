@@ -154,7 +154,7 @@ async function renderAlerts() {
     list.innerHTML = html || `<p class="muted">${esc(t('noAlerts'))}</p>`;
     list.querySelectorAll('[data-short]').forEach((el) => el.addEventListener('click', async () => {
       const r = le.low.find((x) => x.sku_id === el.dataset.short);
-      const { error } = await db.from('shortage_items').insert({ business_id: ctx.b.id, sku_id: r.sku_id, name: r.brand_name, qty: r.a.orderPacks, source: 'low' });
+      const { error } = await shopFn('addShortage', { skuId: r.sku_id, name: r.brand_name, qty: r.a.orderPacks, source: 'low' });
       el.outerHTML = error ? `<span class="warn-text">${esc(friendlyError(error))}</span>` : `<span class="in">✓ ${esc(t('addedShort'))}</span>`;
     }));
     return;
@@ -276,14 +276,7 @@ function summaryRange(s) {
   return [s.from || monthStart(today), s.to || today];
 }
 
-function analyse(r) {
-  const monthly = Math.max(0, r.sold_90d_units) / 3;
-  const perDay = Math.max(0, r.sold_90d_units) / 90;
-  const cover = perDay > 0 ? Math.round(r.closing_units / perDay) : null;
-  const excess = r.closing_units > 0 && (cover === null || cover > 90);
-  const orderUnits = Math.max(0, Math.ceil(monthly - r.closing_units));
-  return { monthly, cover, excess, orderPacks: Math.ceil(orderUnits / (r.pack_size || 1)), noSale: r.closing_units > 0 && r.sold_90d_units <= 0 };
-}
+function analyse(r) { return BharoseFn.stockCover(r); }
 
 async function renderSummary() {
   const ctx = bizCtx();

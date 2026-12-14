@@ -375,17 +375,8 @@ async function renderExpenses() {
 // Low / excess stock (last 90 days)
 // ---------------------------------------------------------------------------
 async function lowAndExcess(businessId) {
-  const to = todayIST();
-  const from = new Date(Date.parse(to) - 89 * 86400000).toISOString().slice(0, 10);
-  const { data, error } = await db.rpc('stock_sales_summary', { p_business: businessId, p_from: from, p_to: to });
-  if (error) return { error };
-  const low = []; const excess = [];
-  for (const r of data || []) {
-    const a = analyse(r);
-    if (a.orderPacks > 0) low.push({ ...r, a });
-    if (a.excess) excess.push({ ...r, a });
-  }
-  return { low, excess };
+  const { data, error } = await shopFn('lowStock', {}, businessId);
+  return error ? { error } : data;
 }
 
 // ---------------------------------------------------------------------------
@@ -401,8 +392,8 @@ async function renderShortage() {
   finish();
   app.querySelectorAll('[data-stab]').forEach((b) => b.addEventListener('click', () => { st.tab = b.dataset.stab; renderShortage(); }));
   const [items, dists] = await Promise.all([
-    db.from('shortage_items').select('*').eq('business_id', ctx.b.id).order('created_at', { ascending: false }).limit(300),
-    db.from('distributors').select('id,name,phone').eq('business_id', ctx.b.id).order('name'),
+    shopFn('shortageList'),
+    shopFn('distributors'),
   ]);
   const el = document.getElementById('shList'); if (!el) return;
   if (items.error) { el.innerHTML = `<div class="notice error">${esc(friendlyError(items.error))}</div>`; return; }
@@ -425,12 +416,9 @@ async function renderShortage() {
       <div class="err" id="shErr"></div><button class="btn" type="button" id="shSend">${esc(t('sh_send'))}</button>` : ''}`);
     app.querySelector('#shAddBtn').addEventListener('click', () => openShortageAdd(ctx));
     app.querySelector('#shLowBtn').addEventListener('click', async () => {
-      const { low, error } = await lowAndExcess(ctx.b.id);
+      const { data, error } = await shopFn('addLowToShortage');
       if (error) { state.flash = { kind: 'error', text: friendlyError(error) }; return renderShortage(); }
-      const have = new Set(all.filter((x) => x.status !== 'received' && x.sku_id).map((x) => x.sku_id));
-      const add = low.filter((r) => !have.has(r.sku_id)).map((r) => ({ business_id: ctx.b.id, sku_id: r.sku_id, name: r.brand_name, qty: r.a.orderPacks, source: 'low' }));
-      if (add.length) { const { error: e2 } = await db.from('shortage_items').insert(add); if (e2) state.flash = { kind: 'error', text: friendlyError(e2) }; }
-      state.flash = state.flash || { kind: 'good', text: `${t('addedShort')} · ${add.length}` };
+      state.flash = state.flash || { kind: 'good', text: `${t('addedShort')} · ${data.added}` };
       renderShortage();
     });
     const send = app.querySelector('#shSend');
@@ -440,24 +428,24 @@ async function renderShortage() {
       if (!dist) { app.querySelector('#shErr').textContent = t('chooseDist'); return; }
       const text = `${ctx.b.trade_name}\n` + rows.map((r, i) => `${i + 1}. ${r.name} × ${r.qty}`).join('\n');
       window.open(waLink(dist.phone, text), '_blank', 'noopener');
-      const { error } = await db.from('shortage_items').update({ status: 'ordered', distributor_id: dist.id }).in('id', rows.map((r) => r.id));
+      const { error } = await shopFn('orderShortage', { ids: rows.map((r) => r.id), distributorId: dist.id });
       if (error) { app.querySelector('#shErr').textContent = friendlyError(error); return; }
       st.tab = 'ordered';
       renderShortage();
     });
   }
-  el.querySelectorAll('[data-got]').forEach((b) => b.addEventListener('click', async () => { await db.from('shortage_items').update({ status: 'received' }).eq('id', b.dataset.got); renderShortage(); }));
+  el.querySelectorAll('[data-got]').forEach((b) => b.addEventListener('click', async () => { await shopFn('markReceived', { id: b.dataset.got }); renderShortage(); }));
   el.querySelectorAll('[data-tell]').forEach((b) => b.addEventListener('click', async () => {
     const r = all.find((x) => x.id === b.dataset.tell); if (!r) return;
     window.open(waLink(r.customer_phone, arrivedText(ctx.b, r)), '_blank', 'noopener');
-    await db.from('shortage_items').update({ notified_at: new Date().toISOString() }).eq('id', r.id);
+    await shopFn('markTold', { id: r.id });
     renderShortage();
   }));
-  el.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => { await db.from('shortage_items').delete().eq('id', b.dataset.del); renderShortage(); }));
+  el.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => { await shopFn('removeShortage', { id: b.dataset.del }); renderShortage(); }));
 }
 
 // Patient reminders: a customer asked for a medicine that was not in stock.
-function shortWaiting(r) { return r.status === 'received' && r.customer_phone && !r.notified_at; }
+function shortWaiting(r) { return BharoseFn.isWaiting(r); }
 function arrivedText(b, r) {
   const who = r.customer_name ? r.customer_name + ' ' : '';
   return lang === 'te' ? `${b.trade_name}: ${who}గారు, మీరు అడిగిన ${r.name} వచ్చింది. 🙏` : `${b.trade_name}: ${who}${r.name} you asked for has arrived. 🙏`;
@@ -465,12 +453,9 @@ function arrivedText(b, r) {
 // Stock came in: open/ordered shortage lines for these medicines are received.
 // Returns the ones where a patient is waiting to be told.
 async function stockArrived(bizId, skuIds) {
-  const ids = [...new Set(skuIds.filter(Boolean))];
-  if (!ids.length) return [];
-  const { data, error } = await db.from('shortage_items').update({ status: 'received' })
-    .eq('business_id', bizId).in('sku_id', ids).in('status', ['open', 'ordered']).select('*');
+  const { data, error } = await shopFn('stockArrived', { skuIds }, bizId);
   if (error) { console.warn('stockArrived', error); return []; }
-  return (data || []).filter(shortWaiting);
+  return data;
 }
 function arrivedFlash(waiting) {
   if (!waiting.length) return '';
@@ -481,19 +466,13 @@ function arrivedFlash(waiting) {
 // Purchase history (purchase_lines): one row per medicine per stock-in.
 // ---------------------------------------------------------------------------
 async function recordPurchases(bizId, rows) {
-  if (!rows.length) return;
-  const { error } = await db.from('purchase_lines').insert(rows.map((r) => ({ business_id: bizId, ...r })));
+  const { error } = await shopFn('recordPurchases', { rows }, bizId);
   if (error) console.warn('purchase_lines', error); // history only: never blocks the stock-in
 }
 // Newest purchase per medicine: { sku_id: row }.
 async function lastPurchases(bizId, skuIds) {
-  const ids = [...new Set(skuIds.filter(Boolean))];
-  if (!ids.length) return {};
-  const { data } = await db.from('purchase_lines').select('sku_id,distributor_name,rate_paise,invoice_date,created_at,distributor:distributors(name)')
-    .eq('business_id', bizId).in('sku_id', ids).order('created_at', { ascending: false }).limit(Math.min(500, ids.length * 5));
-  const out = {};
-  for (const r of data || []) if (!out[r.sku_id]) out[r.sku_id] = r;
-  return out;
+  const { data } = await shopFn('lastPurchases', { skuIds }, bizId);
+  return data || {};
 }
 function lastBuyText(r) {
   if (!r) return '';
@@ -518,11 +497,9 @@ function openShortageAdd(ctx) {
     box.querySelector('#shAddSave').addEventListener('click', async () => {
       const qty = Number(box.querySelector('#shQty').value);
       if (!Number.isInteger(qty) || qty < 1) { box.querySelector('#shAddErr').textContent = t('badPacks'); return; }
-      const cust = box.querySelector('#shCust').value.trim() || null;
       const raw = box.querySelector('#shPhone').value.trim();
-      let phone = null;
-      if (raw) { const p = R.validateIndianMobile(raw); if (!p.ok) { box.querySelector('#shAddErr').textContent = vmsg(p.message); return; } phone = p.phone; }
-      const { error } = await db.from('shortage_items').insert({ business_id: ctx.b.id, sku_id: sku ? sku.id : null, name, qty, source: cust || phone ? 'customer' : 'manual', customer_name: cust, customer_phone: phone });
+      if (raw) { const p = R.validateIndianMobile(raw); if (!p.ok) { box.querySelector('#shAddErr').textContent = vmsg(p.message); return; } }
+      const { error } = await shopFn('addShortage', { skuId: sku ? sku.id : null, name, qty, customerName: box.querySelector('#shCust').value.trim(), customerPhone: raw ? R.validateIndianMobile(raw).phone : null });
       if (error) { box.querySelector('#shAddErr').textContent = friendlyError(error); return; }
       renderShortage();
     });
