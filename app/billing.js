@@ -668,7 +668,7 @@ function renderStockIn() {
       await recordPurchases(ctx.b.id, [{ sku_id: sel.id, distributor_id: d ? d.id : null, distributor_name: d || name.length < 2 ? null : name.slice(0, 120),
         batch_no: $('sBatch').value.trim().slice(0, 30), expiry: exp.toISOString().slice(0, 10), packs, free_packs: free, units,
         rate_paise: rate, gst_rate: gstRate, mrp_paise: mrp, cost_paise: cost, source: 'manual' }]); }
-    const waiting = await stockArrived(ctx.b.id, [sel.id]);
+    const waiting = await stockArrived(ctx.b.id, [{ skuId: sel.id, packs: packs + free }]);
     state.flash = { kind: 'good', text: `${t('stockSaved')} ✓ ${sel.brand_name} · ${packs + free} × ${sel.pack_label}${arrivedFlash(waiting)}` };
     state.stockIn = null;
     renderStockIn();
