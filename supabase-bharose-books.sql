@@ -189,3 +189,11 @@ revoke execute on function public.customer_dues(uuid) from public, anon;
 revoke execute on function public.distributor_dues(uuid) from public, anon;
 grant execute on function public.customer_dues(uuid) to authenticated;
 grant execute on function public.distributor_dues(uuid) to authenticated;
+
+-- 15 Dec 2026: part deliveries. received_qty counts packs that came for a
+-- shortage line; the line becomes 'received' only when received_qty reaches qty.
+alter table public.shortage_items add column if not exists received_qty integer not null default 0;
+do $$ begin
+  alter table public.shortage_items add constraint shortage_items_received_qty_chk check (received_qty >= 0 and received_qty <= qty);
+exception when duplicate_object then null; end $$;
+grant update (received_qty) on public.shortage_items to authenticated;

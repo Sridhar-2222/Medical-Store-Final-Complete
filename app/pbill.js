@@ -70,28 +70,14 @@ function pbRemember(key, photoId) {
   const keys = Object.keys(m); for (const k of keys.slice(0, Math.max(0, keys.length - 300))) delete m[k];
   try { localStorage.setItem(PB_SEEN_KEY, JSON.stringify(m)); } catch { /* storage full: no duplicate check */ }
 }
+const PB_BATCH_MAX = 50;
 async function importSharedBills(ctx, files) {
+  files = files.slice(0, PB_BATCH_MAX);
   const batch = { running: true, done: 0, total: files.length, items: [] };
   state.pbBatch = batch; state.view = 'pbbatch'; render();
   for (const file of files) {
     const it = { name: file.name };
-    try {
-      const key = ctx.b.id + ':' + await fileSha256(file);
-      const seen = pbSeen()[key];
-      const old = seen ? (await db.from('shop_photos').select('id,ai_items').eq('id', seen).maybeSingle()).data : null;
-      if (old) { it.id = old.id; it.dup = true; pbItemFrom(it, old.ai_items); }
-      else {
-        const up = await uploadShopFile(ctx.b.id, 'purchase_bill', file);
-        if (up.error) it.err = friendlyError(up.error);
-        else {
-          it.id = up.id; pbRemember(key, up.id);
-          const r = await readPurchaseBill(up.id);
-          if (r.error) it.err = r.error;
-          else if (!r.data.is_invoice) { await dropShopPhoto(up.id); pbRemember(key, null); it.notBill = true; file.bhAsk = true; state.inbox.push(file); }
-          else pbItemFrom(it, r.data);
-        }
-      }
-    } catch (e) { it.err = friendlyError(e); }
+    await importOneBill(ctx, file, it);
     if (!it.notBill) batch.items.push(it);
     batch.done++;
     if (state.view === 'pbbatch') render();
@@ -101,6 +87,23 @@ async function importSharedBills(ctx, files) {
   if (batch.items.length === 1 && ok.length === 1 && !state.inbox.length) return openBatchBill(ok[0], true);
   if (!batch.items.length) { state.pbBatch = null; state.view = 'business'; }
   render();
+}
+// One file of a batch: skip a file already received, else upload and read it.
+// A failed upload keeps the file on the item so Retry can send it again.
+async function importOneBill(ctx, file, it) {
+  try {
+    const key = ctx.b.id + ':' + await fileSha256(file);
+    const seen = pbSeen()[key];
+    const old = seen ? (await db.from('shop_photos').select('id,ai_items').eq('id', seen).maybeSingle()).data : null;
+    if (old) { it.id = old.id; it.dup = true; pbItemFrom(it, old.ai_items); return; }
+    const up = await uploadShopFile(ctx.b.id, 'purchase_bill', file);
+    if (up.error) { it.err = friendlyError(up.error); it.file = file; return; }
+    it.id = up.id; it.file = null; it.err = null; pbRemember(key, up.id);
+    const r = await readPurchaseBill(up.id);
+    if (r.error) it.err = r.error;
+    else if (!r.data.is_invoice) { await dropShopPhoto(up.id); pbRemember(key, null); it.notBill = true; file.bhAsk = true; state.inbox.push(file); }
+    else pbItemFrom(it, r.data);
+  } catch (e) { it.err = friendlyError(e); it.file = it.id ? null : file; }
 }
 function pbItemFrom(it, ai) {
   if (!ai || ai.kind !== 'purchase_bill') return;
@@ -131,7 +134,7 @@ async function renderPbBatch() {
     if (ids.length) { const { data } = await db.from('shop_photos').select('id,ai_items').in('id', ids); for (const r of data || []) { const it = b.items.find((x) => x.id === r.id); if (it) pbItemFrom(it, r.ai_items); } }
   }
   const row = (it, i) => `<div class="li"><div><b>${esc(it.supplier || it.name)}</b><small>${esc([it.invoice, it.lines != null ? `${it.lines} ${t('lines')}` : '', it.total ? rupees(Math.round(it.total * 100)) : ''].filter(Boolean).join(' · '))}${it.dup ? ` · ${esc(t('pbDupFile'))}` : ''}${it.err ? `<span class="err">${esc(it.err)}</span>` : ''}</small></div>
-    ${it.stocked ? `<span class="in">${esc(t('pbStocked'))}</span>` : it.read ? `<button class="btn" type="button" data-pbopen="${i}">${esc(t('pbCheck'))}</button>` : it.id ? `<button class="btn secondary" type="button" data-pbretry="${i}">${esc(t('pbRetry'))}</button>` : ''}</div>`;
+    ${it.stocked ? `<span class="in">${esc(t('pbStocked'))}</span>` : it.read ? `<button class="btn" type="button" data-pbopen="${i}">${esc(t('pbCheck'))}</button>` : it.id || it.file ? `<button class="btn secondary" type="button" data-pbretry="${i}">${esc(t('pbRetry'))}</button>` : ''}</div>`;
   app.innerHTML = `${hubHead(t('h_pbbatch'), b.running ? null : 'business')}
     ${b.running ? `<div class="card"><p>📖 ${esc(t('reading'))} ${b.done + 1 > b.total ? b.total : b.done + 1} / ${b.total}</p><progress id="pbProg" max="${b.total}" value="${b.done}"></progress></div>` : ''}
     <div class="card" id="pbBatch">${b.items.map(row).join('')}</div>
@@ -141,6 +144,7 @@ async function renderPbBatch() {
   app.querySelectorAll('[data-pbopen]').forEach((x) => x.addEventListener('click', () => openBatchBill(b.items[Number(x.dataset.pbopen)], false)));
   app.querySelectorAll('[data-pbretry]').forEach((x) => x.addEventListener('click', async () => {
     const it = b.items[Number(x.dataset.pbretry)]; x.disabled = true; x.textContent = t('reading');
+    if (!it.id && it.file) { it.err = null; await importOneBill(ctx, it.file, it); if (it.notBill) b.items.splice(b.items.indexOf(it), 1); return render(); }
     const r = await readPurchaseBill(it.id);
     if (r.error) it.err = r.error; else { it.err = null; pbItemFrom(it, r.data); }
     render();
@@ -361,7 +365,7 @@ async function savePb(ctx, gstShop) {
   const keep = { ...ai, lines: ai.lines.map(({ sku, options, include, ...rest }) => rest) };
   await db.from('shop_photos').update({ ai_items: keep }).eq('id', pb.photoId);
   if (err.textContent) { btn.disabled = false; btn.textContent = t('saveAll'); return renderPbReview().then(() => { app.querySelector('#pbSaveErr').textContent = err.textContent; }); }
-  const waiting = await stockArrived(ctx.b.id, todo.filter(({ l }) => l.saved).map(({ l }) => l.sku.id));
+  const waiting = await stockArrived(ctx.b.id, todo.filter(({ l }) => l.saved).map(({ l }) => ({ skuId: l.sku.id, packs: Number(l.qty) + Number(l.free_qty || 0) })));
   state.flash = { kind: 'good', text: `✓ ${done} ${t('savedLines')}${ai.booked ? ' · ' + t('toBook') + ' ✓' : ''}${arrivedFlash(waiting)}` };
   state.pb = null;
   state.view = state.pbBatch ? 'pbbatch' : 'photo';
