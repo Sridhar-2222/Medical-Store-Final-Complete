@@ -93,15 +93,54 @@ test('findMedicine reports whether the shop keeps stock at all', async () => {
 });
 
 test('stockArrived returns only patients still to be told', async () => {
-  const db = fakeDb(() => ({ data: [
-    { id: 1, status: 'received', customer_phone: '9848022338', notified_at: null },
-    { id: 2, status: 'received', customer_phone: null, notified_at: null },
-    { id: 3, status: 'received', customer_phone: '9848022338', notified_at: '2026-12-01' },
-  ] }));
+  const db = fakeDb((t, q) => (q.ops && q.ops.some((o) => o[0] === 'select') ? { data: [
+    { id: 1, sku_id: 's1', qty: 2, received_qty: 0, status: 'ordered', customer_phone: '9848022338', notified_at: null },
+    { id: 2, sku_id: 's1', qty: 2, received_qty: 0, status: 'ordered', customer_phone: null, notified_at: null },
+    { id: 3, sku_id: 's1', qty: 2, received_qty: 0, status: 'ordered', customer_phone: '9848022338', notified_at: '2026-12-01' },
+  ] } : { data: null }));
   const r = await Fn.call('stockArrived', { db, bizId: 'b1' }, { skuIds: ['s1', 's1', null] });
   assert.deepEqual(r.data.map((x) => x.id), [1]);
   assert.ok(has(db.log[0], 'in', 'sku_id', ['s1']));
   assert.deepEqual((await Fn.call('stockArrived', { db, bizId: 'b1' }, { skuIds: [] })).data, []);
+});
+
+test('a part delivery fills ordered lines first and leaves the rest pending', async () => {
+  const lines = [
+    { id: 'open1', sku_id: 's1', qty: 3, received_qty: 0, status: 'open', created_at: '1' },
+    { id: 'A', sku_id: 's1', qty: 10, received_qty: 0, status: 'ordered', created_at: '2' },
+    { id: 'B', sku_id: 's1', qty: 5, received_qty: 0, status: 'ordered', created_at: '3', customer_phone: '9848022338' },
+  ];
+  const db = fakeDb((t, q) => (q.ops.some((o) => o[0] === 'select') ? { data: lines } : { data: null }));
+  const r = await Fn.call('stockArrived', { db, bizId: 'b1' }, { items: [{ skuId: 's1', packs: 6 }] });
+  const ups = db.log.filter((q) => q.ops.some((o) => o[0] === 'update'));
+  assert.equal(ups.length, 1, 'only distributor A gets the 6 packs');
+  assert.deepEqual(ups[0].ops.find((o) => o[0] === 'update')[1], { received_qty: 6 });
+  assert.ok(has(ups[0], 'eq', 'id', 'A'));
+  for (const q of ups) assert.ok(has(q, 'eq', 'business_id', 'b1'));
+  assert.deepEqual(r.data, [], 'nothing closed, no patient to tell yet');
+});
+
+test('a delivery that covers a line closes it and carries the rest on', async () => {
+  const lines = [
+    { id: 'A', sku_id: 's1', qty: 10, received_qty: 6, status: 'ordered', created_at: '1' },
+    { id: 'B', sku_id: 's1', qty: 5, received_qty: 0, status: 'ordered', created_at: '2', customer_phone: '9848022338', notified_at: null },
+  ];
+  const db = fakeDb((t, q) => (q.ops.some((o) => o[0] === 'select') ? { data: lines } : { data: null }));
+  const r = await Fn.call('stockArrived', { db, bizId: 'b1' }, { items: [{ skuId: 's1', packs: 9 }] });
+  const ups = db.log.filter((q) => q.ops.some((o) => o[0] === 'update')).map((q) => q.ops.find((o) => o[0] === 'update')[1]);
+  assert.deepEqual(ups, [{ received_qty: 10, status: 'received' }, { received_qty: 5, status: 'received' }]);
+  assert.deepEqual(r.data.map((x) => x.id), ['B']);
+});
+
+test('markReceived: part quantity keeps the line open, no quantity closes it', async () => {
+  const row = { id: 'A', qty: 10, received_qty: 2, status: 'ordered' };
+  const db = fakeDb((t, q) => (q.ops.some((o) => o[0] === 'select') ? { data: row } : { data: null }));
+  await Fn.call('markReceived', { db, bizId: 'b1' }, { id: 'A', qty: 4 });
+  await Fn.call('markReceived', { db, bizId: 'b1' }, { id: 'A' });
+  const ups = db.log.filter((q) => q.ops.some((o) => o[0] === 'update')).map((q) => q.ops.find((o) => o[0] === 'update')[1]);
+  assert.deepEqual(ups, [{ received_qty: 6 }, { received_qty: 10, status: 'received' }]);
+  assert.equal((await Fn.call('markReceived', { db, bizId: 'b1' }, { id: 'A', qty: 0 })).error.message, 'bad_qty');
+  assert.equal(Fn.pendingOf({ qty: 10, received_qty: 6 }), 4);
 });
 
 test('lastPurchases keeps the newest row per medicine; recordPurchases forces the shop', async () => {

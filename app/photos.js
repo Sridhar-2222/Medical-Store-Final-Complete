@@ -88,9 +88,9 @@ async function renderPhotos() {
     ${canBill(ctx.b) ? `<div class="row3"><label class="btn">${esc(t('camera'))}
       <input type="file" id="phCam" accept="image/*" capture="environment" hidden></label>
       <label class="btn secondary">${esc(t('gallery'))}
-      <input type="file" id="phGal" accept="image/*" hidden></label>
+      <input type="file" id="phGal" accept="image/*" ${rx ? '' : 'multiple'} hidden></label>
       <label class="btn secondary">${esc(t('files'))}
-      <input type="file" id="phFile" accept="image/*,application/pdf" hidden></label></div>${installSlot()}` : ''}
+      <input type="file" id="phFile" accept="image/*,application/pdf" ${rx ? '' : 'multiple'} hidden></label></div>${installSlot()}` : ''}
     <div id="phNew"></div>
     <div id="phList"><p class="muted">${esc(t('loading'))}</p></div>
     ${navBar(rx ? 'business' : 'stockhub')}`;
@@ -101,6 +101,9 @@ async function renderPhotos() {
   ]);
   // Listen at once, so a file picked while the list is still loading is not lost.
   app.querySelectorAll('#phCam,#phGal,#phFile').forEach((inp) => inp.addEventListener('change', async () => {
+    // Purchase bills: many picked at once go through the batch reader (up to
+    // 50, one after another, with progress, duplicate check and Retry).
+    if (!rx && inp.files.length > 1) { const files = Array.from(inp.files); inp.value = ''; return importSharedBills(ctx, files); }
     const f = inp.files[0]; if (!f) return;
     const [, c] = await loading; openNewPhoto(ctx, ps, f, c.data || []);
   }));
@@ -455,7 +458,7 @@ async function downloadShopFile(p) {
 
 // Desktop: drag a file onto the app, or paste it (Ctrl+V); it goes to the same chooser as WhatsApp share.
 function acceptDropped(files) {
-  const list = Array.from(files || []).slice(0, 10);
+  const list = Array.from(files || []).slice(0, 50);
   if (!list.length || !state.session || !state.selected) return false;
   state.inbox = state.inbox.concat(list);
   state.view = 'business';

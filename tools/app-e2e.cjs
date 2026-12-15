@@ -164,7 +164,7 @@ async function handle(route) {
     if (req.method() === 'POST') { let last = null; for (const r of [].concat(body)) { const e = check && check(r); if (e) return json(400, { message: e, code: '23514' }); last = { id: uuid(), created_at: new Date().toISOString(), ...defaults, ...r }; list.push(last); } return json(201, (req.headers()['accept'] || '').includes('vnd.pgrst.object') ? last : null); }
     if (req.method() === 'PATCH') { const hit = filterRows(list, url.searchParams); for (const r of hit) Object.assign(r, body); return (req.headers()['prefer'] || '').includes('return=representation') ? json(200, hit) : noContent(); }
     if (req.method() === 'DELETE') { for (const r of filterRows(list, url.searchParams)) list.splice(list.indexOf(r), 1); return noContent(); }
-    return json(200, filterRows(list, url.searchParams));
+    const rows = filterRows(list, url.searchParams); return json(200, (req.headers()['accept'] || '').includes('vnd.pgrst.object') ? (rows[0] ?? null) : rows);
   };
   if (p === '/rest/v1/distributors') return table(distributors);
   if (p === '/rest/v1/shop_photos') {
@@ -286,7 +286,7 @@ async function handle(route) {
     const rows = filterRows(purchaseLines, url.searchParams).slice().sort((a, b) => b.created_at.localeCompare(a.created_at)).map((r) => ({ ...r, distributor: r.distributor_id ? { name: distributors.find((d) => d.id === r.distributor_id).name } : null }));
     return json(200, rows);
   }
-  if (p === '/rest/v1/shortage_items') return table(shortage, (r) => (r.qty < 1 ? 'qty' : null), { status: 'open', distributor_id: null, sku_id: null });
+  if (p === '/rest/v1/shortage_items') return table(shortage, (r) => (r.qty < 1 ? 'qty' : null), { status: 'open', distributor_id: null, sku_id: null, received_qty: 0 });
   if (p === '/rest/v1/money_entries') {
     if (req.method() === 'POST') body.entry_date = body.entry_date || new Date(Date.now() + 19800000).toISOString().slice(0, 10);
     return table(money, (r) => (r.amount_paise < 0 ? 'amount' : r.kind === 'customer_payment' && !r.customer_id ? 'customer' : null));
@@ -499,7 +499,7 @@ const errorsRef = [];
   await page.selectOption('#shDist', distributors[0].id); await page.click('#shSend'); await page.waitForSelector('[data-got]');
   const wa = await page.evaluate(() => window.__wa[0]); if (!wa.includes('919988776655') || !decodeURIComponent(wa).includes('Zifi 200 × 3')) throw new Error('wa ' + wa);
   if (!shortage.every((x) => x.status === 'ordered' && x.distributor_id === distributors[0].id)) throw new Error('not ordered');
-  await page.click('[data-got]'); await page.waitForFunction(() => document.querySelectorAll('[data-got]').length === 1); if (!shortage.some((x) => x.status === 'received')) throw new Error('not received');
+  await page.click('[data-got]'); await page.click('[data-gotok]'); await page.waitForFunction(() => document.querySelectorAll('[data-got]').length === 1); if (!shortage.some((x) => x.status === 'received')) throw new Error('not received');
   step('shortage book: Zifi ×3 for customer Ravi + new "Thyronorm" ×2 → WhatsApp order to Sri Ram Pharma → ordered → received');
   customers.push({ id: 'cust-1', business_id: biz, name: 'Ramesh K', phone: '9876500001', _credit: 50000 });
   await page.click('[data-nav=accounts]'); await page.click('[data-go=cdues]'); await page.click('[data-collect]'); await page.fill('.payform [data-amt]', '200'); await page.click('.payform [data-s]');
@@ -738,10 +738,10 @@ const errorsRef = [];
     await openDirect('shortage', '[data-stab]'); await page.click('[data-stab=received]'); await page.waitForSelector('[data-tell]');
     await page.evaluate(() => { window.__opened = []; window.open = (u) => { window.__opened.push(u); return null; }; });
     if ((await page.$$('[data-tell]')).length !== 2) throw new Error('expected Ravi (Zifi) and Sita (Azee) waiting');
-    await page.click(`[data-tell="${ask.id}"]`); await page.waitForFunction((id) => !document.querySelector(`[data-tell="${id}"]`), ask.id);
+    await page.click(`[data-tell="${ask.id}"]`); await page.click('[data-sent]'); await page.waitForFunction((id) => !document.querySelector(`[data-tell="${id}"]`), ask.id);
     const url = (await page.evaluate(() => window.__opened[0])) || '';
     if (!url.startsWith('https://wa.me/919000000077') || !decodeURIComponent(url).includes('Azee 500') || !ask.notified_at) throw new Error('tell patient ' + url + ' ' + ask.notified_at);
-    step('shortage book → 2 patients waiting → "💬 Tell patient" → WhatsApp to Sita Devi with the medicine name; marked told');
+    step('shortage book → 2 patients waiting → "💬 Tell patient" → WhatsApp to Sita Devi with the medicine name; asked "Did you send it?" → Sent → marked told');
     await page.click('[data-back]'); await page.waitForSelector('[data-nav=more]');
   }
 

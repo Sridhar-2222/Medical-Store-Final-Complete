@@ -15,7 +15,7 @@ self.addEventListener('fetch', (event) => {
       const form = await event.request.formData();
       const cache = await caches.open(SHARE_CACHE);
       for (const k of await cache.keys()) await cache.delete(k);
-      const files = form.getAll('file').filter((f) => f && typeof f !== 'string').slice(0, 10);
+      const files = form.getAll('file').filter((f) => f && typeof f !== 'string').slice(0, 50);
       let i = 0;
       for (const f of files) {
         await cache.put(new Request(`./shared/${Date.now()}-${i++}`), new Response(f, {
