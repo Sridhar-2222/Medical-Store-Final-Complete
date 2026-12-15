@@ -1,8 +1,51 @@
 # Bharose Pharma: simple chemist app plan (15 Dec 2026)
 
-Status: **plan only, waiting for the owner's yes.** Nothing is built, hidden or removed yet.
+Status: **owner's own plan (section 0) comes first; sections 1–6 are the earlier draft, to be reworked around it.**
+Nothing is built, hidden or removed yet.
 Goal: a plain daily tool for a chemist at the counter, not a high-end AI tool.
 One version of each screen. Fewer screens. A developer's decision on what goes.
+
+## 0. Owner's plan (15 Dec 2026, in the owner's words, summarised)
+
+**Why the chemist uses the app:** to save money on stock: control expiry, see non-moving products,
+and avoid shortages. Orders (routine and emergency) are part of this.
+
+**Header:** "స్టాక్, ఎక్స్‌పైరీ, నాన్ మూవింగ్, షార్టేజ్ కొరకు AI సహాయం" (AI help for stock, expiry, non-moving, shortage).
+
+**Buttons at the top (one row each):**
+1. స్టాక్ ఎంటర్ చేయండి: enter purchase stock (distributor bill photo)
+2. సేల్స్ బిల్లులు అప్‌లోడ్ చేయండి: upload the day's sales bills (photos of handwritten bills)
+3. క్లోజింగ్ స్టాక్ చూడండి: see closing stock
+4. నాన్ మూవింగ్ / నియర్ ఎక్స్‌పైరీ చూడండి: see near-expiry
+5. నాన్ మూవింగ్ చూడండి: see non-moving
+
+Tables stay hidden until the chemist taps one of these. Operations are listed lower on the page.
+
+**Three pages for the three jobs:** Shortage, Non-moving, Expiry.
+
+**Daily cycle:** morning: distributor purchase bill entered (computer bill photo) → day: chemist's boys write
+bills by hand → evening: photos of the day's sales bills uploaded → closing stock = purchases − sales.
+Closing stock feeds the expiry (3 months ahead) and non-moving alerts.
+
+**Chemist who does not upload sales bills:** still supported, but alerts are AI estimates (marked tentative),
+built from purchases only. Buying pattern, in plain words:
+| Bought | Called |
+|---|---|
+| daily | daily |
+| weekly | regular |
+| every 15 days | now and then |
+| monthly | occasional |
+| every 3 months | rare |
+| every 6 months | very rare |
+
+Alert wording, plain: "You were buying this daily; not bought for 1 week." "You were buying this every
+15 days; not bought for 1 month." Kept quietly; alerts once a month only, so the chemist is not bothered.
+Needs 1–2 months of purchases before it says anything.
+
+**What already exists for this:** purchase bill photo → AI read → stock in (PH-03, PH-09); expiry, low,
+excess and non-moving alert tabs; shortage book; purchase history (`purchase_lines`).
+**What is new:** reading handwritten sales bill photos to reduce stock; closing stock from that;
+purchase-pattern alerts for shops that don't upload sales.
 
 ## 1. What the app has today
 
