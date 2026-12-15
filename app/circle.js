@@ -32,7 +32,6 @@ const CIRCLE_TEXT = {
     videoCall: '📹 WhatsApp', joinMsg: 'మా షాప్ కస్టమర్ సర్కిల్‌లో చేరండి', status: 'స్థితి',
     ct_joined: 'చేరారు', ct_listed: 'ఇంకా చేరలేదు', ct_declined: 'వద్దన్నారు', fromContacts: '📇 కాంటాక్ట్స్', addNumber: '+ నంబర్', invite: 'ఆహ్వానం', invited: '✓ పంపాం',
     inviteMsg: 'మందుల ఆర్డర్, స్టాక్ ఉందా, రీఫిల్ గుర్తు, హాస్పిటల్ నంబర్లు, మీ ఫైల్స్: ఈ లింక్ తెరిచి మీ నంబర్‌తో లాగిన్ అవ్వండి', added: 'కొత్తవి', welcomeIn: 'సర్కిల్‌లో ఉన్నారు', stay: '✓ ఉండు', noThanks: '✗ వద్దు',
-    agree: 'నేను ఒప్పుకుంటున్నాను: ఈ షాప్ నా పేరు, నంబర్ ఉంచుకొని, నా మందుల గురించి నాకు మెసేజ్ పంపవచ్చు.', agreeNeeded: 'ముందు ఒప్పుకోండి', delFilesToo: 'మీ ఫైల్స్ కూడా తీసేయాలా?',
   },
   en: {
     iAmShop: '🏪 Shop / business', iAmCustomer: '👤 Customer', h_circle: 'Customer circle', findShop: 'Shop phone number', find: 'Find',
@@ -53,7 +52,6 @@ const CIRCLE_TEXT = {
     videoCall: '📹 WhatsApp', joinMsg: 'Join our shop customer circle', status: 'Status',
     ct_joined: 'Joined', ct_listed: 'Not joined', ct_declined: 'Said no', fromContacts: '📇 Contacts', addNumber: '+ Number', invite: 'Invite', invited: '✓ Sent',
     inviteMsg: 'Medicine orders, stock check, refill reminders, hospital numbers, your files: open this link and log in with your number', added: 'new', welcomeIn: 'You are in the circle', stay: '✓ Stay', noThanks: '✗ No thanks',
-    agree: 'I agree: this shop can keep my name and number, and send me messages about my medicines.', agreeNeeded: 'Please tick "I agree" first', delFilesToo: 'Delete your files too?',
   },
 };
 
@@ -163,7 +161,6 @@ async function renderJoin() {
       <div class="seg"><label class="check"><input type="radio" name="jnType" value="personal" ${!mine || mine.account_type === 'personal' ? 'checked' : ''}> ${esc(t('acc_personal'))}</label>
       <label class="check"><input type="radio" name="jnType" value="professional" ${mine && mine.account_type === 'professional' ? 'checked' : ''}> ${esc(t('acc_professional'))}</label></div>
       <div id="jnProfRow" class="${mine && mine.account_type === 'professional' ? '' : 'hidden'}"><label for="jnProf">${esc(t('profession'))}</label><input id="jnProf" maxlength="80" value="${esc(mine ? mine.profession || '' : '')}"></div>
-      <label class="check"><input type="checkbox" id="jnAgree" ${mine ? 'checked' : ''}> ${esc(t('agree'))}</label>
       <div class="err" id="jnErr"></div><button class="btn" type="submit">${esc(t('join'))}</button></form>`}`;
   wireC();
   const f = app.querySelector('#jnForm'); if (!f) return;
@@ -175,7 +172,6 @@ async function renderJoin() {
     const phone = app.querySelector('#jnPhone').value.replace(/\D/g, '').slice(-10);
     if (name.length < 2) { err.textContent = t('yourName'); return; }
     if (phone && !/^[6-9]\d{9}$/.test(phone)) { err.textContent = vmsg('Enter a 10-digit mobile number'); return; }
-    if (!app.querySelector('#jnAgree').checked) { err.textContent = t('agreeNeeded'); return; }
     const type = f.querySelector('input[name=jnType]:checked').value;
     const { error } = await db.rpc('join_circle', { p_business: s.id, p_name: name, p_phone: phone || null, p_account_type: type, p_profession: type === 'professional' ? app.querySelector('#jnProf').value.trim() : null });
     if (error) { err.textContent = friendlyError(error); return; }
@@ -209,7 +205,7 @@ function renderCHome() {
   app.querySelectorAll('[data-shop]').forEach((b) => b.addEventListener('click', () => { state.circleShop = b.dataset.shop; renderCHome(); }));
   const ts = app.querySelector('#toShop'); if (ts) ts.addEventListener('click', () => { state.view = 'home'; render(); });
   const forget = () => { state.newCircles = (state.newCircles || []).filter((c) => c.business_id !== s.id); };
-  const stay = app.querySelector('#chStay'); if (stay) stay.addEventListener('click', async () => { forget(); await db.rpc('circle_consent', { p_business: s.id }); renderCHome(); });
+  const stay = app.querySelector('#chStay'); if (stay) stay.addEventListener('click', () => { forget(); renderCHome(); });
   const no = app.querySelector('#chNo');
   if (no) no.addEventListener('click', async () => {
     forget();
@@ -418,17 +414,6 @@ async function renderCFiles() {
   }));
 }
 
-// Leaving the last shop: the patient can take their files out too.
-async function deleteAllMyFiles() {
-  for (;;) {
-    const { data } = await db.from('customer_files').select('id, path').limit(100);
-    const rows = data || []; if (!rows.length) return;
-    await db.storage.from(CIRCLE_BUCKET).remove(rows.map((r) => r.path));
-    const { error } = await db.from('customer_files').delete().in('id', rows.map((r) => r.id));
-    if (error) return;
-  }
-}
-
 // Videos (customer and shop)
 async function videosHtml(businessId, canDelete) {
   const { data } = await db.from('shop_videos').select('*').eq('business_id', businessId).order('created_at', { ascending: false }).limit(50);
@@ -476,7 +461,6 @@ function renderCProfile() {
       if (!confirm(t('leave') + '?')) return;
       await db.from('circle_members').delete().eq('business_id', s.id).eq('user_id', state.session.user.id);
       await loadCircles(); state.circleShop = null; state.joinId = null;
-      if (!state.circles.length && confirm(t('delFilesToo'))) await deleteAllMyFiles();
       cgo(state.circles.length ? 'chome' : (state.memberships.length ? 'home' : 'start'));
     });
   });

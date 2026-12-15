@@ -193,10 +193,8 @@ async function handle(route) {
   if (p === '/rest/v1/rpc/find_circle_shop') return json(200, businesses.filter((b) => b.phone === body.p_phone && shopCard(b).open).map((b) => ({ id: b.id, trade_name: b.trade_name, address: b.address })));
   if (p === '/rest/v1/rpc/join_circle') {
     const b = businesses.find((x) => x.id === body.p_business); if (!b || !shopCard(b).open) return json(400, { message: 'This shop is not taking customers now', code: '22023' });
-    const ex = circleMembers.find((c) => c.business_id === b.id && c.user_id === u.id); const row = { business_id: b.id, user_id: u.id, name: body.p_name, phone: body.p_phone, account_type: body.p_account_type, profession: body.p_profession, created_at: new Date().toISOString(), consent_at: (ex && ex.consent_at) || new Date().toISOString() };
+    const ex = circleMembers.find((c) => c.business_id === b.id && c.user_id === u.id); const row = { business_id: b.id, user_id: u.id, name: body.p_name, phone: body.p_phone, account_type: body.p_account_type, profession: body.p_profession, created_at: new Date().toISOString() };
     if (ex) Object.assign(ex, row); else circleMembers.push(row); return noContent();
-  }
-  if (p === '/rest/v1/rpc/circle_consent') { const c = circleMembers.find((x) => x.business_id === body.p_business && x.user_id === u.id); if (c && !c.consent_at) c.consent_at = new Date().toISOString(); return noContent();
   }
   if (p === '/rest/v1/rpc/my_circle_shops') return json(200, circleMembers.filter((c) => u && c.user_id === u.id).map((c) => ({ ...shopCard(businesses.find((b) => b.id === c.business_id)), name: c.name, member_phone: c.phone, account_type: c.account_type, profession: c.profession })));
   if (p === '/rest/v1/rpc/circle_stock_search') {
@@ -208,7 +206,7 @@ async function handle(route) {
   if (p === '/rest/v1/rpc/set_order_status') {
     const o = circleOrders.find((x) => x.id === body.p_order); const member = members.some((m) => m.business_id === o.business_id && m.user_id === u.id);
     if (!member && (body.p_status !== 'cancelled' || o.status !== 'new')) return json(400, { message: 'Only a new order can be cancelled', code: '22023' });
-    o.status = body.p_status; if (body.p_shop_note) o.shop_note = body.p_shop_note; if (['delivered', 'cancelled'].includes(o.status)) Object.assign(o, { lat: null, lng: null, address: null }); return noContent();
+    o.status = body.p_status; if (body.p_shop_note) o.shop_note = body.p_shop_note; return noContent();
   }
   if (p === '/rest/v1/rpc/set_shop_location') { const b = businesses.find((x) => x.id === body.p_business); Object.assign(b, { lat: body.p_lat, lng: body.p_lng, circle_open: body.p_circle_open }); return noContent(); }
   if (p === '/rest/v1/customer_files') {
@@ -868,9 +866,7 @@ const errorsRef = [];
   await cp.goto(joinLink); await cp.waitForSelector('#otpPhone');
   await cp.fill('#otpPhone', '9988776655'); await cp.fill('#otpCode', '123456'); await cp.click('#otpForm button[type=submit]');
   await cp.waitForSelector('#jnForm'); await cp.fill('#jnName', 'Ravi Kumar'); await cp.check('input[name=jnType][value=professional]'); await cp.fill('#jnProf', 'Nurse');
-  await cp.click('#jnForm button[type=submit]'); await cp.waitForFunction(() => document.querySelector('#jnErr').textContent.length > 0);
-  if (circleMembers.length && circleMembers.some((c) => c.name === 'Ravi Kumar')) throw new Error('joined without consent');
-  await cp.check('#jnAgree'); await cp.click('#jnForm button[type=submit]'); await cp.waitForSelector('[data-cgo=csend]'); await cp.screenshot({ path: path.join(OUT, '30-customer-home-te.png') });
+  await cp.click('#jnForm button[type=submit]'); await cp.waitForSelector('[data-cgo=csend]'); await cp.screenshot({ path: path.join(OUT, '30-customer-home-te.png') });
   { const c = circleMembers.find((x) => x.name === 'Ravi Kumar'); if (!c || c.phone !== '9988776655' || c.account_type !== 'professional' || c.profession !== 'Nurse') throw new Error('member ' + JSON.stringify(c)); }
   if (new URL(cp.url()).search) throw new Error('join param left');
   step('customer opened the shop link → OTP → joined as professional (nurse)');
