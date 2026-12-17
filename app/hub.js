@@ -535,10 +535,36 @@ function renderShortageImport() {
   page.innerHTML = `<div class="card"><label for="miText">${esc(L('మందు పేరు, పరిమాణం (ఒక్కో లైన్)','Medicine name, quantity (one per line)'))}</label>
     <textarea id="miText" rows="5" maxlength="30000" placeholder="Product A 500 mg, 2"></textarea><label for="miFile">${esc(L('TXT / CSV ఫైల్','TXT / CSV file'))}</label><input type="file" id="miFile" accept=".txt,.csv,text/plain,text/csv">
     <div class="err" id="miError" role="status"></div><div id="miReview"></div></div>
-    <section class="matrix-bottom-actions"><button type="button" class="btn secondary" id="miCheck">${esc(L('తప్పులు పరిశీలించండి','Review list'))}</button><button type="button" class="btn" id="miSave" disabled>${esc(L('నిర్ధారించి నమోదు చేయండి','Confirm and save'))}</button></section>`;
+    <div class="card"><label for="miVoiceName">${esc(L("మందు పేరు చెప్పండి / సరిచూడండి","Dictate / correct medicine name"))}</label><input id="miVoiceName" maxlength="120" autocomplete="off"><label for="miVoiceQty">${esc(L("పరిమాణం","Quantity"))}</label><input id="miVoiceQty" inputmode="numeric" maxlength="6" autocomplete="off"><div id="miVoiceStatus" class="muted" role="status"></div></div>
+    <section class="matrix-bottom-actions"><button type="button" class="btn secondary" id="miVoice">${esc(L("మందు పేరు మాట్లాడండి","Dictate medicine name"))}</button><button type="button" class="btn secondary" id="miAppend">${esc(L("లిస్టులో చేర్చండి","Add to review list"))}</button><button type="button" class="btn secondary" id="miCheck">${esc(L('తప్పులు పరిశీలించండి','Review list'))}</button><button type="button" class="btn" id="miSave" disabled>${esc(L('నిర్ధారించి నమోదు చేయండి','Confirm and save'))}</button></section>`;
   finish();
   const $=id=>page.querySelector('#'+id), live=()=>page.isConnected&&state.view==='shortageimport'&&state.selected===shop&&state.session?.user?.id===account;
-  let rows=[], busy=false, fileGeneration=0;
+  let rows=[], busy=false, fileGeneration=0, recognition=null, voiceGeneration=0;
+  let observer=null;
+  const voiceLabel=L('మందు పేరు మాట్లాడండి','Dictate medicine name');
+  function stopVoice(){voiceGeneration++;const current=recognition;recognition=null;if(current){try{current.abort()}catch{}}$('miVoice').textContent=voiceLabel;}
+  function disposeVoice(){stopVoice();observer?.disconnect();window.removeEventListener('pagehide',disposeVoice);}
+  observer=new MutationObserver(()=>{if(!live())disposeVoice()});observer.observe(app,{childList:true});window.addEventListener('pagehide',disposeVoice);
+  $('miVoice').addEventListener('click',()=>{
+    if(busy||!live())return;
+    if(recognition){stopVoice();return;}
+    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SR){$('miVoiceStatus').textContent=L('మైక్ అందుబాటులో లేదు. పేరు టైప్ చేయండి.','Speech recognition is unavailable. Type the name.');return;}
+    if(!confirm(L('బ్రౌజర్ వాయిస్ సేవకు ఆడియో వెళ్లవచ్చు. పేషెంట్ వివరాలు చెప్పవద్దు. కొనసాగించాలా?','Audio may be processed by the browser speech service. Do not say patient details. Continue?')))return;
+    window.PharmaPageHelp?.reset();
+    const token=++voiceGeneration;
+    try{const r=new SR();recognition=r;r.lang=te?'te-IN':'en-IN';r.interimResults=false;r.maxAlternatives=1;r.continuous=false;
+      r.onresult=e=>{if(!live()||token!==voiceGeneration||busy)return;const spoken=e.results[0][0].transcript;$('miVoiceName').value=spoken.slice(0,120);$('miVoiceStatus').textContent=L('పేరు, బలం సరిచూసి పరిమాణం ఇవ్వండి.','Check the name and strength, then enter quantity.');};
+      r.onerror=()=>{if(live()&&token===voiceGeneration)$('miVoiceStatus').textContent=L('వాయిస్ అందలేదు. పేరు టైప్ చేయండి.','Voice input failed. Type the name.');};
+      r.onend=()=>{if(token===voiceGeneration){recognition=null;$('miVoice').textContent=voiceLabel;}};
+      r.start();$('miVoice').textContent=L('ఆపండి','Stop');
+    }catch{stopVoice();$('miVoiceStatus').textContent=L('మైక్ ప్రారంభం కాలేదు.','Microphone did not start.');}
+  });
+  $('miAppend').addEventListener('click',()=>{
+    if(busy||!live())return;stopVoice();
+    try{$('miText').value=window.MatrixShortageImport.appendReviewedLine($('miText').value,$('miVoiceName').value,$('miVoiceQty').value);invalidate();$('miVoiceName').value='';$('miVoiceQty').value='';$('miVoiceStatus').textContent=L('పరిశీలించాల్సిన లిస్టులో చేర్చాం.','Added to the review list.');}
+    catch{$('miVoiceStatus').textContent=L('మందు పేరు, సరైన పరిమాణం ఇవ్వండి (గరిష్ఠం 50 లైన్లు).','Enter a valid name and quantity (maximum 50 lines).');}
+  });
   function invalidate(){fileGeneration++;rows=[];$('miReview').replaceChildren();$('miSave').disabled=true;$('miError').textContent='';}
   $('miText').addEventListener('input',invalidate);
   $('miFile').addEventListener('change',async()=>{
@@ -549,7 +575,7 @@ function renderShortageImport() {
     catch{if(live()&&generation===fileGeneration)$('miError').textContent=L('ఫైల్ చదవలేకపోయాం.','Cannot read file.');}
   });
   $('miCheck').addEventListener('click',()=>{
-    if(busy)return;invalidate();
+    if(busy)return;stopVoice();invalidate();
     try{rows=window.MatrixShortageImport.parse($('miText').value);}catch{ $('miError').textContent=L('గరిష్ఠంగా 50 లైన్లు.','Maximum 50 lines.');return;}
     if(!rows.length){$('miError').textContent=L('లిస్టు ఇవ్వండి.','Enter a list.');return;}
     for(const r of rows){const line=document.createElement('p');line.textContent=r.index+'. '+r.name+' · '+(r.qty??'?')+(r.valid?'':' — '+L('సరిచూడండి','Check'));$('miReview').append(line);}
@@ -559,7 +585,7 @@ function renderShortageImport() {
   $('miSave').addEventListener('click',async()=>{
     if(busy||!live()||!rows.length||!rows.every(r=>r.valid))return;
     if(!confirm(L('పేర్లు, బలాలు, పరిమాణాలు సరిచూశారా? షార్టేజ్‌లో నమోదు చేయాలా?','Have you checked names, strengths and quantities? Save to shortage?')))return;
-    busy=true;for(const id of ['miSave','miCheck','miText','miFile'])$(id).disabled=true;
+    busy=true;stopVoice();for(const id of ['miSave','miCheck','miText','miFile','miVoice','miAppend','miVoiceName','miVoiceQty'])$(id).disabled=true;
     let done=0;let uncertain=false;
     for(const row of rows){
       if(!live())break;
