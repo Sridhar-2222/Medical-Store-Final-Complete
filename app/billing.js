@@ -185,7 +185,7 @@ function mountSearch(container, { withStock, businessId, onPick, onAddNew }) {
     const addNew = out.querySelector('#addNewMed');
     if (addNew) addNew.addEventListener('click', () => onAddNew(q));
   }
-  return { focus: () => input.focus(), clear: () => { input.value = ''; out.innerHTML = ''; if (guess) guess.innerHTML = ''; } };
+  return { focus: () => input.focus(), clear: () => { clearTimeout(timer); seq++; input.value = ''; out.innerHTML = ''; if (guess) guess.innerHTML = ''; } };
 }
 
 // ---------------------------------------------------------------------------
