@@ -12,5 +12,13 @@ function parse(text){
    return {index:index+1,name,qty,valid:fields.length===2&&name.length>0&&name.length<=120&&qty!==null};
  });
 }
-return {parse};
+// Dictation is never parsed for medicine strength or quantity. User supplies qty.
+function appendReviewedLine(text,name,quantity){
+ const n=String(name||'').trim(),q=String(quantity||'').trim();
+ if(!n||n.length>120||/[,\t\r\n]/.test(n)||!/^[1-9]\d{0,5}$/.test(q))throw Error('invalid');
+ const result=[String(text||'').trim(),n+', '+q].filter(Boolean).join('\n');
+ if(result.length>30000||result.split(/\r?\n/).filter(x=>x.trim()).length>50)throw Error('limit');
+ return result;
+}
+return {parse,appendReviewedLine};
 });
