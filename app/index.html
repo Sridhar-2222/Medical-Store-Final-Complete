@@ -190,6 +190,8 @@
 /* Matrix candidate is opt-in, not a change to the default deployed interface. */
 #matrixHelp{max-width:528px;margin:12px auto 0;padding:8px;border:1px solid #354f6b;border-radius:16px;background:#121e2b}
 #matrixHelp[hidden]{display:none!important}.matrix-compose{display:flex;align-items:center;gap:6px}.matrix-compose textarea{flex:1;min-width:0;width:auto;min-height:44px;padding:8px;resize:vertical;max-height:110px}.matrix-compose button{flex:0 0 44px;min-height:44px;display:grid;place-items:center;background:#24445f;border:1px solid #6b94b5;border-radius:12px;color:white}.matrix-compose svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.matrix-answer:empty{display:none}.matrix-answer{font-size:14px;margin:8px 0}#matrixHelp summary{cursor:pointer;font-size:13px;color:#bdd5e9;padding:6px 0}.matrix-help-terms{display:flex;gap:6px;flex-wrap:wrap}.matrix-help-terms button{padding:8px;min-height:40px;background:#223b52;color:white;border:1px solid #60809b;border-radius:8px}.matrix-group{margin:12px 0}.matrix-group summary{cursor:pointer;display:flex;align-items:center;gap:12px;min-height:74px;font-weight:700}.matrix-group summary::marker{color:#a7c8e8}.matrix-circle{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:#285e98;color:#fff}.matrix-group[data-group=patient] .matrix-circle{background:#167f78}.matrix-group[data-group=distributor] .matrix-circle{background:#654a96}.matrix-group .tiles{margin-top:12px}.matrix-group .tile{border-radius:20px}.matrix-page-note{font-size:13px;color:var(--muted)}@media(max-width:560px){#matrixHelp{margin:10px 12px 0}}
+
+.matrix-bottom-actions{display:grid;gap:8px;margin-top:20px;padding:12px 0 4px;border-top:1px solid var(--line)}.matrix-bottom-actions .btn,.matrix-bottom-actions .hrow{margin:0}.matrix-bottom-actions .tabs{margin:0}.matrix-bottom-actions .tabs button{min-height:44px;white-space:normal}.matrix-bottom-actions .hrow{min-height:50px}.matrix-bottom-actions button:focus-visible{outline:2px solid #91dcff;outline-offset:2px}
 </style>
 </head>
 <body>
@@ -223,6 +225,7 @@
 <script src="pbill.js"></script>
 <script src="matrix-nav.js"></script>
 <script src="matrix-page-help.js"></script>
+<script src="matrix-shortage-import.js"></script>
 <script>
 'use strict';
 
@@ -427,7 +430,7 @@ function render() {
   if (state.selected && state.view === 'staff') return renderStaff();
   if (state.selected && state.view === 'settings') return renderSettings();
   if (state.selected && state.inbox.length && !['photos', 'photo', 'ids', 'pbbatch', 'pbreview', 'newmed'].includes(state.view)) return renderInbox();
-  const hub = { sales: renderSalesHub, purchase: renderPurchaseHub, stockhub: renderStockHub, distmine: renderDistMine, distshare: renderDistShare, accounts: renderAccountsHub, more: renderMore, cashbook: renderCashBook, cdues: renderCustomerDues, ddues: renderDistributorDues, expenses: renderExpenses, shortage: renderShortage, patients: renderPatients, patient: renderPatient, schedule: renderSchedule, photos: renderPhotos, photo: renderPhoto, pbreview: renderPbReview, pbbatch: renderPbBatch, ...SHOP_CIRCLE_VIEWS }[state.view];
+  const hub = { sales: renderSalesHub, purchase: renderPurchaseHub, stockhub: renderStockHub, distmine: renderDistMine, distshare: renderDistShare, accounts: renderAccountsHub, more: renderMore, cashbook: renderCashBook, cdues: renderCustomerDues, ddues: renderDistributorDues, expenses: renderExpenses, shortage: renderShortage, shortageentry: renderShortageEntry, shortageimport: renderShortageImport, patients: renderPatients, patient: renderPatient, schedule: renderSchedule, photos: renderPhotos, photo: renderPhoto, pbreview: renderPbReview, pbbatch: renderPbBatch, ...SHOP_CIRCLE_VIEWS }[state.view];
   if (state.selected && hub) return hub();
   if (state.view === 'business' && state.selected) return renderBusiness();
   return renderHome();
