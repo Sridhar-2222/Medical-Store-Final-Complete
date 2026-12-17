@@ -601,6 +601,25 @@ function renderShortageImport() {
     $('miSave').disabled=true;
   });
 }
+// Read-only existing medicine catalog; not the externally researched Drug Bank.
+function renderDrugCatalog() {
+  const ctx=hubCtx();if(!ctx)return;
+  if(!MATRIX_STAGE||ctx.b.business_type!=='pharmacy'||ctx.b.status!=='active'){state.view='business';return render();}
+  const te=lang==='te',L=(a,b)=>te?a:b;
+  const page=document.createElement('div'),shop=ctx.b.id,account=state.session?.user?.id;
+  app.innerHTML=`${hubHead(L('మందుల కేటలాగ్','Medicine catalog'),'business')}<div id="catalogHost"></div>${navBar('stockhub')}`;
+  app.querySelector('#catalogHost').append(page);
+  page.innerHTML=`<p class="muted">${esc(L('ప్రస్తుత కేటలాగ్ ధరలు మాత్రమే. తాజా MRP పరిశోధన లేదా ప్రత్యామ్నాయ నిర్ధారణ కాదు.','Existing catalog prices only. Not current MRP research or verified substitution.'))}</p><div class="card" id="catalogSearch"></div><div id="catalogDetail" role="status"></div><section class="matrix-bottom-actions"><button class="btn secondary" type="button" id="catalogClear">${esc(L('మరో మందు వెతకండి','Search another medicine'))}</button></section>`;
+  finish();
+  const live=()=>page.isConnected&&state.selected===shop&&state.session?.user?.id===account&&state.view==='drugcatalog';
+  const detail=page.querySelector('#catalogDetail');
+  const search=mountSearch(page.querySelector('#catalogSearch'),{withStock:false,businessId:shop,onPick:sku=>{
+    if(!live()||!sku)return;
+    const fields=[[L('మందు','Medicine'),sku.brand_name],[L('కూర్పు','Composition'),sku.salt_composition],[L('రూపం','Dosage form'),sku.dosage_form],[L('ప్యాక్','Pack'),sku.pack_label],[L('షెడ్యూల్','Schedule'),sku.schedule],[L('కేటలాగ్ MRP','Catalog MRP'),sku.mrp!=null&&Number.isFinite(Number(sku.mrp))&&Number(sku.mrp)>=0?rupees(Math.round(Number(sku.mrp)*100)):null]];
+    detail.innerHTML='<div class="card">'+fields.map(([label,value])=>'<p><b>'+esc(label)+'</b> · '+esc(value==null||value===''?L('తెలియదు','Unknown'):String(value))+'</p>').join('')+'<p class="muted">'+esc(L('ప్యాక్ లేబుల్ మరియు ప్రిస్క్రిప్షన్‌తో నిర్ధారించండి.','Verify against the pack label and prescription.'))+'</p></div>';
+  }});
+  page.querySelector('#catalogClear').addEventListener('click',()=>{if(!live())return;detail.replaceChildren();search.clear();search.focus();});
+}
 function renderShortageEntry() {
   const ctx = hubCtx(); if (!ctx) return;
   if (!MATRIX_STAGE || !canBill(ctx.b)) { state.view = 'shortage'; return render(); }
