@@ -708,7 +708,7 @@ async function renderPatient() {
       <label for="pMeds">${esc(t('regularMeds'))}</label><input id="pMeds" maxlength="300" value="${esc(p.regular_medicines || '')}">
       <label for="pRefill">${esc(t('refillOn'))}</label><input id="pRefill" type="date" value="${esc(p.refill_on || '')}">
       <div class="err" id="pErr"></div><button class="btn" type="button" id="pSave">${esc(t('save'))}</button>
-      ${id && p.phone ? `<a class="btn secondary" style="text-align:center;text-decoration:none" target="_blank" rel="noopener" href="${esc(waLink(p.phone, `${ctx.b.trade_name}: ${t('refill')} ${p.regular_medicines || ''}`.trim()))}">${esc(t('remind'))}</a>` : ''}
+      ${id && p.phone ? `<a class="btn secondary" style="text-align:center;text-decoration:none" target="_blank" rel="noopener" href="${esc(waLink(p.phone, `${lang === 'te' ? 'మీకు ఒక రిమైండర్ ఉంది. దయచేసి మీ ఫార్మసీని సంప్రదించండి.' : 'You have a reminder. Please contact your pharmacy.'}`.trim()))}">${esc(t('remind'))}</a>` : ''}
     </div>
     ${billsHtml}
     ${id ? '<div id="ptPhotos"></div>' : ''}
