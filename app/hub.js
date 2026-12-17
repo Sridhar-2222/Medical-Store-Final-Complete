@@ -60,6 +60,12 @@ function navBar(active) {
 function wireNav() {
   app.querySelectorAll('[data-nav]').forEach((el) => el.addEventListener('click', () => { state.view = el.dataset.nav; render(); }));
 }
+function matrixActions(body) {
+  return MATRIX_STAGE ? '<section class="matrix-bottom-actions" aria-label="' + esc(lang === 'te' ? 'చర్యలు' : 'Actions') + '">' + body + '</section>' : body;
+}
+function matrixHubHead(title, back = 'business') {
+  return hubHead(title, MATRIX_STAGE ? back : undefined);
+}
 function hubHead(title, back) {
   return `${flashHtml()}<div class="phead">${back ? `<button type="button" class="pback" data-back="${back}" aria-label="${esc(t('back'))}">←</button>` : ''}<h2>${esc(title)}</h2></div>`;
 }
@@ -75,7 +81,7 @@ function wireGo() {
     if (go === 'bill' && !state.bill) state.bill = newBillState();
     if (go === 'stockin') state.stockIn = null;
     if (go === 'newmed') state.newMed = { name: '', returnTo: 'stockhub' };
-    if (go === 'pbills') { state.photos = { kind: 'purchase_bill', back: state.view === 'ddues' ? 'ddues' : undefined }; state.view = 'photos'; return render(); }
+    if (go === 'pbills') { state.photos = { kind: 'purchase_bill', back: state.view === 'ddues' ? 'ddues' : MATRIX_STAGE && state.view === 'stockhub' ? 'stockhub' : undefined }; state.view = 'photos'; return render(); }
     state.view = go;
     render();
   }));
@@ -93,10 +99,9 @@ function finish(container) { wireBack(); wireNav(); wireGo(); return container; 
 // ---------------------------------------------------------------------------
 async function renderSalesHub() {
   const ctx = hubCtx(); if (!ctx) return;
-  app.innerHTML = `${hubHead(t('h_sales'))}
+  app.innerHTML = `${matrixHubHead(t('h_sales'))}
     ${boxes([['hsBills', 'todayBills'], ['hsSales', 'todaySales']])}
-    ${canBill(ctx.b) && ctx.b.app_mode !== 'stock' ? hrow('bill', '➕', 'r_newBill') : ''}
-    ${hrow('history', '📚', 'r_oldBills')}
+    ${matrixActions((canBill(ctx.b) && ctx.b.app_mode !== 'stock' ? hrow('bill', '➕', 'r_newBill') : '') + hrow('history', '📚', 'r_oldBills'))}
     ${navBar('sales')}`;
   finish();
   const { data } = await db.from('sales_bills').select('payable_paise').eq('business_id', ctx.b.id).eq('business_date', todayIST()).eq('status', 'final');
@@ -106,24 +111,17 @@ async function renderSalesHub() {
 
 function renderPurchaseHub() {
   const ctx = hubCtx(); if (!ctx) return;
-  app.innerHTML = `${hubHead(t('h_purchase'))}
-    ${canBill(ctx.b) ? hrow('pbills', '📖', 'r_aiBill') : hrow('pbills', '📸', 'r_pbill')}
-    ${canBill(ctx.b) ? hrow('stockin', '✍️', 'r_manualEntry') : ''}
-    ${hrow('ddues', '🏢', 'r_distributors')}
+  app.innerHTML = `${matrixHubHead(t('h_purchase'), 'stockhub')}
+    ${matrixActions((canBill(ctx.b) ? hrow('pbills', '📖', 'r_aiBill') : hrow('pbills', '📸', 'r_pbill')) + (canBill(ctx.b) ? hrow('stockin', '✍️', 'r_manualEntry') : '') + hrow('ddues', '🏢', 'r_distributors'))}
     ${navBar('stockhub')}`;
   finish();
 }
 
 async function renderStockHub() {
   const ctx = hubCtx(); if (!ctx) return;
-  app.innerHTML = `${hubHead(t('h_stock'))}
+  app.innerHTML = `${matrixHubHead(t('h_stock'))}
     ${boxes([['skValue', 'stockValue'], ['skBatches', 'batchCount']])}
-    ${hrow('stock', '💊', 'r_shopStock')}
-    ${canBill(ctx.b) ? hrow('newmed', '➕', 'r_newMed') : ''}
-    ${hrow('purchase', '🚚', 'h_purchase')}
-    ${ctx.b.business_type === 'distributor' ? hrow('distshare', '📤', 'h_distShare') : hrow('distmine', '🚚', 'h_distStock')}
-    ${hrow('shortage', '📝', 'h_shortage')}
-    ${hrow('alerts', '🔔', 'h_alerts')}
+    ${matrixActions((MATRIX_STAGE ? hrow('pbills', '📖', 'r_pbill') : '') + hrow('stock', '💊', 'r_shopStock') + (canBill(ctx.b) ? hrow('newmed', '➕', 'r_newMed') : '') + hrow('purchase', '🚚', 'h_purchase') + (ctx.b.business_type === 'distributor' ? hrow('distshare', '📤', 'h_distShare') : hrow('distmine', '🚚', 'h_distStock')) + hrow('shortage', '📝', 'h_shortage') + hrow('alerts', '🔔', 'h_alerts'))}
     ${navBar('stockhub')}`;
   finish();
   const { data } = await db.from('stock_batches').select('stock_units,cost_paise,sku:medicine_master(pack_size)').eq('business_id', ctx.b.id).gt('stock_units', 0);
@@ -134,13 +132,9 @@ async function renderStockHub() {
 
 async function renderAccountsHub() {
   const ctx = hubCtx(); if (!ctx) return;
-  app.innerHTML = `${hubHead(t('h_accounts'))}
+  app.innerHTML = `${matrixHubHead(t('h_accounts'))}
     ${boxes([['acIn', 'todayIn', 'in'], ['acOut', 'todayOut', 'out'], ['acCust', 'custOwe', 'warn'], ['acDist', 'distOwe', 'out']])}
-    ${hrow('cashbook', '💵', 'r_cashBook')}
-    ${hrow('cdues', '🧍', 'r_custDues')}
-    ${hrow('ddues', '🏢', 'r_distDues')}
-    ${hrow('expenses', '🧾', 'r_expenses')}
-    ${hrow('summary', '📊', 'r_salesSummary')}
+    ${matrixActions(hrow('cashbook', '💵', 'r_cashBook') + hrow('cdues', '🧍', 'r_custDues') + hrow('ddues', '🏢', 'r_distDues') + hrow('expenses', '🧾', 'r_expenses') + hrow('summary', '📊', 'r_salesSummary'))}
     ${navBar('accounts')}`;
   finish();
   const day = await loadDay(ctx.b.id, todayIST());
@@ -397,9 +391,11 @@ async function lowAndExcess(businessId) {
 async function renderShortage() {
   const ctx = hubCtx(); if (!ctx) return;
   const st = state.short || (state.short = { tab: 'open' });
-  app.innerHTML = `${hubHead(t('h_shortage'), 'stockhub')}
-    <div class="tabs">${['open', 'ordered', 'received'].map((k) => `<button type="button" data-stab="${k}" class="${st.tab === k ? 'active' : ''}">${esc(t('sh_' + k))} <span id="shc_${k}"></span></button>`).join('')}</div>
+  const tabs = `<div class="tabs">${['open', 'ordered', 'received'].map((k) => `<button type="button" data-stab="${k}" class="${st.tab === k ? 'active' : ''}">${esc(t('sh_' + k))} <span id="shc_${k}"></span></button>`).join('')}</div>`;
+  app.innerHTML = `${hubHead(t('h_shortage'), MATRIX_STAGE ? 'business' : 'stockhub')}
+    ${MATRIX_STAGE ? '' : tabs}
     <div id="shList"><p class="muted">${esc(t('loading'))}</p></div>
+    ${MATRIX_STAGE ? matrixActions(tabs + hrow('shortageentry', '+', 'sh_add') + hrow('shortageimport', '+', 'sh_import')) : ''}
     ${navBar('stockhub')}`;
   finish();
   app.querySelectorAll('[data-stab]').forEach((b) => b.addEventListener('click', () => { st.tab = b.dataset.stab; renderShortage(); }));
@@ -428,7 +424,7 @@ async function renderShortage() {
       <div class="card" id="shAdd" style="margin-top:12px"><div class="row"><button type="button" class="linkbtn" id="shAddBtn">${esc(t('sh_add'))}</button><button type="button" class="linkbtn" id="shLowBtn">${esc(t('sh_fromLow'))}</button></div></div>
       ${rows.length ? `<select id="shDist"><option value="">${esc(t('chooseDist'))}</option>${D.map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')}</select>
       <div class="err" id="shErr"></div><button class="btn" type="button" id="shSend">${esc(t('sh_send'))}</button>` : ''}`);
-    app.querySelector('#shAddBtn').addEventListener('click', () => openShortageAdd(ctx));
+    app.querySelector('#shAddBtn').addEventListener('click', () => { if (MATRIX_STAGE) { state.view = 'shortageentry'; return render(); } openShortageAdd(ctx); });
     app.querySelector('#shLowBtn').addEventListener('click', async () => {
       const { data, error } = await shopFn('addLowToShortage');
       if (error) { state.flash = { kind: 'error', text: friendlyError(error) }; return renderShortage(); }
@@ -440,6 +436,7 @@ async function renderShortage() {
       const distId = app.querySelector('#shDist').value;
       const dist = D.find((d) => d.id === distId);
       if (!dist) { app.querySelector('#shErr').textContent = t('chooseDist'); return; }
+      if (MATRIX_STAGE) { app.querySelector('#shErr').textContent = lang === 'te' ? 'యాప్ ద్వారా ఆర్డర్ పంపే అనుసంధానం ఇంకా సిద్ధం కాలేదు. మందుల లిస్టు WhatsAppకు పంపబడదు.' : 'In-app order delivery is not connected yet. No medicine list will be sent to WhatsApp.'; return; }
       const text = `${ctx.b.trade_name}\n` + rows.map((r, i) => `${i + 1}. ${r.name} × ${r.qty}`).join('\n');
       window.open(waLink(dist.phone, text), '_blank', 'noopener');
       const { error } = await shopFn('orderShortage', { ids: rows.map((r) => r.id), distributorId: dist.id });
@@ -467,6 +464,7 @@ async function renderShortage() {
   // Tell patient: opening WhatsApp is not sending, so ask before marking told.
   el.querySelectorAll('[data-tell]').forEach((b) => b.addEventListener('click', () => {
     const r = all.find((x) => x.id === b.dataset.tell); if (!r) return;
+    if (MATRIX_STAGE) { state.flash = {kind:'warn',text:lang === 'te' ? 'యాప్ నోటిఫికేషన్ అనుసంధానం ఇంకా సిద్ధం కాలేదు.' : 'In-app notification is not connected yet.'}; return renderShortage(); }
     window.open(waLink(r.customer_phone, arrivedText(ctx.b, r)), '_blank', 'noopener');
     st.asking = r.id;
     renderShortage();
@@ -523,6 +521,13 @@ function distributorByName(list, name) {
   return n ? (list || []).find((d) => d.name.trim().toLowerCase() === n) || null : null;
 }
 
+function renderShortageEntry() {
+  const ctx = hubCtx(); if (!ctx) return;
+  if (!MATRIX_STAGE || !canBill(ctx.b)) { state.view = 'shortage'; return render(); }
+  app.innerHTML = `${hubHead(t('sh_add'), 'shortage')}<div class="card" id="shAdd"></div>${navBar('stockhub')}`;
+  finish();
+  openShortageAdd(ctx);
+}
 function openShortageAdd(ctx) {
   const box = app.querySelector('#shAdd');
   box.innerHTML = '<div id="shSearch"></div><div id="shForm"></div>';
@@ -539,6 +544,7 @@ function openShortageAdd(ctx) {
       if (raw) { const p = R.validateIndianMobile(raw); if (!p.ok) { box.querySelector('#shAddErr').textContent = vmsg(p.message); return; } }
       const { error } = await shopFn('addShortage', { skuId: sku ? sku.id : null, name, qty, customerName: box.querySelector('#shCust').value.trim(), customerPhone: raw ? R.validateIndianMobile(raw).phone : null });
       if (error) { box.querySelector('#shAddErr').textContent = friendlyError(error); return; }
+      if (MATRIX_STAGE && state.view === 'shortageentry') { state.view = 'shortage'; state.short = {tab:'open'}; return render(); }
       renderShortage();
     });
   };
