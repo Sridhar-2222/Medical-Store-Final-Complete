@@ -604,7 +604,7 @@ function renderShortageImport() {
 // Read-only existing medicine catalog; not the externally researched Drug Bank.
 function renderDrugCatalog() {
   const ctx=hubCtx();if(!ctx)return;
-  if(!MATRIX_STAGE||ctx.b.business_type!=='pharmacy'||ctx.b.status!=='active'){state.view='business';return render();}
+  if(!MATRIX_STAGE||ctx.b.business_type!=='pharmacy'||!canBill(ctx.b)){state.view='business';return render();}
   const te=lang==='te',L=(a,b)=>te?a:b;
   const page=document.createElement('div'),shop=ctx.b.id,account=state.session?.user?.id;
   app.innerHTML=`${hubHead(L('మందుల కేటలాగ్','Medicine catalog'),'business')}<div id="catalogHost"></div>${navBar('stockhub')}`;
