@@ -13,7 +13,7 @@ const HUB_TEXT = {
     r_salesSummary: 'అమ్మకాల లెక్క', r_licence: 'GSTIN / లైసెన్స్',
     todayIn: 'ఈ రోజు వచ్చింది', todayOut: 'ఈ రోజు ఖర్చు', custOwe: 'కస్టమర్ల నుండి రావాలి', distOwe: 'డిస్ట్రిబ్యూటర్లకు ఇవ్వాలి',
     stockValue: 'స్టాక్ విలువ', batchCount: 'బ్యాచ్‌లు',
-    sh_open: 'ఆర్డర్ చేయాలి', sh_ordered: 'ఆర్డర్ పంపాను', sh_received: 'వచ్చింది', sh_add: '+ మందు చేర్చండి', sh_fromLow: '+ తక్కువ స్టాక్',
+    sh_open: 'ఆర్డర్ చేయాలి', sh_ordered: 'ఆర్డర్ పంపాను', sh_received: 'వచ్చింది', sh_add: '+ మందు చేర్చండి', sh_import: 'షార్టేజ్ లిస్టు / ఫైల్', sh_fromLow: '+ తక్కువ స్టాక్',
     sh_send: 'WhatsApp లో ఆర్డర్ పంపండి', sh_got: 'వచ్చింది ✓', sh_tell: '💬 పేషెంట్‌కు చెప్పండి', lastBuy: 'చివరిగా', sh_told: '✓ చెప్పాం', sh_rcvd: 'వచ్చినవి', sh_pend: 'ఇంకా రావాలి', sh_howMany: 'ఎన్ని వచ్చాయి?', sh_sentQ: 'మెసేజ్ పంపారా?', sh_sentYes: 'పంపాను', sh_sentNo: 'పంపలేదు', sh_asked: 'అడిగారు', sh_arrived: 'వచ్చింది', ss_low: 'తక్కువ', ss_customer: 'కస్టమర్', qtyShort: 'సంఖ్య',
     customer: 'కస్టమర్', distributor: 'డిస్ట్రిబ్యూటర్', chooseDist: 'డిస్ట్రిబ్యూటర్ ఎంచుకోండి', nothing: '—',
     openingCash: 'తెరిచిన క్యాష్', cashSales: 'క్యాష్ అమ్మకాలు', upiCard: 'UPI / కార్డ్', creditSales: 'అప్పు అమ్మకాలు', collected: 'బాకీ వసూలు',
@@ -34,7 +34,7 @@ const HUB_TEXT = {
     r_salesSummary: 'Sales summary', r_licence: 'GSTIN / licence',
     todayIn: 'In today', todayOut: 'Out today', custOwe: 'Customers owe', distOwe: 'Owed to distributors',
     stockValue: 'Stock value', batchCount: 'Batches',
-    sh_open: 'To order', sh_ordered: 'Ordered', sh_received: 'Received', sh_add: '+ Add medicine', sh_fromLow: '+ Low stock',
+    sh_open: 'To order', sh_ordered: 'Ordered', sh_received: 'Received', sh_add: '+ Add medicine', sh_import: 'Shortage list / file', sh_fromLow: '+ Low stock',
     sh_send: 'Send order on WhatsApp', sh_got: 'Received ✓', sh_tell: '💬 Tell patient', lastBuy: 'Last bought', sh_told: '✓ Told', sh_rcvd: 'Received', sh_pend: 'pending', sh_howMany: 'How many came?', sh_sentQ: 'Did you send it?', sh_sentYes: 'Sent', sh_sentNo: 'Not sent', sh_asked: 'asked', sh_arrived: 'arrived', ss_low: 'Low', ss_customer: 'Customer', qtyShort: 'Qty',
     customer: 'Customer', distributor: 'Distributor', chooseDist: 'Choose distributor', nothing: '—',
     openingCash: 'Opening cash', cashSales: 'Cash sales', upiCard: 'UPI / card', creditSales: 'Credit sales', collected: 'Dues collected',
@@ -395,7 +395,7 @@ async function renderShortage() {
   app.innerHTML = `${hubHead(t('h_shortage'), MATRIX_STAGE ? 'business' : 'stockhub')}
     ${MATRIX_STAGE ? '' : tabs}
     <div id="shList"><p class="muted">${esc(t('loading'))}</p></div>
-    ${MATRIX_STAGE ? matrixActions(tabs + hrow('shortageentry', '+', 'sh_add') + hrow('shortageimport', '+', 'sh_import')) : ''}
+    ${MATRIX_STAGE ? matrixActions(tabs + (canBill(ctx.b) ? hrow('shortageentry', '+', 'sh_add') + hrow('shortageimport', '+', 'sh_import') : '')) : ''}
     ${navBar('stockhub')}`;
   finish();
   app.querySelectorAll('[data-stab]').forEach((b) => b.addEventListener('click', () => { st.tab = b.dataset.stab; renderShortage(); }));
@@ -521,6 +521,57 @@ function distributorByName(list, name) {
   return n ? (list || []).find((d) => d.name.trim().toLowerCase() === n) || null : null;
 }
 
+function renderShortageImport() {
+  const ctx = hubCtx(); if (!ctx) return;
+  if (!MATRIX_STAGE || !canBill(ctx.b) || !window.MatrixShortageImport) { state.view = 'shortage'; return render(); }
+  const te = lang === 'te', L = (a,b) => te ? a : b;
+  const account = state.session?.user?.id, shop = ctx.b.id;
+  const page = document.createElement('div');
+  app.innerHTML = `${hubHead(t('sh_import'), 'shortage')}<div id="matrixImportHost"></div>${navBar('stockhub')}`;
+  app.querySelector('#matrixImportHost').append(page);
+  page.innerHTML = `<div class="card"><label for="miText">${esc(L('మందు పేరు, పరిమాణం (ఒక్కో లైన్)','Medicine name, quantity (one per line)'))}</label>
+    <textarea id="miText" rows="5" maxlength="30000" placeholder="Product A 500 mg, 2"></textarea><label for="miFile">${esc(L('TXT / CSV ఫైల్','TXT / CSV file'))}</label><input type="file" id="miFile" accept=".txt,.csv,text/plain,text/csv">
+    <div class="err" id="miError" role="status"></div><div id="miReview"></div></div>
+    <section class="matrix-bottom-actions"><button type="button" class="btn secondary" id="miCheck">${esc(L('తప్పులు పరిశీలించండి','Review list'))}</button><button type="button" class="btn" id="miSave" disabled>${esc(L('నిర్ధారించి నమోదు చేయండి','Confirm and save'))}</button></section>`;
+  finish();
+  const $=id=>page.querySelector('#'+id), live=()=>page.isConnected&&state.view==='shortageimport'&&state.selected===shop&&state.session?.user?.id===account;
+  let rows=[], busy=false;
+  function invalidate(){rows=[];$('miReview').replaceChildren();$('miSave').disabled=true;$('miError').textContent='';}
+  $('miText').addEventListener('input',invalidate);
+  $('miFile').addEventListener('change',async()=>{
+    const file=$('miFile').files[0]; if(!file||busy)return;
+    invalidate();
+    if(file.size>100000||!/\.(txt|csv)$/i.test(file.name)){ $('miError').textContent=L('TXT లేదా CSV మాత్రమే (100 KB లోపు).','TXT or CSV only (under 100 KB).');return; }
+    try{const value=await file.text();if(!live()||busy)return;if(value.length>30000)throw Error('size');$('miText').value=value;invalidate();}
+    catch{if(live())$('miError').textContent=L('ఫైల్ చదవలేకపోయాం.','Cannot read file.');}
+  });
+  $('miCheck').addEventListener('click',()=>{
+    if(busy)return;invalidate();
+    try{rows=window.MatrixShortageImport.parse($('miText').value);}catch{ $('miError').textContent=L('గరిష్ఠంగా 50 లైన్లు.','Maximum 50 lines.');return;}
+    if(!rows.length){$('miError').textContent=L('లిస్టు ఇవ్వండి.','Enter a list.');return;}
+    for(const r of rows){const line=document.createElement('p');line.textContent=r.index+'. '+r.name+' · '+(r.qty??'?')+(r.valid?'':' — '+L('సరిచూడండి','Check'));$('miReview').append(line);}
+    const ok=rows.every(r=>r.valid);$('miSave').disabled=!ok;
+    if(!ok)$('miError').textContent=L('ప్రతి లైన్‌లో పేరు, పరిమాణం సరిచేయండి.','Correct the name and quantity on each line.');
+  });
+  $('miSave').addEventListener('click',async()=>{
+    if(busy||!live()||!rows.length||!rows.every(r=>r.valid))return;
+    if(!confirm(L('పేర్లు, బలాలు, పరిమాణాలు సరిచూశారా? షార్టేజ్‌లో నమోదు చేయాలా?','Have you checked names, strengths and quantities? Save to shortage?')))return;
+    busy=true;for(const id of ['miSave','miCheck','miText','miFile'])$(id).disabled=true;
+    let done=0;let uncertain=false;
+    for(const row of rows){
+      if(!live())break;
+      // The existing addShortage action performs the business permission checks.
+      try{const {error}=await shopFn('addShortage',{skuId:null,name:row.name,qty:row.qty,customerName:'',customerPhone:null},shop);
+        if(error){uncertain=true;break;}done++;
+      }catch{uncertain=true;break;}
+    }
+    if(!live())return;
+    if(done===rows.length&&!uncertain){state.flash={kind:'good',text:L('నమోదు పూర్తయింది: ','Saved: ')+done};state.view='shortage';state.short={tab:'open'};return render();}
+    $('miError').textContent=L('నిర్ధారించిన నమోదు: ','Confirmed saved: ')+done+' / '+rows.length+'. '+L('మళ్లీ నమోదు చేసే ముందు షార్టేజ్ బుక్ పరిశీలించండి.','Check shortage book before retrying; the last request may have saved.');
+    // Never blindly retry a possibly committed request.
+    $('miSave').disabled=true;
+  });
+}
 function renderShortageEntry() {
   const ctx = hubCtx(); if (!ctx) return;
   if (!MATRIX_STAGE || !canBill(ctx.b)) { state.view = 'shortage'; return render(); }
