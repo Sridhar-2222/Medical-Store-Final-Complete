@@ -395,15 +395,16 @@ async function renderShortage() {
   app.innerHTML = `${hubHead(t('h_shortage'), MATRIX_STAGE ? 'business' : 'stockhub')}
     ${MATRIX_STAGE ? '' : tabs}
     <div id="shList"><p class="muted">${esc(t('loading'))}</p></div>
-    ${MATRIX_STAGE ? matrixActions(tabs + (canBill(ctx.b) ? hrow('shortageentry', '+', 'sh_add') + hrow('shortageimport', '+', 'sh_import') : '')) : ''}
+    ${MATRIX_STAGE ? matrixActions(tabs + (canBill(ctx.b) ? hrow('shortageentry', '+', 'sh_add') + hrow('shortageimport', '+', 'sh_import') + '<div id="shStageActions"></div>' : '')) : ''}
     ${navBar('stockhub')}`;
   finish();
   app.querySelectorAll('[data-stab]').forEach((b) => b.addEventListener('click', () => { st.tab = b.dataset.stab; renderShortage(); }));
+  const target = document.getElementById('shList');
   const [items, dists] = await Promise.all([
     shopFn('shortageList'),
     shopFn('distributors'),
   ]);
-  const el = document.getElementById('shList'); if (!el) return;
+  const el = document.getElementById('shList'); if (!el || el !== target || state.selected !== ctx.b.id || state.view !== 'shortage') return;
   if (items.error) { el.innerHTML = `<div class="notice error">${esc(friendlyError(items.error))}</div>`; return; }
   const all = items.data || [];
   for (const k of ['open', 'ordered']) setText('shc_' + k, `(${all.filter((x) => x.status === k).length})`);
@@ -411,7 +412,7 @@ async function renderShortage() {
   const rows = all.filter((x) => x.status === st.tab);
   const D = dists.data || [];
   const last = st.tab === 'received' ? {} : await lastPurchases(ctx.b.id, rows.map((r) => r.sku_id));
-  if (!document.getElementById('shList')) return;
+  if (document.getElementById('shList') !== target || state.selected !== ctx.b.id || state.view !== 'shortage') return;
   el.innerHTML = rows.map((r) => `<div class="li"><div>${esc(r.name)}${r.source !== 'manual' ? `<span class="chip">${esc(t('ss_' + r.source))}</span>` : ''}<small>${esc([r.customer_name, r.customer_phone, D.find((d) => d.id === r.distributor_id)?.name].filter(Boolean).join(' · '))}</small>${last[r.sku_id] ? `<small class="muted" data-last>${esc(lastBuyText(last[r.sku_id]))}</small>` : ''}</div>
       <div class="row" style="flex:0 0 auto;align-items:center"><b>${r.qty}</b>${r.status !== 'received' && r.received_qty > 0 ? `<small data-part>${esc(t('sh_rcvd'))} ${r.received_qty} · ${BharoseFn.pendingOf(r)} ${esc(t('sh_pend'))}</small>` : ''}
       ${st.tab === 'ordered' ? `<span data-gotbox="${esc(r.id)}"><button type="button" class="linkbtn" data-got="${esc(r.id)}">${esc(t('sh_got'))}</button></span>` : ''}
@@ -419,12 +420,14 @@ async function renderShortage() {
         ? `<span data-askbox><small>${esc(t('sh_sentQ'))}</small> <button type="button" class="btn" data-sent="${esc(r.id)}">${esc(t('sh_sentYes'))}</button> <button type="button" class="linkbtn" data-notsent="${esc(r.id)}">${esc(t('sh_sentNo'))}</button></span>`
         : `<button type="button" class="btn" data-tell="${esc(r.id)}">${esc(t('sh_tell'))}</button>`) : ''}
       ${st.tab === 'open' ? `<button type="button" class="x" data-del="${esc(r.id)}" aria-label="delete">×</button>` : ''}</div></div>`).join('') || `<p class="muted">${esc(t('nothing'))}</p>`;
-  if (st.tab === 'open') {
-    el.insertAdjacentHTML('beforeend', `
-      <div class="card" id="shAdd" style="margin-top:12px"><div class="row"><button type="button" class="linkbtn" id="shAddBtn">${esc(t('sh_add'))}</button><button type="button" class="linkbtn" id="shLowBtn">${esc(t('sh_fromLow'))}</button></div></div>
+  if (st.tab === 'open' && (!MATRIX_STAGE || canBill(ctx.b))) {
+    const actionHost = MATRIX_STAGE ? document.getElementById('shStageActions') : el;
+    if (!actionHost) return;
+    actionHost.insertAdjacentHTML('beforeend', `
+      <div class="card" id="shAdd" style="margin-top:12px"><div class="row">${MATRIX_STAGE ? '' : `<button type="button" class="linkbtn" id="shAddBtn">${esc(t('sh_add'))}</button>`}<button type="button" class="linkbtn" id="shLowBtn">${esc(t('sh_fromLow'))}</button></div></div>
       ${rows.length ? `<select id="shDist"><option value="">${esc(t('chooseDist'))}</option>${D.map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')}</select>
-      <div class="err" id="shErr"></div><button class="btn" type="button" id="shSend">${esc(t('sh_send'))}</button>` : ''}`);
-    app.querySelector('#shAddBtn').addEventListener('click', () => { if (MATRIX_STAGE) { state.view = 'shortageentry'; return render(); } openShortageAdd(ctx); });
+      <div class="err" id="shErr"></div><button class="btn" type="button" id="shSend" ${MATRIX_STAGE ? 'disabled' : ''}>${esc(MATRIX_STAGE ? (lang === 'te' ? 'యాప్ ఆర్డర్ — ఇంకా సిద్ధం కాలేదు' : 'In-app order — not connected') : t('sh_send'))}</button>` : ''}`);
+    app.querySelector('#shAddBtn')?.addEventListener('click', () => { if (MATRIX_STAGE) { state.view = 'shortageentry'; return render(); } openShortageAdd(ctx); });
     app.querySelector('#shLowBtn').addEventListener('click', async () => {
       const { data, error } = await shopFn('addLowToShortage');
       if (error) { state.flash = { kind: 'error', text: friendlyError(error) }; return renderShortage(); }
@@ -535,15 +538,15 @@ function renderShortageImport() {
     <section class="matrix-bottom-actions"><button type="button" class="btn secondary" id="miCheck">${esc(L('తప్పులు పరిశీలించండి','Review list'))}</button><button type="button" class="btn" id="miSave" disabled>${esc(L('నిర్ధారించి నమోదు చేయండి','Confirm and save'))}</button></section>`;
   finish();
   const $=id=>page.querySelector('#'+id), live=()=>page.isConnected&&state.view==='shortageimport'&&state.selected===shop&&state.session?.user?.id===account;
-  let rows=[], busy=false;
-  function invalidate(){rows=[];$('miReview').replaceChildren();$('miSave').disabled=true;$('miError').textContent='';}
+  let rows=[], busy=false, fileGeneration=0;
+  function invalidate(){fileGeneration++;rows=[];$('miReview').replaceChildren();$('miSave').disabled=true;$('miError').textContent='';}
   $('miText').addEventListener('input',invalidate);
   $('miFile').addEventListener('change',async()=>{
     const file=$('miFile').files[0]; if(!file||busy)return;
-    invalidate();
+    invalidate(); const generation=fileGeneration;
     if(file.size>100000||!/\.(txt|csv)$/i.test(file.name)){ $('miError').textContent=L('TXT లేదా CSV మాత్రమే (100 KB లోపు).','TXT or CSV only (under 100 KB).');return; }
-    try{const value=await file.text();if(!live()||busy)return;if(value.length>30000)throw Error('size');$('miText').value=value;invalidate();}
-    catch{if(live())$('miError').textContent=L('ఫైల్ చదవలేకపోయాం.','Cannot read file.');}
+    try{const value=await file.text();if(!live()||busy||generation!==fileGeneration)return;if(value.length>30000)throw Error('size');$('miText').value=value;invalidate();}
+    catch{if(live()&&generation===fileGeneration)$('miError').textContent=L('ఫైల్ చదవలేకపోయాం.','Cannot read file.');}
   });
   $('miCheck').addEventListener('click',()=>{
     if(busy)return;invalidate();
