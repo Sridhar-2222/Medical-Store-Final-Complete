@@ -37,6 +37,6 @@ const help={
  corders:["మీ అభ్యర్థనల స్థితిని చూడండి.","Review the status of your requests."]
 };
 function describe(view,lang){return (Object.hasOwn(help,view)?help[view]:["ఈ పేజీలోని బటన్ల ద్వారా మీ పని చేయండి. వివరాలు పరిశీలించి నిర్ధారించండి.","Use the page buttons to complete your task. Check details before confirming."])[lang==="en"?1:0];}
-function reply(view,lang,question){const q=String(question||"").trim();if(!q||/what|how|describe|ఏమి|ఎలా|ఏంటి|వివర/i.test(q))return describe(view,lang);return lang==="en"?"Live AI is not connected in this staged version.":"ఈ పరీక్ష వెర్షన్‌లో పూర్తి AI ఇంకా అనుసంధానం కాలేదు.";}
+function reply(view,lang,question){const q=String(question||"").trim();if(!q||/\b(what|how|describe)\b|ఏమి|ఎలా|ఏంటి|వివర/i.test(q))return describe(view,lang);return lang==="en"?"Live AI is not connected in this staged version.":"ఈ పరీక్ష వెర్షన్‌లో పూర్తి AI ఇంకా అనుసంధానం కాలేదు.";}
 return {menu,describe,reply};
 });
