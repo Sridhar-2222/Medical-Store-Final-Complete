@@ -123,10 +123,21 @@ async function loadCircles() {
 // ---------------------------------------------------------------------------
 // Start (no shop, no circle) / find / join
 // ---------------------------------------------------------------------------
+function stagedPatientMenu(connected) {
+  if (!MATRIX_STAGE || !window.PharmaMatrix) return '';
+  const groups = window.PharmaMatrix.menu('patient', { connected });
+  return groups.map((g, i) => '<details class="matrix-group" data-group="patient"' + (i === 0 ? ' open' : '') +
+    '><summary><span class="matrix-circle" aria-hidden="true">' + (i === 0 ? '+' : 'Rx') + '</span>' +
+    esc(lang === 'te' ? g.te : g.en) + '</summary><div class="tiles">' +
+    g.items.map(item => '<button class="tile" type="button" data-cgo="' + esc(item.view) +
+      '"><b>' + esc(lang === 'te' ? item.te : item.en) + '</b></button>').join('') +
+    '</div></details>').join('');
+}
 function renderStart() {
+  if (MATRIX_STAGE) { state.view = 'start'; syncMatrixHelp(); }
   app.innerHTML = `${flashHtml()}<div class="tiles">
     <button class="tile primary" type="button" id="stShop"><span class="ti">🏪</span><b>${esc(t('iAmShop').replace('🏪 ', ''))}</b></button>
-    <button class="tile" type="button" data-cgo="cfind"><span class="ti">👤</span><b>${esc(t('iAmCustomer').replace('👤 ', ''))}</b></button></div>`;
+    <button class="tile" type="button" data-cgo="cfind"><span class="ti">👤</span><b>${esc(t('iAmCustomer').replace('👤 ', ''))}</b></button></div>${stagedPatientMenu(false)}`;
   wireC();
   app.querySelector('#stShop').addEventListener('click', () => { state.view = 'register'; render(); });
 }
@@ -188,6 +199,7 @@ async function renderJoin() {
 function renderCHome() {
   const s = cCtx(); if (!s) return cgo('cfind');
   state.circleShop = s.id;
+  if (MATRIX_STAGE) { state.view = 'chome'; syncMatrixHelp(); }
   const many = state.circles.length > 1;
   const tile = (go, icon, key, cls = '') => `<button class="tile ${cls}" type="button" data-cgo="${go}"><span class="ti">${icon}</span><b>${esc(t(key))}</b></button>`;
   app.innerHTML = `${flashHtml()}
@@ -196,10 +208,12 @@ function renderCHome() {
     ${!s.open ? `<div class="notice error">${esc(t('notOpen'))}</div>` : ''}
     ${(state.newCircles || []).some((c) => c.business_id === s.id) ? `<div class="card" id="chWelcome"><b>🤝 ${esc(s.trade_name)} · ${esc(t('welcomeIn'))}</b>
       <div class="row2"><button class="btn" type="button" id="chStay">${esc(t('stay'))}</button><button class="btn secondary" type="button" id="chNo">${esc(t('noThanks'))}</button></div></div>` : ''}
+    ${stagedPatientMenu(true)}
+    ${MATRIX_STAGE ? '<details class="matrix-group"><summary>' + esc(lang === 'te' ? 'మిగతా సేవలు' : 'All existing services') + '</summary>' : ''}
     <div class="tiles">
       ${tile('csend', '📄', 'c_send', 'primary')}${tile('csearch', '🔍', 'c_search')}${tile('corders', '📦', 'c_orders')}${tile('cer', '🏥', 'c_er')}
       ${tile('cfiles', '🗂️', 'c_files')}${tile('cvideos', '▶️', 'c_videos')}${tile('cmap', '📍', 'c_map')}${tile('cprofile', '👤', 'c_profile')}
-    </div>
+    </div>${MATRIX_STAGE ? '</details>' : ''}
     <button class="btn secondary" type="button" data-cgo="cfind">${esc(t('c_more'))}</button>${installSlot()}`;
   wireC();
   app.querySelectorAll('[data-shop]').forEach((b) => b.addEventListener('click', () => { state.circleShop = b.dataset.shop; renderCHome(); }));
@@ -379,7 +393,7 @@ async function renderCEr() {
 // My files (prescriptions, hospital files, personal, professional)
 async function renderCFiles() {
   const folder = state.cfolder || 'prescription';
-  app.innerHTML = `${chead(t('c_files'), 'chome')}
+  app.innerHTML = `${chead(t('c_files'), MATRIX_STAGE && !(state.circles || []).length ? 'start' : 'chome')}
     <div class="tabs">${FOLDERS.map((f) => `<button type="button" data-folder="${f}" class="${f === folder ? 'active' : ''}">${esc(t('f_' + f))}</button>`).join('')}</div>
     ${fileButtons('cf')}<input id="cfTitle" maxlength="120" placeholder="${esc(t('title'))}"><div class="err" id="cfErr"></div>
     <div id="cfList"><p class="muted">${esc(t('loading'))}</p></div>`;
