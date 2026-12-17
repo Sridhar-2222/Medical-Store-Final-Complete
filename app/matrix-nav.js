@@ -11,12 +11,12 @@ const groups={
  {id:"independent",te:"నా వ్యాపారం",en:"My business",items:[tile("stockhub","స్టాక్ నిర్వహణ","Inventory"),tile("sales","సేల్స్ బిల్స్","Sales"),tile("accounts","ఖర్చులు & లెక్కలు","Accounts"),tile("alerts","స్టాక్ అలర్ట్స్","Stock alerts")]},
  {id:"chemist",te:"కెమిస్ట్ నెట్‌వర్క్",en:"Chemist network",items:[tile("distshare","స్టాక్ లిస్ట్ షేర్","Share stock list")]}],
  patient:[
- {id:"independent",te:"నా ఆరోగ్యం",en:"My health",items:[tile("cfiles","నా ఫైల్స్","My files"),tile("cer","అత్యవసర సేవలు","Emergency"),tile("cmap","సమీప సేవలు","Nearby services")]},
- {id:"chemist",te:"నా ఫార్మసీ",en:"My pharmacy",items:[tile("cfind","ఫార్మసీ అనుసంధానం","Connect pharmacy"),tile("csend","ప్రిస్క్రిప్షన్ పంపండి","Send prescription"),tile("csearch","మందుల కోసం అడగండి","Ask for medicines"),tile("corders","నా అభ్యర్థనలు","My requests")]}]
+ {id:"independent",te:"నా ఆరోగ్యం",en:"My health",items:[tile("cfiles","నా ఫైల్స్","My files")]},
+ {id:"chemist",te:"నా ఫార్మసీ",en:"My pharmacy",items:[tile("cfind","ఫార్మసీ అనుసంధానం","Connect pharmacy"),tile("csend","ప్రిస్క్రిప్షన్ పంపండి","Send prescription"),tile("csearch","మందుల కోసం అడగండి","Ask for medicines"),tile("corders","నా అభ్యర్థనలు","My requests"),tile("cer","అత్యవసర సేవలు","Emergency"),tile("cmap","సమీప సేవలు","Nearby services")]}]
 };
-function menu(role,{owner=false,stockOnly=false,blocked=false}={}){
+function menu(role,{owner=false,stockOnly=false,blocked=false,connected=true}={}){
  if(blocked||!Object.hasOwn(groups,role))return [];
- return groups[role].map(g=>({...g,items:g.items.filter(i=>(i.view!=="schedule"||owner)&&(!stockOnly||i.view!=="sales")).map(i=>({...i}))}));
+ return groups[role].map(g=>({...g,items:g.items.filter(i=>(i.view!=="schedule"||owner)&&(!stockOnly||i.view!=="sales")&&(role!=="patient"||connected||["cfiles","cfind"].includes(i.view))).map(i=>({...i}))}));
 }
 const help={
  shortage:["షార్టేజ్ బుక్: అవసరాలు, ఆర్డర్లు, ఇంకా రాని మందులు పరిశీలించండి.","Shortage book: review requirements, orders and outstanding supplies."],
