@@ -732,13 +732,14 @@ async function renderBusiness() {
       ${tile('sorders', '🛵', 'కస్టమర్ ఆర్డర్లు', 'Customer orders')}
       ${owner ? tile('schedule', '⚕️', 'షెడ్యూల్ మందులు', 'Schedule drugs') : ''}
     </div>`;
-  const matrixRole = b.business_type === 'distributor' ? 'distributor' : b.business_type === 'chemist' ? 'chemist' : null;
+  syncMatrixHelp();
+  const matrixRole = b.business_type === 'distributor' ? 'distributor' : b.business_type === 'pharmacy' ? 'chemist' : null;
   const matrixGroups = MATRIX_STAGE && matrixRole && window.PharmaMatrix && !blocked
     ? window.PharmaMatrix.menu(matrixRole, { owner, stockOnly: stockMode, blocked: !!blocked }) : [];
   // Keep original destination handlers and business checks. Only reorganize the menu.
   const matrixTiles = matrixGroups.length ? matrixGroups.map((g, i) =>
     '<details class="matrix-group" data-group="' + esc(g.id) + '"' + (i === 0 ? ' open' : '') + '><summary><span class="matrix-circle" aria-hidden="true">' + (i === 0 ? 'Rx' : g.id === 'patient' ? '+' : '↔') + '</span>' + esc(L(g.te, g.en)) + '</summary><div class="tiles">' +
-    g.items.map(item => tile(item.view, '›', item.te, item.en)).join('') +
+    g.items.map(item => tile(item.view, '›', item.te, item.en).replace(/id="(alertCount|orderCount|shortCount)"/g, 'data-matrix-count="$1"')).join('') +
     '</div></details>').join('') + '<details class="matrix-group"><summary>' + esc(L('మిగతా ఫంక్షన్స్','All existing functions')) + '</summary>' + tiles + '</details>' : tiles;
   app.innerHTML = `
     ${flashHtml()}
@@ -755,13 +756,12 @@ async function renderBusiness() {
     state.view = el.dataset.go;
     render();
   }));
-  shopFn('waitingPatients', { countOnly: true }, b.id).then(({ data: count }) => { const el = document.getElementById('shortCount'); if (el && count) { el.textContent = '🔔' + count; state.short = { tab: 'received' }; } });
-  db.from('circle_orders').select('id', { count: 'exact', head: true }).eq('business_id', b.id).eq('status', 'new').then(({ count }) => { const el = document.getElementById('orderCount'); if (el && count) el.textContent = count; });
+  shopFn('waitingPatients', { countOnly: true }, b.id).then(({ data: count }) => { if (state.selected !== b.id || state.view !== 'business') return; if (count) { for (const el of app.querySelectorAll('#shortCount,[data-matrix-count="shortCount"]')) el.textContent = '🔔' + count; state.short = { tab: 'received' }; } });
+  db.from('circle_orders').select('id', { count: 'exact', head: true }).eq('business_id', b.id).eq('status', 'new').then(({ count }) => { if (state.selected === b.id && state.view === 'business' && count) for (const el of app.querySelectorAll('#orderCount,[data-matrix-count="orderCount"]')) el.textContent = count; });
   if (canBill(b)) {
     const { data, error } = await db.rpc('business_alerts', { p_business: b.id });
     for (const id of ['alertCount', 'bellCount']) {
-      const el = document.getElementById(id);
-      if (!error && el) el.textContent = (data || []).length ? String(data.length) : '';
+      if (state.selected === b.id && state.view === 'business' && !error) for (const el of app.querySelectorAll('#' + id + ',[data-matrix-count="' + id + '"]')) el.textContent = (data || []).length ? String(data.length) : '';
     }
   }
 }
@@ -906,6 +906,7 @@ async function renderHelpdesk() {
 // ---------------------------------------------------------------------------
 async function onSession(session) {
   state.session = session;
+  if (MATRIX_STAGE && window.PharmaPageHelp) { window.PharmaPageHelp.reset(); document.getElementById('matrixHelp').hidden = true; }
   if (!session) {
     state.memberships = [];
     state.isHelpdesk = false;
