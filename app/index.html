@@ -186,6 +186,12 @@
     pre.receipt { font-size:11px; padding:0; }
   }
   footer { text-align:center; color:var(--muted); font-size:12px; padding:20px 0 40px; }
+
+/* Matrix candidate is opt-in, not a change to the default deployed interface. */
+#matrixHelp{max-width:528px;margin:12px auto 0;padding:8px;border:1px solid #354f6b;border-radius:16px;background:#121e2b}
+#matrixHelp[hidden]{display:none!important}.matrix-compose{display:flex;align-items:center;gap:6px}.matrix-compose textarea{flex:1;min-width:0;width:auto;min-height:44px;padding:8px;resize:vertical;max-height:110px}.matrix-compose button{flex:0 0 44px;min-height:44px;display:grid;place-items:center;background:#24445f;border:1px solid #6b94b5;border-radius:12px;color:white}.matrix-compose svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.matrix-answer:empty{display:none}.matrix-answer{font-size:14px;margin:8px 0}#matrixHelp summary{cursor:pointer;font-size:13px;color:#bdd5e9;padding:6px 0}.matrix-help-terms{display:flex;gap:6px;flex-wrap:wrap}.matrix-help-terms button{padding:8px;min-height:40px;background:#223b52;color:white;border:1px solid #60809b;border-radius:8px}.matrix-group{margin:12px 0}.matrix-group summary{cursor:pointer;display:flex;align-items:center;gap:12px;min-height:74px;font-weight:700}.matrix-group summary::marker{color:#a7c8e8}.matrix-circle{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:#285e98;color:#fff}.matrix-group[data-group=patient] .matrix-circle{background:#167f78}.matrix-group[data-group=distributor] .matrix-circle{background:#654a96}.matrix-group .tiles{margin-top:12px}.matrix-group .tile{border-radius:20px}.matrix-page-note{font-size:13px;color:var(--muted)}@media(max-width:560px){#matrixHelp{margin:10px 12px 0}}
+
+.matrix-bottom-actions{display:grid;gap:8px;margin-top:20px;padding:12px 0 4px;border-top:1px solid var(--line)}.matrix-bottom-actions .btn,.matrix-bottom-actions .hrow{margin:0}.matrix-bottom-actions .tabs{margin:0}.matrix-bottom-actions .tabs button{min-height:44px;white-space:normal}.matrix-bottom-actions .hrow{min-height:50px}.matrix-bottom-actions button:focus-visible{outline:2px solid #91dcff;outline-offset:2px}
 </style>
 </head>
 <body>
@@ -196,6 +202,7 @@
     <button id="logoutBtn" type="button" class="hidden" data-t="logout"></button>
   </div>
 </header>
+<section id="matrixHelp" class="noprint" hidden aria-label="Page help"></section>
 <main id="app" aria-live="polite"></main>
 
 
@@ -216,6 +223,9 @@
 <script src="photos.js"></script>
 <script src="circle.js"></script>
 <script src="pbill.js"></script>
+<script src="matrix-nav.js"></script>
+<script src="matrix-page-help.js"></script>
+<script src="matrix-shortage-import.js"></script>
 <script>
 'use strict';
 
@@ -318,6 +328,17 @@ const db = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth
 const R = window.Registration;
 const state = { session: null, memberships: [], isHelpdesk: false, view: 'home', selected: null, authTab: 'otp', helpdeskTab: 'pending', flash: null, inbox: [], pendingFile: null, circles: [], circleShop: null, joinId: null, newCircles: [] };
 const app = document.getElementById('app');
+const MATRIX_STAGE = new URLSearchParams(location.search).get('matrix') === '1';
+function syncMatrixHelp() {
+  if (!MATRIX_STAGE || !window.PharmaPageHelp || !window.PharmaMatrix) return;
+  const host = document.getElementById('matrixHelp');
+  // Never pass records, photos, form values or auth tokens to the helper.
+  // Account/shop/circle identifiers are used in memory only to clear the UI on scope change.
+  window.PharmaPageHelp.mount(host, state.session?.user?.id ? {
+    account: state.session.user.id, business: state.selected, circle: state.circleShop,
+    view: state.view, lang
+  } : null);
+}
 
 function applyStaticText() {
   document.documentElement.lang = lang;
@@ -387,6 +408,7 @@ async function loadMemberships() {
 // ---------------------------------------------------------------------------
 function render() {
   applyStaticText();
+  syncMatrixHelp();
   if (!state.session) return renderAuth();
   if (state.view === 'helpdesk' && state.isHelpdesk) return renderHelpdesk();
   if (CIRCLE_VIEWS[state.view]) return CIRCLE_VIEWS[state.view]();
@@ -408,7 +430,7 @@ function render() {
   if (state.selected && state.view === 'staff') return renderStaff();
   if (state.selected && state.view === 'settings') return renderSettings();
   if (state.selected && state.inbox.length && !['photos', 'photo', 'ids', 'pbbatch', 'pbreview', 'newmed'].includes(state.view)) return renderInbox();
-  const hub = { sales: renderSalesHub, purchase: renderPurchaseHub, stockhub: renderStockHub, distmine: renderDistMine, distshare: renderDistShare, accounts: renderAccountsHub, more: renderMore, cashbook: renderCashBook, cdues: renderCustomerDues, ddues: renderDistributorDues, expenses: renderExpenses, shortage: renderShortage, patients: renderPatients, patient: renderPatient, schedule: renderSchedule, photos: renderPhotos, photo: renderPhoto, pbreview: renderPbReview, pbbatch: renderPbBatch, ...SHOP_CIRCLE_VIEWS }[state.view];
+  const hub = { sales: renderSalesHub, purchase: renderPurchaseHub, stockhub: renderStockHub, distmine: renderDistMine, distshare: renderDistShare, accounts: renderAccountsHub, more: renderMore, cashbook: renderCashBook, cdues: renderCustomerDues, ddues: renderDistributorDues, expenses: renderExpenses, shortage: renderShortage, drugcatalog: renderDrugCatalog, shortageentry: renderShortageEntry, shortageimport: renderShortageImport, patients: renderPatients, patient: renderPatient, schedule: renderSchedule, photos: renderPhotos, photo: renderPhoto, pbreview: renderPbReview, pbbatch: renderPbBatch, ...SHOP_CIRCLE_VIEWS }[state.view];
   if (state.selected && hub) return hub();
   if (state.view === 'business' && state.selected) return renderBusiness();
   return renderHome();
@@ -713,11 +735,20 @@ async function renderBusiness() {
       ${tile('sorders', '🛵', 'కస్టమర్ ఆర్డర్లు', 'Customer orders')}
       ${owner ? tile('schedule', '⚕️', 'షెడ్యూల్ మందులు', 'Schedule drugs') : ''}
     </div>`;
+  syncMatrixHelp();
+  const matrixRole = b.business_type === 'distributor' ? 'distributor' : b.business_type === 'pharmacy' ? 'chemist' : null;
+  const matrixGroups = MATRIX_STAGE && matrixRole && window.PharmaMatrix && !blocked
+    ? window.PharmaMatrix.menu(matrixRole, { owner, stockOnly: stockMode, blocked: !!blocked }) : [];
+  // Keep original destination handlers and business checks. Only reorganize the menu.
+  const matrixTiles = matrixGroups.length ? matrixGroups.map((g, i) =>
+    '<details class="matrix-group" data-group="' + esc(g.id) + '"' + (i === 0 ? ' open' : '') + '><summary><span class="matrix-circle" aria-hidden="true">' + (i === 0 ? 'Rx' : g.id === 'patient' ? '+' : '↔') + '</span>' + esc(L(g.te, g.en)) + '</summary><div class="tiles">' +
+    g.items.map(item => tile(item.view, '›', item.te, item.en).replace(/id="(alertCount|orderCount|shortCount)"/g, 'data-matrix-count="$1"')).join('') +
+    '</div></details>').join('') + '<details class="matrix-group"><summary>' + esc(L('మిగతా ఫంక్షన్స్','All existing functions')) + '</summary>' + tiles + '</details>' : tiles;
   app.innerHTML = `
     ${flashHtml()}
     <div class="shopline">${multi ? `<button type="button" class="pback" id="backBtn" aria-label="${esc(t('back'))}">←</button>` : ''}<b>${esc(b.trade_name)}</b><span class="badge b-${esc(b.status)}">${esc(b.status === 'trial' && canBill(b) ? `${t('s_trial')} · ${days}` : t('s_' + b.status))}</span>${blocked ? '' : `<button type="button" class="bell" data-go="alerts" aria-label="alerts">🔔<span class="cnt" id="bellCount"></span></button>`}</div>
     ${blocked}
-    ${tiles}
+    ${matrixTiles}
     ${blocked ? '' : installSlot()}
     ${blocked ? '' : navBar('business')}`;
   const back = app.querySelector('#backBtn');
@@ -728,13 +759,12 @@ async function renderBusiness() {
     state.view = el.dataset.go;
     render();
   }));
-  shopFn('waitingPatients', { countOnly: true }, b.id).then(({ data: count }) => { const el = document.getElementById('shortCount'); if (el && count) { el.textContent = '🔔' + count; state.short = { tab: 'received' }; } });
-  db.from('circle_orders').select('id', { count: 'exact', head: true }).eq('business_id', b.id).eq('status', 'new').then(({ count }) => { const el = document.getElementById('orderCount'); if (el && count) el.textContent = count; });
+  shopFn('waitingPatients', { countOnly: true }, b.id).then(({ data: count }) => { if (state.selected !== b.id || state.view !== 'business') return; if (count) { for (const el of app.querySelectorAll('#shortCount,[data-matrix-count="shortCount"]')) el.textContent = '🔔' + count; state.short = { tab: 'received' }; } });
+  db.from('circle_orders').select('id', { count: 'exact', head: true }).eq('business_id', b.id).eq('status', 'new').then(({ count }) => { if (state.selected === b.id && state.view === 'business' && count) for (const el of app.querySelectorAll('#orderCount,[data-matrix-count="orderCount"]')) el.textContent = count; });
   if (canBill(b)) {
     const { data, error } = await db.rpc('business_alerts', { p_business: b.id });
     for (const id of ['alertCount', 'bellCount']) {
-      const el = document.getElementById(id);
-      if (!error && el) el.textContent = (data || []).length ? String(data.length) : '';
+      if (state.selected === b.id && state.view === 'business' && !error) for (const el of app.querySelectorAll('#' + id + ',[data-matrix-count="' + id + '"]')) el.textContent = (data || []).length ? String(data.length) : '';
     }
   }
 }
@@ -879,6 +909,7 @@ async function renderHelpdesk() {
 // ---------------------------------------------------------------------------
 async function onSession(session) {
   state.session = session;
+  if (MATRIX_STAGE && window.PharmaPageHelp) { window.PharmaPageHelp.reset(); document.getElementById('matrixHelp').hidden = true; }
   if (!session) {
     state.memberships = [];
     state.isHelpdesk = false;

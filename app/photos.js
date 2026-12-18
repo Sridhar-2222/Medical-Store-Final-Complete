@@ -84,15 +84,17 @@ async function renderPhotos() {
   const ctx = hubCtx(); if (!ctx) return;
   const ps = state.photos || (state.photos = { kind: 'prescription' });
   const rx = ps.kind === 'prescription';
-  app.innerHTML = `${hubHead(t(rx ? 'h_rx' : 'h_pbill'), ps.back || (rx ? 'business' : 'purchase'))}
-    ${canBill(ctx.b) ? `<div class="row3"><label class="btn">${esc(t('camera'))}
+  const uploadActions = canBill(ctx.b) ? `<div class="row3"><label class="btn">${esc(t('camera'))}
       <input type="file" id="phCam" accept="image/*" capture="environment" hidden></label>
       <label class="btn secondary">${esc(t('gallery'))}
       <input type="file" id="phGal" accept="image/*" ${rx ? '' : 'multiple'} hidden></label>
       <label class="btn secondary">${esc(t('files'))}
-      <input type="file" id="phFile" accept="image/*,application/pdf" ${rx ? '' : 'multiple'} hidden></label></div>${installSlot()}` : ''}
+      <input type="file" id="phFile" accept="image/*,application/pdf" ${rx ? '' : 'multiple'} hidden></label></div>${installSlot()}` : '';
+  app.innerHTML = `${hubHead(t(rx ? 'h_rx' : 'h_pbill'), ps.back || (rx ? 'business' : 'purchase'))}
+    ${MATRIX_STAGE ? '' : uploadActions}
     <div id="phNew"></div>
     <div id="phList"><p class="muted">${esc(t('loading'))}</p></div>
+    ${MATRIX_STAGE ? matrixActions(uploadActions) : ''}
     ${navBar(rx ? 'business' : 'stockhub')}`;
   finish();
   const loading = Promise.all([

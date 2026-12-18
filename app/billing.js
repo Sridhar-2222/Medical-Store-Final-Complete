@@ -17,7 +17,7 @@ const BILL_TEXT = {
     patientAddress: 'పేషెంట్ చిరునామా', doctorName: 'డాక్టర్ పేరు', doctorAddress: 'డాక్టర్ / క్లినిక్ చిరునామా', saveBill: 'బిల్లు సేవ్ చేయి',
     saving: 'సేవ్ అవుతోంది…', creditNeedsCustomer: 'అప్పుకు కస్టమర్ పేరు లేదా ఫోన్ కావాలి.', savedBill: 'బిల్లు సేవ్ అయింది',
     queued: 'ఇంటర్నెట్ లేదు — బిల్లు ఫోన్‌లో భద్రంగా ఉంది, నెట్ వచ్చాక ఆటోమేటిక్‌గా సేవ్ అవుతుంది.', pendingSync: 'సింక్ కావాల్సిన బిల్లులు:',
-    print: 'ప్రింట్', printRawbt: 'థర్మల్ ప్రింటర్ (RawBT యాప్)', shareWa: 'WhatsApp లో పంపు', anotherBill: 'ఇంకో బిల్లు', duplicateCopy: 'డూప్లికేట్ కాపీ',
+    print: 'ప్రింట్', printRawbt: 'థర్మల్ ప్రింటర్ (RawBT యాప్)', shareWa: 'WhatsApp బిల్లు సమాచారం (మందుల వివరాలు లేకుండా)', anotherBill: 'ఇంకో బిల్లు', duplicateCopy: 'డూప్లికేట్ కాపీ',
     stockInTitle: 'స్టాక్ ఎంటర్ (కొనుగోలు)', batchNo: 'బ్యాచ్ నంబర్', expiry: 'Expiry (MM/YY)', mrpPack: 'MRP (ఒక ప్యాక్‌కు ₹)',
     ratePack: 'కొనుగోలు ధర (ఒక ప్యాక్‌కు ₹)', ratePackGst: 'కొనుగోలు ధర, GST లేకుండా (ఒక ప్యాక్‌కు ₹)', packs: 'ప్యాక్‌ల సంఖ్య', freePacks: 'ఉచిత ప్యాక్‌లు', gstRate: 'GST %',
     saveStock: 'స్టాక్ సేవ్ చేయి', stockSaved: 'స్టాక్ సేవ్ అయింది', badExpiry: 'Expiry సరిగ్గా ఇవ్వండి (ఉదా: 08/28).', expiredStock: 'ఇది ఇప్పటికే expiry అయింది.',
@@ -41,7 +41,7 @@ const BILL_TEXT = {
     patientAddress: 'Patient address', doctorName: 'Doctor name', doctorAddress: 'Doctor / clinic address', saveBill: 'Save bill',
     saving: 'Saving…', creditNeedsCustomer: 'Credit needs a customer name or phone.', savedBill: 'Bill saved',
     queued: 'No internet — the bill is safe on this phone and will save automatically when the internet is back.', pendingSync: 'Bills waiting to sync:',
-    print: 'Print', printRawbt: 'Thermal printer (RawBT app)', shareWa: 'Send on WhatsApp', anotherBill: 'Another bill', duplicateCopy: 'Duplicate copy',
+    print: 'Print', printRawbt: 'Thermal printer (RawBT app)', shareWa: 'WhatsApp bill notice (no medicine details)', anotherBill: 'Another bill', duplicateCopy: 'Duplicate copy',
     stockInTitle: 'Enter stock (purchase)', batchNo: 'Batch number', expiry: 'Expiry (MM/YY)', mrpPack: 'MRP (₹ per pack)',
     ratePack: 'Purchase rate (₹ per pack)', ratePackGst: 'Purchase rate before GST (₹ per pack)', packs: 'Number of packs', freePacks: 'Free packs', gstRate: 'GST %',
     saveStock: 'Save stock', stockSaved: 'Stock saved', badExpiry: 'Enter a valid expiry (e.g. 08/28).', expiredStock: 'This batch has already expired.',
@@ -185,7 +185,7 @@ function mountSearch(container, { withStock, businessId, onPick, onAddNew }) {
     const addNew = out.querySelector('#addNewMed');
     if (addNew) addNew.addEventListener('click', () => onAddNew(q));
   }
-  return { focus: () => input.focus(), clear: () => { input.value = ''; out.innerHTML = ''; if (guess) guess.innerHTML = ''; } };
+  return { focus: () => input.focus(), clear: () => { clearTimeout(timer); seq++; input.value = ''; out.innerHTML = ''; if (guess) guess.innerHTML = ''; } };
 }
 
 // ---------------------------------------------------------------------------
@@ -563,7 +563,9 @@ function renderReceiptView() {
   const E = Eng();
   const width = Number(localStorage.getItem('bh_print_width') || 32);
   const text = E.receipt.renderReceipt(r.bill, shopFor(ctx.b), { width, copy: r.copy });
-  const wa = r.phone ? `https://wa.me/91${encodeURIComponent(String(r.phone).replace(/\D/g, '').slice(-10))}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`;
+  // WhatsApp is utility-only; never include receipt contents or patient details.
+  const waText = lang === 'te' ? 'మీ బిల్లు కోసం దయచేసి మీ ఫార్మసీని సంప్రదించండి.' : 'Please contact your pharmacy for your bill.';
+  const wa = r.phone ? `https://wa.me/91${encodeURIComponent(String(r.phone).replace(/\D/g, '').slice(-10))}?text=${encodeURIComponent(waText)}` : `https://wa.me/?text=${encodeURIComponent(waText)}`;
   app.innerHTML = `
     ${backButton(r.copy === 'duplicate' ? 'history' : 'business')}
     ${r.copy === 'original' ? `<div class="notice ${r.queued ? 'warn' : 'good'} noprint">${esc(r.queued ? t('queued') : `${t('savedBill')} ✓ ${r.bill.invoiceNumber}`)}</div>` : ''}

@@ -13,7 +13,7 @@ const HUB_TEXT = {
     r_salesSummary: 'అమ్మకాల లెక్క', r_licence: 'GSTIN / లైసెన్స్',
     todayIn: 'ఈ రోజు వచ్చింది', todayOut: 'ఈ రోజు ఖర్చు', custOwe: 'కస్టమర్ల నుండి రావాలి', distOwe: 'డిస్ట్రిబ్యూటర్లకు ఇవ్వాలి',
     stockValue: 'స్టాక్ విలువ', batchCount: 'బ్యాచ్‌లు',
-    sh_open: 'ఆర్డర్ చేయాలి', sh_ordered: 'ఆర్డర్ పంపాను', sh_received: 'వచ్చింది', sh_add: '+ మందు చేర్చండి', sh_fromLow: '+ తక్కువ స్టాక్',
+    sh_open: 'ఆర్డర్ చేయాలి', sh_ordered: 'ఆర్డర్ పంపాను', sh_received: 'వచ్చింది', sh_add: '+ మందు చేర్చండి', sh_import: 'షార్టేజ్ లిస్టు / ఫైల్', sh_fromLow: '+ తక్కువ స్టాక్',
     sh_send: 'WhatsApp లో ఆర్డర్ పంపండి', sh_got: 'వచ్చింది ✓', sh_tell: '💬 పేషెంట్‌కు చెప్పండి', lastBuy: 'చివరిగా', sh_told: '✓ చెప్పాం', sh_rcvd: 'వచ్చినవి', sh_pend: 'ఇంకా రావాలి', sh_howMany: 'ఎన్ని వచ్చాయి?', sh_sentQ: 'మెసేజ్ పంపారా?', sh_sentYes: 'పంపాను', sh_sentNo: 'పంపలేదు', sh_asked: 'అడిగారు', sh_arrived: 'వచ్చింది', ss_low: 'తక్కువ', ss_customer: 'కస్టమర్', qtyShort: 'సంఖ్య',
     customer: 'కస్టమర్', distributor: 'డిస్ట్రిబ్యూటర్', chooseDist: 'డిస్ట్రిబ్యూటర్ ఎంచుకోండి', nothing: '—',
     openingCash: 'తెరిచిన క్యాష్', cashSales: 'క్యాష్ అమ్మకాలు', upiCard: 'UPI / కార్డ్', creditSales: 'అప్పు అమ్మకాలు', collected: 'బాకీ వసూలు',
@@ -34,7 +34,7 @@ const HUB_TEXT = {
     r_salesSummary: 'Sales summary', r_licence: 'GSTIN / licence',
     todayIn: 'In today', todayOut: 'Out today', custOwe: 'Customers owe', distOwe: 'Owed to distributors',
     stockValue: 'Stock value', batchCount: 'Batches',
-    sh_open: 'To order', sh_ordered: 'Ordered', sh_received: 'Received', sh_add: '+ Add medicine', sh_fromLow: '+ Low stock',
+    sh_open: 'To order', sh_ordered: 'Ordered', sh_received: 'Received', sh_add: '+ Add medicine', sh_import: 'Shortage list / file', sh_fromLow: '+ Low stock',
     sh_send: 'Send order on WhatsApp', sh_got: 'Received ✓', sh_tell: '💬 Tell patient', lastBuy: 'Last bought', sh_told: '✓ Told', sh_rcvd: 'Received', sh_pend: 'pending', sh_howMany: 'How many came?', sh_sentQ: 'Did you send it?', sh_sentYes: 'Sent', sh_sentNo: 'Not sent', sh_asked: 'asked', sh_arrived: 'arrived', ss_low: 'Low', ss_customer: 'Customer', qtyShort: 'Qty',
     customer: 'Customer', distributor: 'Distributor', chooseDist: 'Choose distributor', nothing: '—',
     openingCash: 'Opening cash', cashSales: 'Cash sales', upiCard: 'UPI / card', creditSales: 'Credit sales', collected: 'Dues collected',
@@ -60,6 +60,12 @@ function navBar(active) {
 function wireNav() {
   app.querySelectorAll('[data-nav]').forEach((el) => el.addEventListener('click', () => { state.view = el.dataset.nav; render(); }));
 }
+function matrixActions(body) {
+  return MATRIX_STAGE ? '<section class="matrix-bottom-actions" aria-label="' + esc(lang === 'te' ? 'చర్యలు' : 'Actions') + '">' + body + '</section>' : body;
+}
+function matrixHubHead(title, back = 'business') {
+  return hubHead(title, MATRIX_STAGE ? back : undefined);
+}
 function hubHead(title, back) {
   return `${flashHtml()}<div class="phead">${back ? `<button type="button" class="pback" data-back="${back}" aria-label="${esc(t('back'))}">←</button>` : ''}<h2>${esc(title)}</h2></div>`;
 }
@@ -75,7 +81,7 @@ function wireGo() {
     if (go === 'bill' && !state.bill) state.bill = newBillState();
     if (go === 'stockin') state.stockIn = null;
     if (go === 'newmed') state.newMed = { name: '', returnTo: 'stockhub' };
-    if (go === 'pbills') { state.photos = { kind: 'purchase_bill', back: state.view === 'ddues' ? 'ddues' : undefined }; state.view = 'photos'; return render(); }
+    if (go === 'pbills') { state.photos = { kind: 'purchase_bill', back: state.view === 'ddues' ? 'ddues' : MATRIX_STAGE && state.view === 'stockhub' ? 'stockhub' : undefined }; state.view = 'photos'; return render(); }
     state.view = go;
     render();
   }));
@@ -93,10 +99,9 @@ function finish(container) { wireBack(); wireNav(); wireGo(); return container; 
 // ---------------------------------------------------------------------------
 async function renderSalesHub() {
   const ctx = hubCtx(); if (!ctx) return;
-  app.innerHTML = `${hubHead(t('h_sales'))}
+  app.innerHTML = `${matrixHubHead(t('h_sales'))}
     ${boxes([['hsBills', 'todayBills'], ['hsSales', 'todaySales']])}
-    ${canBill(ctx.b) && ctx.b.app_mode !== 'stock' ? hrow('bill', '➕', 'r_newBill') : ''}
-    ${hrow('history', '📚', 'r_oldBills')}
+    ${matrixActions((canBill(ctx.b) && ctx.b.app_mode !== 'stock' ? hrow('bill', '➕', 'r_newBill') : '') + hrow('history', '📚', 'r_oldBills'))}
     ${navBar('sales')}`;
   finish();
   const { data } = await db.from('sales_bills').select('payable_paise').eq('business_id', ctx.b.id).eq('business_date', todayIST()).eq('status', 'final');
@@ -106,24 +111,17 @@ async function renderSalesHub() {
 
 function renderPurchaseHub() {
   const ctx = hubCtx(); if (!ctx) return;
-  app.innerHTML = `${hubHead(t('h_purchase'))}
-    ${canBill(ctx.b) ? hrow('pbills', '📖', 'r_aiBill') : hrow('pbills', '📸', 'r_pbill')}
-    ${canBill(ctx.b) ? hrow('stockin', '✍️', 'r_manualEntry') : ''}
-    ${hrow('ddues', '🏢', 'r_distributors')}
+  app.innerHTML = `${matrixHubHead(t('h_purchase'), 'stockhub')}
+    ${matrixActions((canBill(ctx.b) ? hrow('pbills', '📖', 'r_aiBill') : hrow('pbills', '📸', 'r_pbill')) + (canBill(ctx.b) ? hrow('stockin', '✍️', 'r_manualEntry') : '') + hrow('ddues', '🏢', 'r_distributors'))}
     ${navBar('stockhub')}`;
   finish();
 }
 
 async function renderStockHub() {
   const ctx = hubCtx(); if (!ctx) return;
-  app.innerHTML = `${hubHead(t('h_stock'))}
+  app.innerHTML = `${matrixHubHead(t('h_stock'))}
     ${boxes([['skValue', 'stockValue'], ['skBatches', 'batchCount']])}
-    ${hrow('stock', '💊', 'r_shopStock')}
-    ${canBill(ctx.b) ? hrow('newmed', '➕', 'r_newMed') : ''}
-    ${hrow('purchase', '🚚', 'h_purchase')}
-    ${ctx.b.business_type === 'distributor' ? hrow('distshare', '📤', 'h_distShare') : hrow('distmine', '🚚', 'h_distStock')}
-    ${hrow('shortage', '📝', 'h_shortage')}
-    ${hrow('alerts', '🔔', 'h_alerts')}
+    ${matrixActions((MATRIX_STAGE ? hrow('pbills', '📖', 'r_pbill') : '') + hrow('stock', '💊', 'r_shopStock') + (canBill(ctx.b) ? hrow('newmed', '➕', 'r_newMed') : '') + hrow('purchase', '🚚', 'h_purchase') + (ctx.b.business_type === 'distributor' ? hrow('distshare', '📤', 'h_distShare') : hrow('distmine', '🚚', 'h_distStock')) + hrow('shortage', '📝', 'h_shortage') + hrow('alerts', '🔔', 'h_alerts'))}
     ${navBar('stockhub')}`;
   finish();
   const { data } = await db.from('stock_batches').select('stock_units,cost_paise,sku:medicine_master(pack_size)').eq('business_id', ctx.b.id).gt('stock_units', 0);
@@ -134,13 +132,9 @@ async function renderStockHub() {
 
 async function renderAccountsHub() {
   const ctx = hubCtx(); if (!ctx) return;
-  app.innerHTML = `${hubHead(t('h_accounts'))}
+  app.innerHTML = `${matrixHubHead(t('h_accounts'))}
     ${boxes([['acIn', 'todayIn', 'in'], ['acOut', 'todayOut', 'out'], ['acCust', 'custOwe', 'warn'], ['acDist', 'distOwe', 'out']])}
-    ${hrow('cashbook', '💵', 'r_cashBook')}
-    ${hrow('cdues', '🧍', 'r_custDues')}
-    ${hrow('ddues', '🏢', 'r_distDues')}
-    ${hrow('expenses', '🧾', 'r_expenses')}
-    ${hrow('summary', '📊', 'r_salesSummary')}
+    ${matrixActions(hrow('cashbook', '💵', 'r_cashBook') + hrow('cdues', '🧍', 'r_custDues') + hrow('ddues', '🏢', 'r_distDues') + hrow('expenses', '🧾', 'r_expenses') + hrow('summary', '📊', 'r_salesSummary'))}
     ${navBar('accounts')}`;
   finish();
   const day = await loadDay(ctx.b.id, todayIST());
@@ -397,17 +391,20 @@ async function lowAndExcess(businessId) {
 async function renderShortage() {
   const ctx = hubCtx(); if (!ctx) return;
   const st = state.short || (state.short = { tab: 'open' });
-  app.innerHTML = `${hubHead(t('h_shortage'), 'stockhub')}
-    <div class="tabs">${['open', 'ordered', 'received'].map((k) => `<button type="button" data-stab="${k}" class="${st.tab === k ? 'active' : ''}">${esc(t('sh_' + k))} <span id="shc_${k}"></span></button>`).join('')}</div>
+  const tabs = `<div class="tabs">${['open', 'ordered', 'received'].map((k) => `<button type="button" data-stab="${k}" class="${st.tab === k ? 'active' : ''}">${esc(t('sh_' + k))} <span id="shc_${k}"></span></button>`).join('')}</div>`;
+  app.innerHTML = `${hubHead(t('h_shortage'), MATRIX_STAGE ? 'business' : 'stockhub')}
+    ${MATRIX_STAGE ? '' : tabs}
     <div id="shList"><p class="muted">${esc(t('loading'))}</p></div>
+    ${MATRIX_STAGE ? matrixActions(tabs + (canBill(ctx.b) ? hrow('shortageentry', '+', 'sh_add') + hrow('shortageimport', '+', 'sh_import') + '<div id="shStageActions"></div>' : '')) : ''}
     ${navBar('stockhub')}`;
   finish();
   app.querySelectorAll('[data-stab]').forEach((b) => b.addEventListener('click', () => { st.tab = b.dataset.stab; renderShortage(); }));
+  const target = document.getElementById('shList');
   const [items, dists] = await Promise.all([
     shopFn('shortageList'),
     shopFn('distributors'),
   ]);
-  const el = document.getElementById('shList'); if (!el) return;
+  const el = document.getElementById('shList'); if (!el || el !== target || state.selected !== ctx.b.id || state.view !== 'shortage') return;
   if (items.error) { el.innerHTML = `<div class="notice error">${esc(friendlyError(items.error))}</div>`; return; }
   const all = items.data || [];
   for (const k of ['open', 'ordered']) setText('shc_' + k, `(${all.filter((x) => x.status === k).length})`);
@@ -415,7 +412,7 @@ async function renderShortage() {
   const rows = all.filter((x) => x.status === st.tab);
   const D = dists.data || [];
   const last = st.tab === 'received' ? {} : await lastPurchases(ctx.b.id, rows.map((r) => r.sku_id));
-  if (!document.getElementById('shList')) return;
+  if (document.getElementById('shList') !== target || state.selected !== ctx.b.id || state.view !== 'shortage') return;
   el.innerHTML = rows.map((r) => `<div class="li"><div>${esc(r.name)}${r.source !== 'manual' ? `<span class="chip">${esc(t('ss_' + r.source))}</span>` : ''}<small>${esc([r.customer_name, r.customer_phone, D.find((d) => d.id === r.distributor_id)?.name].filter(Boolean).join(' · '))}</small>${last[r.sku_id] ? `<small class="muted" data-last>${esc(lastBuyText(last[r.sku_id]))}</small>` : ''}</div>
       <div class="row" style="flex:0 0 auto;align-items:center"><b>${r.qty}</b>${r.status !== 'received' && r.received_qty > 0 ? `<small data-part>${esc(t('sh_rcvd'))} ${r.received_qty} · ${BharoseFn.pendingOf(r)} ${esc(t('sh_pend'))}</small>` : ''}
       ${st.tab === 'ordered' ? `<span data-gotbox="${esc(r.id)}"><button type="button" class="linkbtn" data-got="${esc(r.id)}">${esc(t('sh_got'))}</button></span>` : ''}
@@ -423,12 +420,14 @@ async function renderShortage() {
         ? `<span data-askbox><small>${esc(t('sh_sentQ'))}</small> <button type="button" class="btn" data-sent="${esc(r.id)}">${esc(t('sh_sentYes'))}</button> <button type="button" class="linkbtn" data-notsent="${esc(r.id)}">${esc(t('sh_sentNo'))}</button></span>`
         : `<button type="button" class="btn" data-tell="${esc(r.id)}">${esc(t('sh_tell'))}</button>`) : ''}
       ${st.tab === 'open' ? `<button type="button" class="x" data-del="${esc(r.id)}" aria-label="delete">×</button>` : ''}</div></div>`).join('') || `<p class="muted">${esc(t('nothing'))}</p>`;
-  if (st.tab === 'open') {
-    el.insertAdjacentHTML('beforeend', `
-      <div class="card" id="shAdd" style="margin-top:12px"><div class="row"><button type="button" class="linkbtn" id="shAddBtn">${esc(t('sh_add'))}</button><button type="button" class="linkbtn" id="shLowBtn">${esc(t('sh_fromLow'))}</button></div></div>
+  if (st.tab === 'open' && (!MATRIX_STAGE || canBill(ctx.b))) {
+    const actionHost = MATRIX_STAGE ? document.getElementById('shStageActions') : el;
+    if (!actionHost) return;
+    actionHost.insertAdjacentHTML('beforeend', `
+      <div class="card" id="shAdd" style="margin-top:12px"><div class="row">${MATRIX_STAGE ? '' : `<button type="button" class="linkbtn" id="shAddBtn">${esc(t('sh_add'))}</button>`}<button type="button" class="linkbtn" id="shLowBtn">${esc(t('sh_fromLow'))}</button></div></div>
       ${rows.length ? `<select id="shDist"><option value="">${esc(t('chooseDist'))}</option>${D.map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')}</select>
-      <div class="err" id="shErr"></div><button class="btn" type="button" id="shSend">${esc(t('sh_send'))}</button>` : ''}`);
-    app.querySelector('#shAddBtn').addEventListener('click', () => openShortageAdd(ctx));
+      <div class="err" id="shErr"></div><button class="btn" type="button" id="shSend" ${MATRIX_STAGE ? 'disabled' : ''}>${esc(MATRIX_STAGE ? (lang === 'te' ? 'యాప్ ఆర్డర్ — ఇంకా సిద్ధం కాలేదు' : 'In-app order — not connected') : t('sh_send'))}</button>` : ''}`);
+    app.querySelector('#shAddBtn')?.addEventListener('click', () => { if (MATRIX_STAGE) { state.view = 'shortageentry'; return render(); } openShortageAdd(ctx); });
     app.querySelector('#shLowBtn').addEventListener('click', async () => {
       const { data, error } = await shopFn('addLowToShortage');
       if (error) { state.flash = { kind: 'error', text: friendlyError(error) }; return renderShortage(); }
@@ -440,6 +439,7 @@ async function renderShortage() {
       const distId = app.querySelector('#shDist').value;
       const dist = D.find((d) => d.id === distId);
       if (!dist) { app.querySelector('#shErr').textContent = t('chooseDist'); return; }
+      if (MATRIX_STAGE) { app.querySelector('#shErr').textContent = lang === 'te' ? 'యాప్ ద్వారా ఆర్డర్ పంపే అనుసంధానం ఇంకా సిద్ధం కాలేదు. మందుల లిస్టు WhatsAppకు పంపబడదు.' : 'In-app order delivery is not connected yet. No medicine list will be sent to WhatsApp.'; return; }
       const text = `${ctx.b.trade_name}\n` + rows.map((r, i) => `${i + 1}. ${r.name} × ${r.qty}`).join('\n');
       window.open(waLink(dist.phone, text), '_blank', 'noopener');
       const { error } = await shopFn('orderShortage', { ids: rows.map((r) => r.id), distributorId: dist.id });
@@ -467,6 +467,7 @@ async function renderShortage() {
   // Tell patient: opening WhatsApp is not sending, so ask before marking told.
   el.querySelectorAll('[data-tell]').forEach((b) => b.addEventListener('click', () => {
     const r = all.find((x) => x.id === b.dataset.tell); if (!r) return;
+    if (MATRIX_STAGE) { state.flash = {kind:'warn',text:lang === 'te' ? 'యాప్ నోటిఫికేషన్ అనుసంధానం ఇంకా సిద్ధం కాలేదు.' : 'In-app notification is not connected yet.'}; return renderShortage(); }
     window.open(waLink(r.customer_phone, arrivedText(ctx.b, r)), '_blank', 'noopener');
     st.asking = r.id;
     renderShortage();
@@ -523,6 +524,109 @@ function distributorByName(list, name) {
   return n ? (list || []).find((d) => d.name.trim().toLowerCase() === n) || null : null;
 }
 
+function renderShortageImport() {
+  const ctx = hubCtx(); if (!ctx) return;
+  if (!MATRIX_STAGE || !canBill(ctx.b) || !window.MatrixShortageImport) { state.view = 'shortage'; return render(); }
+  const te = lang === 'te', L = (a,b) => te ? a : b;
+  const account = state.session?.user?.id, shop = ctx.b.id;
+  const page = document.createElement('div');
+  app.innerHTML = `${hubHead(t('sh_import'), 'shortage')}<div id="matrixImportHost"></div>${navBar('stockhub')}`;
+  app.querySelector('#matrixImportHost').append(page);
+  page.innerHTML = `<div class="card"><label for="miText">${esc(L('మందు పేరు, పరిమాణం (ఒక్కో లైన్)','Medicine name, quantity (one per line)'))}</label>
+    <textarea id="miText" rows="5" maxlength="30000" placeholder="Product A 500 mg, 2"></textarea><label for="miFile">${esc(L('TXT / CSV ఫైల్','TXT / CSV file'))}</label><input type="file" id="miFile" accept=".txt,.csv,text/plain,text/csv">
+    <div class="err" id="miError" role="status"></div><div id="miReview"></div></div>
+    <div class="card"><label for="miVoiceName">${esc(L("మందు పేరు చెప్పండి / సరిచూడండి","Dictate / correct medicine name"))}</label><input id="miVoiceName" maxlength="120" autocomplete="off"><label for="miVoiceQty">${esc(L("పరిమాణం","Quantity"))}</label><input id="miVoiceQty" inputmode="numeric" maxlength="6" autocomplete="off"><div id="miVoiceStatus" class="muted" role="status"></div></div>
+    <section class="matrix-bottom-actions"><button type="button" class="btn secondary" id="miVoice">${esc(L("మందు పేరు మాట్లాడండి","Dictate medicine name"))}</button><button type="button" class="btn secondary" id="miAppend">${esc(L("లిస్టులో చేర్చండి","Add to review list"))}</button><button type="button" class="btn secondary" id="miCheck">${esc(L('తప్పులు పరిశీలించండి','Review list'))}</button><button type="button" class="btn" id="miSave" disabled>${esc(L('నిర్ధారించి నమోదు చేయండి','Confirm and save'))}</button></section>`;
+  finish();
+  const $=id=>page.querySelector('#'+id), live=()=>page.isConnected&&state.view==='shortageimport'&&state.selected===shop&&state.session?.user?.id===account;
+  let rows=[], busy=false, fileGeneration=0, recognition=null, voiceGeneration=0;
+  let observer=null;
+  const voiceLabel=L('మందు పేరు మాట్లాడండి','Dictate medicine name');
+  function stopVoice(){voiceGeneration++;const current=recognition;recognition=null;if(current){try{current.abort()}catch{}}$('miVoice').textContent=voiceLabel;}
+  function disposeVoice(){stopVoice();observer?.disconnect();window.removeEventListener('pagehide',disposeVoice);}
+  observer=new MutationObserver(()=>{if(!live())disposeVoice()});observer.observe(app,{childList:true});window.addEventListener('pagehide',disposeVoice);
+  $('miVoice').addEventListener('click',()=>{
+    if(busy||!live())return;
+    if(recognition){stopVoice();return;}
+    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SR){$('miVoiceStatus').textContent=L('మైక్ అందుబాటులో లేదు. పేరు టైప్ చేయండి.','Speech recognition is unavailable. Type the name.');return;}
+    if(!confirm(L('బ్రౌజర్ వాయిస్ సేవకు ఆడియో వెళ్లవచ్చు. పేషెంట్ వివరాలు చెప్పవద్దు. కొనసాగించాలా?','Audio may be processed by the browser speech service. Do not say patient details. Continue?')))return;
+    window.PharmaPageHelp?.reset();
+    const token=++voiceGeneration;
+    try{const r=new SR();recognition=r;r.lang=te?'te-IN':'en-IN';r.interimResults=false;r.maxAlternatives=1;r.continuous=false;
+      r.onresult=e=>{if(!live()||token!==voiceGeneration||busy)return;const spoken=e.results[0][0].transcript;$('miVoiceName').value=spoken.slice(0,120);$('miVoiceStatus').textContent=L('పేరు, బలం సరిచూసి పరిమాణం ఇవ్వండి.','Check the name and strength, then enter quantity.');};
+      r.onerror=()=>{if(live()&&token===voiceGeneration)$('miVoiceStatus').textContent=L('వాయిస్ అందలేదు. పేరు టైప్ చేయండి.','Voice input failed. Type the name.');};
+      r.onend=()=>{if(token===voiceGeneration){recognition=null;$('miVoice').textContent=voiceLabel;}};
+      r.start();$('miVoice').textContent=L('ఆపండి','Stop');
+    }catch{stopVoice();$('miVoiceStatus').textContent=L('మైక్ ప్రారంభం కాలేదు.','Microphone did not start.');}
+  });
+  $('miAppend').addEventListener('click',()=>{
+    if(busy||!live())return;stopVoice();
+    try{$('miText').value=window.MatrixShortageImport.appendReviewedLine($('miText').value,$('miVoiceName').value,$('miVoiceQty').value);invalidate();$('miVoiceName').value='';$('miVoiceQty').value='';$('miVoiceStatus').textContent=L('పరిశీలించాల్సిన లిస్టులో చేర్చాం.','Added to the review list.');}
+    catch{$('miVoiceStatus').textContent=L('మందు పేరు, సరైన పరిమాణం ఇవ్వండి (గరిష్ఠం 50 లైన్లు).','Enter a valid name and quantity (maximum 50 lines).');}
+  });
+  function invalidate(){fileGeneration++;rows=[];$('miReview').replaceChildren();$('miSave').disabled=true;$('miError').textContent='';}
+  $('miText').addEventListener('input',invalidate);
+  $('miFile').addEventListener('change',async()=>{
+    const file=$('miFile').files[0]; if(!file||busy)return;
+    invalidate(); const generation=fileGeneration;
+    if(file.size>100000||!/\.(txt|csv)$/i.test(file.name)){ $('miError').textContent=L('TXT లేదా CSV మాత్రమే (100 KB లోపు).','TXT or CSV only (under 100 KB).');return; }
+    try{const value=await file.text();if(!live()||busy||generation!==fileGeneration)return;if(value.length>30000)throw Error('size');$('miText').value=value;invalidate();}
+    catch{if(live()&&generation===fileGeneration)$('miError').textContent=L('ఫైల్ చదవలేకపోయాం.','Cannot read file.');}
+  });
+  $('miCheck').addEventListener('click',()=>{
+    if(busy)return;stopVoice();invalidate();
+    try{rows=window.MatrixShortageImport.parse($('miText').value);}catch{ $('miError').textContent=L('గరిష్ఠంగా 50 లైన్లు.','Maximum 50 lines.');return;}
+    if(!rows.length){$('miError').textContent=L('లిస్టు ఇవ్వండి.','Enter a list.');return;}
+    for(const r of rows){const line=document.createElement('p');line.textContent=r.index+'. '+r.name+' · '+(r.qty??'?')+(r.valid?'':' — '+L('సరిచూడండి','Check'));$('miReview').append(line);}
+    const ok=rows.every(r=>r.valid);$('miSave').disabled=!ok;
+    if(!ok)$('miError').textContent=L('ప్రతి లైన్‌లో పేరు, పరిమాణం సరిచేయండి.','Correct the name and quantity on each line.');
+  });
+  $('miSave').addEventListener('click',async()=>{
+    if(busy||!live()||!rows.length||!rows.every(r=>r.valid))return;
+    if(!confirm(L('పేర్లు, బలాలు, పరిమాణాలు సరిచూశారా? షార్టేజ్‌లో నమోదు చేయాలా?','Have you checked names, strengths and quantities? Save to shortage?')))return;
+    busy=true;stopVoice();for(const id of ['miSave','miCheck','miText','miFile','miVoice','miAppend','miVoiceName','miVoiceQty'])$(id).disabled=true;
+    let done=0;let uncertain=false;
+    for(const row of rows){
+      if(!live())break;
+      // The existing addShortage action performs the business permission checks.
+      try{const {error}=await shopFn('addShortage',{skuId:null,name:row.name,qty:row.qty,customerName:'',customerPhone:null},shop);
+        if(error){uncertain=true;break;}done++;
+      }catch{uncertain=true;break;}
+    }
+    if(!live())return;
+    if(done===rows.length&&!uncertain){state.flash={kind:'good',text:L('నమోదు పూర్తయింది: ','Saved: ')+done};state.view='shortage';state.short={tab:'open'};return render();}
+    $('miError').textContent=L('నిర్ధారించిన నమోదు: ','Confirmed saved: ')+done+' / '+rows.length+'. '+L('మళ్లీ నమోదు చేసే ముందు షార్టేజ్ బుక్ పరిశీలించండి.','Check shortage book before retrying; the last request may have saved.');
+    // Never blindly retry a possibly committed request.
+    $('miSave').disabled=true;
+  });
+}
+// Read-only existing medicine catalog; not the externally researched Drug Bank.
+function renderDrugCatalog() {
+  const ctx=hubCtx();if(!ctx)return;
+  if(!MATRIX_STAGE||ctx.b.business_type!=='pharmacy'||!canBill(ctx.b)){state.view='business';return render();}
+  const te=lang==='te',L=(a,b)=>te?a:b;
+  const page=document.createElement('div'),shop=ctx.b.id,account=state.session?.user?.id;
+  app.innerHTML=`${hubHead(L('మందుల కేటలాగ్','Medicine catalog'),'business')}<div id="catalogHost"></div>${navBar('stockhub')}`;
+  app.querySelector('#catalogHost').append(page);
+  page.innerHTML=`<p class="muted">${esc(L('ప్రస్తుత కేటలాగ్ ధరలు మాత్రమే. తాజా MRP పరిశోధన లేదా ప్రత్యామ్నాయ నిర్ధారణ కాదు.','Existing catalog prices only. Not current MRP research or verified substitution.'))}</p><div class="card" id="catalogSearch"></div><div id="catalogDetail" role="status"></div><section class="matrix-bottom-actions"><button class="btn secondary" type="button" id="catalogClear">${esc(L('మరో మందు వెతకండి','Search another medicine'))}</button></section>`;
+  finish();
+  const live=()=>page.isConnected&&state.selected===shop&&state.session?.user?.id===account&&state.view==='drugcatalog';
+  const detail=page.querySelector('#catalogDetail');
+  const search=mountSearch(page.querySelector('#catalogSearch'),{withStock:false,businessId:shop,onPick:sku=>{
+    if(!live()||!sku)return;
+    const fields=[[L('మందు','Medicine'),sku.brand_name],[L('కూర్పు','Composition'),sku.salt_composition],[L('రూపం','Dosage form'),sku.dosage_form],[L('ప్యాక్','Pack'),sku.pack_label],[L('షెడ్యూల్','Schedule'),sku.schedule],[L('కేటలాగ్ MRP','Catalog MRP'),sku.mrp!=null&&Number.isFinite(Number(sku.mrp))&&Number(sku.mrp)>=0?rupees(Math.round(Number(sku.mrp)*100)):null]];
+    detail.innerHTML='<div class="card">'+fields.map(([label,value])=>'<p><b>'+esc(label)+'</b> · '+esc(value==null||value===''?L('తెలియదు','Unknown'):String(value))+'</p>').join('')+'<p class="muted">'+esc(L('ప్యాక్ లేబుల్ మరియు ప్రిస్క్రిప్షన్‌తో నిర్ధారించండి.','Verify against the pack label and prescription.'))+'</p></div>';
+  }});
+  page.querySelector('#catalogClear').addEventListener('click',()=>{if(!live())return;detail.replaceChildren();search.clear();search.focus();});
+}
+function renderShortageEntry() {
+  const ctx = hubCtx(); if (!ctx) return;
+  if (!MATRIX_STAGE || !canBill(ctx.b)) { state.view = 'shortage'; return render(); }
+  app.innerHTML = `${hubHead(t('sh_add'), 'shortage')}<div class="card" id="shAdd"></div>${navBar('stockhub')}`;
+  finish();
+  openShortageAdd(ctx);
+}
 function openShortageAdd(ctx) {
   const box = app.querySelector('#shAdd');
   box.innerHTML = '<div id="shSearch"></div><div id="shForm"></div>';
@@ -539,6 +643,7 @@ function openShortageAdd(ctx) {
       if (raw) { const p = R.validateIndianMobile(raw); if (!p.ok) { box.querySelector('#shAddErr').textContent = vmsg(p.message); return; } }
       const { error } = await shopFn('addShortage', { skuId: sku ? sku.id : null, name, qty, customerName: box.querySelector('#shCust').value.trim(), customerPhone: raw ? R.validateIndianMobile(raw).phone : null });
       if (error) { box.querySelector('#shAddErr').textContent = friendlyError(error); return; }
+      if (MATRIX_STAGE && state.view === 'shortageentry') { state.view = 'shortage'; state.short = {tab:'open'}; return render(); }
       renderShortage();
     });
   };
@@ -603,7 +708,7 @@ async function renderPatient() {
       <label for="pMeds">${esc(t('regularMeds'))}</label><input id="pMeds" maxlength="300" value="${esc(p.regular_medicines || '')}">
       <label for="pRefill">${esc(t('refillOn'))}</label><input id="pRefill" type="date" value="${esc(p.refill_on || '')}">
       <div class="err" id="pErr"></div><button class="btn" type="button" id="pSave">${esc(t('save'))}</button>
-      ${id && p.phone ? `<a class="btn secondary" style="text-align:center;text-decoration:none" target="_blank" rel="noopener" href="${esc(waLink(p.phone, `${ctx.b.trade_name}: ${t('refill')} ${p.regular_medicines || ''}`.trim()))}">${esc(t('remind'))}</a>` : ''}
+      ${id && p.phone ? `<a class="btn secondary" style="text-align:center;text-decoration:none" target="_blank" rel="noopener" href="${esc(waLink(p.phone, `${lang === 'te' ? 'మీకు ఒక రిమైండర్ ఉంది. దయచేసి మీ ఫార్మసీని సంప్రదించండి.' : 'You have a reminder. Please contact your pharmacy.'}`.trim()))}">${esc(t('remind'))}</a>` : ''}
     </div>
     ${billsHtml}
     ${id ? '<div id="ptPhotos"></div>' : ''}
