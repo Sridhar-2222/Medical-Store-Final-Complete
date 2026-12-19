@@ -25,3 +25,12 @@ test('owner access only, even in direct route',()=>{
  assert.equal(has('chemist',{owner:true}),true);assert.equal(has('chemist',{}),false);assert.equal(has('chemist',{owner:true,blocked:true}),false);assert.equal(has('patient',{owner:true}),false);assert.equal(has('distributor',{owner:true}),false);
  assert.match(fs.readFileSync(path.join(__dirname,'../app/index.html'),'utf8'),/researchbank: renderResearchBank/);
 });
+
+test('purpose and generic CSV adapters preserve research-only status',()=>{
+ const purpose=api.parse('ingredient_or_combination,therapeutic_area,record_type,route_scope,review_status\nSample,Area,ingredient,oral,pending','purpose.csv')[0];
+ const generic=api.parse('Formulation_ID,Salt,Strength,Form,Known_Brands\nFRM-1,Sample,1 mg,Tablet,Brand','generic.csv')[0];
+ assert.match(purpose.id,/^PURPOSE-/);assert.equal(generic.id,'FRM-1');assert.equal(generic.live_retrieval_allowed,false);
+ assert.equal(api.merge([purpose],[purpose]).duplicates,1);
+ assert.equal(api.merge([purpose],[{...purpose,title:'Changed'}]).conflicts,1);
+ assert.equal(api.merge([purpose],[generic]).rows.length,2);
+});
