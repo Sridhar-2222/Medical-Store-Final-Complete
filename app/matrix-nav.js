@@ -4,7 +4,7 @@
 const tile=(view,te,en)=>({view,te,en});
 const groups={
  chemist:[
- {id:"independent",te:"నా ఫార్మసీ",en:"My pharmacy",items:[tile("shortage","షార్టేజ్ బుక్","Shortage book"),tile("stockhub","స్టాక్ నిర్వహణ","Inventory"),tile("sales","సేల్స్ బిల్స్","Sales bills"),tile("accounts","ఖర్చులు & లెక్కలు","Accounts"),tile("alerts","స్టాక్ అలర్ట్స్","Stock alerts"),tile("drugcatalog","మందుల కేటలాగ్","Medicine catalog"),tile("schedule","ప్రత్యేక మందులు","Scheduled medicines")]},
+ {id:"independent",te:"నా ఫార్మసీ",en:"My pharmacy",items:[tile("shortage","షార్టేజ్ బుక్","Shortage book"),tile("stockhub","స్టాక్ నిర్వహణ","Inventory"),tile("sales","సేల్స్ బిల్స్","Sales bills"),tile("accounts","ఖర్చులు & లెక్కలు","Accounts"),tile("alerts","స్టాక్ అలర్ట్స్","Stock alerts"),tile("drugcatalog","మందుల కేటలాగ్","Medicine catalog"),tile("researchbank","మందుల పరిశోధన","Medicine research bank"),tile("schedule","ప్రత్యేక మందులు","Scheduled medicines")]},
  {id:"patient",te:"పేషెంట్ సేవలు",en:"Patient services",items:[tile("patients","పేషెంట్ వివరాలు","Patients"),tile("photos","ప్రిస్క్రిప్షన్ ఫోటోలు","Prescription photos"),tile("sorders","కస్టమర్ అభ్యర్థనలు","Customer requests")]},
  {id:"distributor",te:"డిస్ట్రిబ్యూటర్ అనుసంధానం",en:"Distributor connect",items:[tile("distmine","మందుల అందుబాటు","Availability"),tile("shortage","ఆర్డర్లు & రాని సరుకు","Shortage and orders"),tile("purchase","కొనుగోలు బిల్లులు","Purchase bills"),tile("ddues","బకాయిలు","Distributor dues")]}],
  distributor:[
@@ -16,9 +16,10 @@ const groups={
 };
 function menu(role,{owner=false,stockOnly=false,blocked=false,connected=true}={}){
  if(blocked||!Object.hasOwn(groups,role))return [];
- return groups[role].map(g=>({...g,items:g.items.filter(i=>(i.view!=="schedule"||owner)&&(!stockOnly||i.view!=="sales")&&(role!=="patient"||connected||["cfiles","cfind"].includes(i.view))).map(i=>({...i}))}));
+ return groups[role].map(g=>({...g,items:g.items.filter(i=>(!["schedule","researchbank"].includes(i.view)||owner)&&(!stockOnly||i.view!=="sales")&&(role!=="patient"||connected||["cfiles","cfind"].includes(i.view))).map(i=>({...i}))}));
 }
 const help={
+ researchbank:["Master JSON/CSV లోని రికార్డుల జాబితాను పరిశీలించండి. రోగులకు విడుదల కాదు.","Load a Master JSON/CSV and review its record inventory. Not for patient use."],
  drugcatalog:["ప్రస్తుత మందుల కేటలాగ్‌లో పేరు, కూర్పు, ప్యాక్, ధర చూడండి. ఇది తాజా MRP పరిశోధన కాదు.","Search the existing medicine catalog for composition, pack and price. This is not current MRP research."],
  shortage:["షార్టేజ్ బుక్: అవసరాలు, ఆర్డర్లు, ఇంకా రాని మందులు పరిశీలించండి.","Shortage book: review requirements, orders and outstanding supplies."],
  stockhub:["స్టాక్ నిర్వహణ: కొనుగోలు బిల్లులు, స్టాక్, ఎక్స్‌పైరీ అలర్ట్స్.","Inventory: purchase bills, stock and expiry alerts."],
@@ -41,3 +42,4 @@ function describe(view,lang){return (Object.hasOwn(help,view)?help[view]:["ఈ �
 function reply(view,lang,question){const q=String(question||"").trim();if(!q||/\b(what|how|describe)\b|ఏమి|ఎలా|ఏంటి|వివర/i.test(q))return describe(view,lang);return lang==="en"?"Live AI is not connected in this staged version.":"ఈ పరీక్ష వెర్షన్‌లో పూర్తి AI ఇంకా అనుసంధానం కాలేదు.";}
 return {menu,describe,reply};
 });
+
