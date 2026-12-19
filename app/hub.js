@@ -13,6 +13,7 @@ const HUB_TEXT = {
     r_salesSummary: 'అమ్మకాల లెక్క', r_licence: 'GSTIN / లైసెన్స్',
     todayIn: 'ఈ రోజు వచ్చింది', todayOut: 'ఈ రోజు ఖర్చు', custOwe: 'కస్టమర్ల నుండి రావాలి', distOwe: 'డిస్ట్రిబ్యూటర్లకు ఇవ్వాలి',
     stockValue: 'స్టాక్ విలువ', batchCount: 'బ్యాచ్‌లు',
+    aiStockTitle: 'AI స్టాక్ సెర్చ్', aiStockHint: 'మందు పేరు టైప్ చేయండి లేదా ఫోటోతో వెతకండి', aiStockSelected: 'ఎంచుకున్న మందు', aiStockEntry: 'స్టాక్ ఎంట్రీ', aiStockView: 'ప్రస్తుత స్టాక్ చూడండి',
     sh_open: 'ఆర్డర్ చేయాలి', sh_ordered: 'ఆర్డర్ పంపాను', sh_received: 'వచ్చింది', sh_add: '+ మందు చేర్చండి', sh_fromLow: '+ తక్కువ స్టాక్',
     sh_send: 'WhatsApp లో ఆర్డర్ పంపండి', sh_got: 'వచ్చింది ✓', sh_tell: '💬 పేషెంట్‌కు చెప్పండి', lastBuy: 'చివరిగా', sh_told: '✓ చెప్పాం', sh_rcvd: 'వచ్చినవి', sh_pend: 'ఇంకా రావాలి', sh_howMany: 'ఎన్ని వచ్చాయి?', sh_sentQ: 'మెసేజ్ పంపారా?', sh_sentYes: 'పంపాను', sh_sentNo: 'పంపలేదు', sh_asked: 'అడిగారు', sh_arrived: 'వచ్చింది', ss_low: 'తక్కువ', ss_customer: 'కస్టమర్', qtyShort: 'సంఖ్య',
     customer: 'కస్టమర్', distributor: 'డిస్ట్రిబ్యూటర్', chooseDist: 'డిస్ట్రిబ్యూటర్ ఎంచుకోండి', nothing: '—',
@@ -34,6 +35,7 @@ const HUB_TEXT = {
     r_salesSummary: 'Sales summary', r_licence: 'GSTIN / licence',
     todayIn: 'In today', todayOut: 'Out today', custOwe: 'Customers owe', distOwe: 'Owed to distributors',
     stockValue: 'Stock value', batchCount: 'Batches',
+    aiStockTitle: 'AI stock search', aiStockHint: 'Type a medicine name or search by photo', aiStockSelected: 'Selected medicine', aiStockEntry: 'Enter stock', aiStockView: 'View current stock',
     sh_open: 'To order', sh_ordered: 'Ordered', sh_received: 'Received', sh_add: '+ Add medicine', sh_fromLow: '+ Low stock',
     sh_send: 'Send order on WhatsApp', sh_got: 'Received ✓', sh_tell: '💬 Tell patient', lastBuy: 'Last bought', sh_told: '✓ Told', sh_rcvd: 'Received', sh_pend: 'pending', sh_howMany: 'How many came?', sh_sentQ: 'Did you send it?', sh_sentYes: 'Sent', sh_sentNo: 'Not sent', sh_asked: 'asked', sh_arrived: 'arrived', ss_low: 'Low', ss_customer: 'Customer', qtyShort: 'Qty',
     customer: 'Customer', distributor: 'Distributor', chooseDist: 'Choose distributor', nothing: '—',
@@ -117,6 +119,12 @@ function renderPurchaseHub() {
 async function renderStockHub() {
   const ctx = hubCtx(); if (!ctx) return;
   app.innerHTML = `${hubHead(t('h_stock'))}
+    <div class="card ai-search-card">
+      <h3>✨ ${esc(t('aiStockTitle'))}</h3>
+      <p class="muted">${esc(t('aiStockHint'))}</p>
+      <div id="stockAiSearch"></div>
+      <div id="stockAiResult"></div>
+    </div>
     ${boxes([['skValue', 'stockValue'], ['skBatches', 'batchCount']])}
     ${hrow('stock', '💊', 'r_shopStock')}
     ${canBill(ctx.b) ? hrow('newmed', '➕', 'r_newMed') : ''}
@@ -126,6 +134,28 @@ async function renderStockHub() {
     ${hrow('alerts', '🔔', 'h_alerts')}
     ${navBar('stockhub')}`;
   finish();
+  const result = app.querySelector('#stockAiResult');
+  const showProduct = (sku) => {
+    const units = Number(sku.stock_units || 0);
+    result.innerHTML = `<div class="card slim ai-result">
+      <div class="line-top"><b>${esc(sku.brand_name)}</b><span class="badge b-approved">${esc(t('aiStockSelected'))}</span></div>
+      <div class="muted">${esc(sku.pack_label || '')} · MRP ${esc(rupees(Math.round(Number(sku.mrp || 0) * 100)))}</div>
+      <div class="tot"><span>${esc(t('inStock'))}</span><b>${units ? esc(packsLabel(units, sku.pack_size)) : `<span class="warn-text">${esc(t('noStock'))}</span>`}</b></div>
+      <div class="row2">
+        ${canBill(ctx.b) ? `<button class="btn" type="button" id="aiStockEntry">${esc(t('aiStockEntry'))}</button>` : ''}
+        <button class="btn secondary" type="button" id="aiStockView">${esc(t('aiStockView'))}</button>
+      </div>
+    </div>`;
+    const enter = result.querySelector('#aiStockEntry');
+    if (enter) enter.addEventListener('click', () => { state.stockIn = { sku }; state.view = 'stockin'; render(); });
+    result.querySelector('#aiStockView').addEventListener('click', () => { state.view = 'stock'; render(); });
+  };
+  mountSearch(app.querySelector('#stockAiSearch'), {
+    withStock: true,
+    businessId: ctx.b.id,
+    onPick: showProduct,
+    onAddNew: (q) => { state.newMed = { name: q, returnTo: 'stockhub' }; state.view = 'newmed'; render(); },
+  });
   const { data } = await db.from('stock_batches').select('stock_units,cost_paise,sku:medicine_master(pack_size)').eq('business_id', ctx.b.id).gt('stock_units', 0);
   const rows = data || [];
   setText('skBatches', String(rows.length));
