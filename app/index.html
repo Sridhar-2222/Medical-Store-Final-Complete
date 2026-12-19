@@ -7,7 +7,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>భరోసే ఫార్మా · Bharose Pharma</title>
+<title>Mega Pharmacy · మెగా ఫార్మసీ</title>
 <style>
   /* Dark theme. Text colours meet WCAG AA contrast (4.5:1 body text) on the dark surfaces. */
   :root {
@@ -19,6 +19,10 @@
   * { box-sizing:border-box; }
   body { margin:0; font-family: "Noto Sans Telugu", "Noto Sans", system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--text); font-size:16px; line-height:1.45; }
   header { background:#000; border-bottom:1px solid var(--line); color:#fff; padding:14px 16px; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:5; }
+  .brand { display:flex; align-items:center; gap:10px; min-width:0; }
+  .brand-copy { min-width:0; }
+  .brand-logo { width:38px; height:38px; flex:0 0 38px; border-radius:11px; display:flex; align-items:center; justify-content:center; overflow:hidden; background:var(--accentSoft); border:1px solid var(--accent2); font-size:22px; }
+  .brand-logo img { width:100%; height:100%; object-fit:cover; display:block; }
   header h1 { margin:0; font-size:19px; color:var(--accentText); }
   header small { display:block; color:var(--muted); font-size:12px; }
   .hbtns { display:flex; gap:8px; }
@@ -123,6 +127,8 @@
   .bell .cnt { position:absolute; top:-6px; right:-6px; background:#dc2626; color:#fff; border-radius:999px; font-size:11px; font-weight:700; padding:1px 6px; }
   .bell .cnt:empty { display:none; }
   .row2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .brand-preview { width:72px; height:72px; margin-top:10px; border-radius:14px; overflow:hidden; border:1px solid var(--line); background:var(--card2); }
+  .brand-preview img { width:100%; height:100%; object-fit:cover; display:block; }
   .row2 .btn { margin:0; }
   .dropshade { position:fixed; inset:0; z-index:50; display:flex; align-items:center; justify-content:center; background:rgba(16,41,26,.85); border:3px dashed var(--accentText); color:var(--accentText); font-size:24px; font-weight:700; pointer-events:none; }
   .seg { display:flex; gap:14px; margin:8px 0; }
@@ -190,7 +196,10 @@
 </head>
 <body>
 <header>
-  <div><h1>భరోసే ఫార్మా</h1><small>Billing Centre · బిల్లుల నిర్వహణ</small></div>
+  <div class="brand">
+    <div id="brandLogo" class="brand-logo" aria-hidden="true">💊</div>
+    <div class="brand-copy"><h1 id="brandName">Mega Pharmacy</h1><small id="brandTagline">Billing Centre · బిల్లుల నిర్వహణ</small></div>
+  </div>
   <div class="hbtns">
     <button id="langBtn" type="button" aria-label="Change language">English</button>
     <button id="logoutBtn" type="button" class="hidden" data-t="logout"></button>
@@ -325,6 +334,29 @@ function applyStaticText() {
   document.getElementById('langBtn').textContent = lang === 'te' ? 'English' : 'తెలుగు';
   document.getElementById('logoutBtn').classList.toggle('hidden', !state.session);
 }
+const BRANDING_KEY = 'bharose_branding_v1';
+function brandingKey(id) { return `${BRANDING_KEY}:${id || 'default'}`; }
+function readBranding(id, fallbackName) {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(brandingKey(id)) || '{}') || {}; } catch (_) { /* use defaults */ }
+  return {
+    name: saved.name || fallbackName || 'Mega Pharmacy',
+    tagline: saved.tagline || (lang === 'te' ? 'Billing Centre · బిల్లుల నిర్వహణ' : 'Billing Centre · Business billing'),
+    logo: saved.logo || '',
+  };
+}
+function saveBranding(id, value) { localStorage.setItem(brandingKey(id), JSON.stringify(value)); }
+function applyBranding() {
+  const ctx = typeof bizCtx === 'function' ? bizCtx() : null;
+  const b = ctx && ctx.b;
+  const branding = readBranding(b && b.id, b && b.trade_name);
+  const name = document.getElementById('brandName');
+  const tagline = document.getElementById('brandTagline');
+  const logo = document.getElementById('brandLogo');
+  if (name) name.textContent = branding.name;
+  if (tagline) tagline.textContent = branding.tagline;
+  if (logo) logo.innerHTML = branding.logo ? `<img src="${esc(branding.logo)}" alt="">` : '💊';
+}
 document.getElementById('langBtn').addEventListener('click', () => {
   lang = lang === 'te' ? 'en' : 'te';
   localStorage.setItem('bharose_lang', lang);
@@ -387,6 +419,7 @@ async function loadMemberships() {
 // ---------------------------------------------------------------------------
 function render() {
   applyStaticText();
+  applyBranding();
   if (!state.session) return renderAuth();
   if (state.view === 'helpdesk' && state.isHelpdesk) return renderHelpdesk();
   if (CIRCLE_VIEWS[state.view]) return CIRCLE_VIEWS[state.view]();
