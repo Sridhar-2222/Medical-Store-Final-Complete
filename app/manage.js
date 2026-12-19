@@ -555,9 +555,23 @@ function renderSettings() {
   const ctx = bizCtx();
   if (!ctx || !isOwner(ctx)) { state.view = 'business'; return render(); }
   const mode = ctx.b.app_mode || 'full';
+  const branding = readBranding(ctx.b.id, ctx.b.trade_name);
   app.innerHTML = `
     ${backButton('business')}
     <h2>${esc(t('settings'))} · ${esc(ctx.b.trade_name)}</h2>
+    <div class="card">
+      <h3>Header branding · హెడ్డర్ పేరు / లోగో</h3>
+      <label for="brandNameInput">Business name · వ్యాపారం పేరు</label>
+      <input id="brandNameInput" maxlength="120" value="${esc(branding.name)}" placeholder="Mega Pharmacy">
+      <label for="brandTaglineInput">Small line · క్రింద చిన్న లైన్</label>
+      <input id="brandTaglineInput" maxlength="120" value="${esc(branding.tagline)}">
+      <label for="brandLogoInput">Header logo · హెడ్డర్ లోగో</label>
+      <input id="brandLogoInput" type="file" accept="image/*">
+      <div id="brandPreview" class="brand-preview ${branding.logo ? '' : 'hidden'}"><img src="${esc(branding.logo)}" alt="Current header logo"></div>
+      <div class="err" id="brandErr"></div>
+      <button class="btn" type="button" id="brandSave">Save header · హెడ్డర్ సేవ్ చేయి</button>
+      <button class="btn secondary" type="button" id="brandReset">Reset logo · లోగో తొలగించు</button>
+    </div>
     <div class="card">
       <h3>${esc(t('modeLabel'))}</h3>
       <label class="check"><input type="radio" name="mode" value="full" ${mode === 'full' ? 'checked' : ''}><span>${esc(t('modeFull'))}</span></label>
@@ -581,6 +595,49 @@ function renderSettings() {
   wireBack();
   app.querySelector('#idsBtn').addEventListener('click', () => { state.view = 'ids'; render(); });
   app.querySelector('#addBtn').addEventListener('click', () => { state.view = 'register'; render(); });
+  const logoInput = app.querySelector('#brandLogoInput');
+  const preview = app.querySelector('#brandPreview');
+  logoInput.addEventListener('change', () => {
+    const file = logoInput.files && logoInput.files[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { app.querySelector('#brandErr').textContent = 'Image file only · ఇమేజ్ ఫైల్ మాత్రమే'; logoInput.value = ''; return; }
+    if (file.size > 1024 * 1024) { app.querySelector('#brandErr').textContent = 'Logo must be under 1 MB · 1 MB లోపు లోగో ఇవ్వండి'; logoInput.value = ''; return; }
+    const reader = new FileReader();
+    reader.onload = () => { preview.innerHTML = `<img src="${esc(reader.result)}" alt="Logo preview">`; preview.classList.remove('hidden'); };
+    reader.readAsDataURL(file);
+  });
+  app.querySelector('#brandSave').addEventListener('click', async () => {
+    const button = app.querySelector('#brandSave');
+    const err = app.querySelector('#brandErr');
+    const name = app.querySelector('#brandNameInput').value.trim();
+    const tagline = app.querySelector('#brandTaglineInput').value.trim();
+    if (name.length < 3) { err.textContent = 'Enter at least 3 letters · కనీసం 3 అక్షరాలు ఇవ్వండి'; return; }
+    button.disabled = true;
+    try {
+      const file = logoInput.files && logoInput.files[0];
+      let logo = branding.logo;
+      if (file) logo = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('Logo could not be read'));
+        reader.readAsDataURL(file);
+      });
+      const { error } = await db.from('businesses').update({ trade_name: name }).eq('id', ctx.b.id);
+      if (error) throw error;
+      saveBranding(ctx.b.id, { name, tagline, logo });
+      await loadMemberships();
+      state.flash = { kind: 'good', text: 'Header branding saved · హెడ్డర్ సేవ్ అయింది ✓' };
+      state.view = 'business';
+      render();
+    } catch (e) {
+      err.textContent = friendlyError(e);
+      button.disabled = false;
+    }
+  });
+  app.querySelector('#brandReset').addEventListener('click', () => {
+    saveBranding(ctx.b.id, { name: branding.name, tagline: branding.tagline, logo: '' });
+    render();
+  });
   app.querySelector('#modeSave').addEventListener('click', async () => {
     const v = (app.querySelector('input[name=mode]:checked') || {}).value;
     const { error } = await db.from('businesses').update({ app_mode: v }).eq('id', ctx.b.id);
