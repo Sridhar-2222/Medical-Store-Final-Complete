@@ -674,5 +674,6 @@ async function renderSPlaces() {
   el.querySelectorAll('[data-delplace]').forEach((b) => b.addEventListener('click', async () => { if (!confirm(t('delete') + '?')) return; await db.from('emergency_places').delete().eq('id', b.dataset.delplace); renderSPlaces(); }));
 }
 
-const CIRCLE_VIEWS = { start: renderStart, cfind: renderFind, cjoin: renderJoin, chome: renderCHome, csend: renderCSend, corders: renderCOrders, csearch: renderCSearch, cer: renderCEr, cfiles: renderCFiles, cvideos: renderCVideos, cmap: renderCMap, cprofile: renderCProfile };
+const CIRCLE_VIEWS = { start: renderStart, cfind: renderFind, cjoin: renderJoin, chome: renderCHome, csend: renderCSend, corders: renderCOrders, csearch: renderCSearch, cer: renderCEr, cfiles: renderCFiles, cknowledge: () => renderPatientKnowledge(), cvideos: renderCVideos, cmap: renderCMap, cprofile: renderCProfile };
 const SHOP_CIRCLE_VIEWS = { sorders: renderSOrders, scircle: renderSCircle, svideos: renderSVideos, splaces: renderSPlaces };
+
