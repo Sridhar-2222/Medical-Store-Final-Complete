@@ -729,6 +729,11 @@ function renderNewMedicine() {
       state.view = 'pbreview';
       return render();
     }
+    if (nm.returnTo === 'erpimport' && state.erp) {
+      erpNewMedDone(sku);
+      state.view = 'erpimport';
+      return render();
+    }
     state.stockIn = { sku };
     state.view = 'stockin';
     render();

@@ -32,6 +32,7 @@ const distPublished = []; const distGrants = [];
 const shopPhotos = []; const objects = {}; const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const circleContacts = []; const circleMembers = []; const circleOrders = []; const customerFiles = []; const placesRows = []; const videosRows = []; const circleObjects = {};
 const distributors = []; const shortage = []; const purchaseLines = []; const money = []; const schedRows = [];
+const shopAliases = [];
 const watch = []; const staff = []; const salaryMonths = []; const adjustments = [];
 const Salary = require(ROOT + '/lib/salary.js');
 // tiny PostgREST filter: eq / neq / gt / in
@@ -146,9 +147,10 @@ async function handle(route) {
   // Distributor stock: the chemist's view never carries rates (the SQL function leaves rate_paise out).
   if (p === '/rest/v1/rpc/distributor_publish') { const ds = businesses.find((x) => x.id === body.p_distributor); for (const it of body.p_items) distPublished.push({ source: body.p_source, distributor_id: body.p_distributor, distributor_name: ds.trade_name, as_of: body.p_as_of, shared_at: new Date().toISOString(), name: it.name, strength: it.strength, pack: it.pack, qty: it.qty, availability: it.availability, rate_paise: it.rate_paise }); return json(200, uuid()); }
   if (p === '/rest/v1/rpc/chemist_distributor_stock') {
-    // Mirrors the SQL: one line per medicine, best batch wins (in > low > out > unknown); no batch, quantity or rate.
+    // Mirrors the SQL: latest list of each distributor only; one line per medicine, best batch wins (in > low > out > unknown); no batch, quantity or rate.
     const R = { in: 3, low: 2, out: 1, unknown: 0 }; const agg = new Map();
-    for (const r of distPublished) { const k = [r.distributor_id, r.name, r.strength, r.pack].join('|'); const g = agg.get(k) || { distributor_id: r.distributor_id, distributor_name: r.distributor_name, as_of: r.as_of, shared_at: r.shared_at, name: r.name, strength: r.strength, pack: r.pack, availability: 'unknown' }; if (R[r.availability] > R[g.availability]) g.availability = r.availability; agg.set(k, g); }
+    const lastAt = new Map(); for (const r of distPublished) if (!(lastAt.get(r.distributor_id) >= r.shared_at)) lastAt.set(r.distributor_id, r.shared_at);
+    for (const r of distPublished.filter((x) => x.shared_at === lastAt.get(x.distributor_id))) { const k = [r.distributor_id, r.name, r.strength, r.pack].join('|'); const g = agg.get(k) || { distributor_id: r.distributor_id, distributor_name: r.distributor_name, as_of: r.as_of, shared_at: r.shared_at, name: r.name, strength: r.strength, pack: r.pack, availability: 'unknown' }; if (R[r.availability] > R[g.availability]) g.availability = r.availability; agg.set(k, g); }
     return json(200, [...agg.values()]);
   }
   if (p === '/rest/v1/rpc/distributor_grants_list') return json(200, distGrants.map((g) => ({ ...g })));
@@ -167,6 +169,10 @@ async function handle(route) {
     const rows = filterRows(list, url.searchParams); return json(200, (req.headers()['accept'] || '').includes('vnd.pgrst.object') ? (rows[0] ?? null) : rows);
   };
   if (p === '/rest/v1/distributors') return table(distributors);
+  if (p === '/rest/v1/shop_item_aliases') {
+    if (req.method() === 'POST') { for (const r of [].concat(body)) { if (r.created_by || r.id) return json(403, { message: 'permission denied' }); const hit = shopAliases.find((a) => a.business_id === r.business_id && a.alias_key === r.alias_key); if (hit) Object.assign(hit, r); else shopAliases.push({ id: uuid(), ...r }); } return json(201, null); }
+    return json(200, filterRows(shopAliases, url.searchParams));
+  }
   if (p === '/rest/v1/shop_photos') {
     const one = (req.headers()['accept'] || '').includes('vnd.pgrst.object');
     if (req.method() === 'POST') { const row = { id: uuid(), created_at: new Date().toISOString(), customer_id: null, note: null, ai_items: null, ai_read_at: null, ...body }; if (!row.path.startsWith(row.business_id + '/')) return json(400, { message: 'check', code: '23514' }); shopPhotos.push(row); return json(201, one ? row : [row]); }
@@ -499,7 +505,7 @@ const errorsRef = [];
   await page.selectOption('#shDist', distributors[0].id); await page.click('#shSend'); await page.waitForSelector('[data-got]');
   const wa = await page.evaluate(() => window.__wa[0]); if (!wa.includes('919988776655') || !decodeURIComponent(wa).includes('Zifi 200 × 3')) throw new Error('wa ' + wa);
   if (!shortage.every((x) => x.status === 'ordered' && x.distributor_id === distributors[0].id)) throw new Error('not ordered');
-  await page.click('[data-got]'); await page.click('[data-gotok]'); await page.waitForFunction(() => document.querySelectorAll('[data-got]').length === 1); if (!shortage.some((x) => x.status === 'received')) throw new Error('not received');
+  await page.click('[data-got]'); await page.click('[data-gotok]'); await page.waitForFunction(() => /\((1)\)/.test(document.querySelector('[data-stab=ordered]')?.textContent || '') && !document.querySelector('[data-gotok]')); if (!shortage.some((x) => x.status === 'received')) throw new Error('not received');
   step('shortage book: Zifi ×3 for customer Ravi + new "Thyronorm" ×2 → WhatsApp order to Sri Ram Pharma → ordered → received');
   customers.push({ id: 'cust-1', business_id: biz, name: 'Ramesh K', phone: '9876500001', _credit: 50000 });
   await page.click('[data-nav=accounts]'); await page.click('[data-go=cdues]'); await page.click('[data-collect]'); await page.fill('.payform [data-amt]', '200'); await page.click('.payform [data-s]');
@@ -914,6 +920,61 @@ const errorsRef = [];
   await cctx.close();
   { const w = await page.evaluate(() => document.documentElement.scrollWidth); if (w > 390) throw new Error('photo buttons overflow ' + w); }
 
+  // ---- File import from billing software (Marg ERP sample purchase bill) ----
+  { const reopen = async () => { await page.goto('http://localhost:8765/app/index.html'); await page.waitForSelector('[data-nav=stockhub], [data-open]'); if (!(await page.$('[data-nav=stockhub]'))) await page.click('[data-open]'); await page.waitForSelector('[data-nav=stockhub]'); };
+    await reopen();
+    const margCsv = 'SRI SAI DISTRIBUTORS\n' +
+      'Supplier,Bill No,Bill Date,Item Name,Company,Pack,Batch,Expiry,Qty,Free,Rate,MRP,Disc %,CGST,SGST,HSN Code,Remarks\n' +
+      "Sri Sai Pharma,SS/901,20/12/2026,DOLO 650 TAB,Micro Labs,15's,DX9,03/29,4,0,21.40,30.91,0,2.5,2.5,30049099,\n" +
+      'Sri Sai Pharma,SS/901,20/12/2026,AZEE 500 TAB,Alembic,1x3,AZ9,08/28,2,0,60,71.50,0,6,6,30049099,\n' +
+      "Sri Sai Pharma,SS/901,20/12/2026,ZIFI 200 TAB,FDC,15's,ZF9,11/28,1,0,80,109.50,0,2.5,2.5,30049099,\n" +
+      'Sri Sai Pharma,SS/901,20/12/2026,UNKNOWNMED 5 TAB,X,10,UK1,01/29,1,0,5,10,0,2.5,2.5,,\n' +
+      "Sri Sai Pharma,SS/901,20/12/2026,DOLO 650 TAB,Micro Labs,15's,DX9,03/29,4,0,21.40,30.91,0,2.5,2.5,30049099,\n";
+    const openImport = async () => {
+      await page.click('[data-nav=stockhub]'); await page.waitForSelector('[data-go=purchase]'); await page.click('[data-go=purchase]');
+      await page.click('[data-go=erpimport]'); await page.waitForSelector('#erpFile');
+      await page.click('[data-profile=marg_erp]'); await page.click('[data-kind=purchase]');
+      await page.setInputFiles('#erpFile', { name: 'marg-purchase.csv', mimeType: 'text/csv', buffer: Buffer.from(margCsv) });
+      await page.click('#erpRead'); await page.waitForSelector('#erpSummary');
+    };
+    // blank template download
+    await page.click('[data-nav=stockhub]'); await page.waitForSelector('[data-go=purchase]'); await page.click('[data-go=purchase]'); await page.click('[data-go=erpimport]'); await page.waitForSelector('#erpTpl');
+    const [tpl] = await Promise.all([page.waitForEvent('download'), page.click('#erpTpl')]);
+    const tplText = fs.readFileSync(await tpl.path(), 'utf8');
+    if (!tplText.includes('Supplier,Bill No,Bill Date,Item Name')) throw new Error('marg template ' + tplText.slice(0, 120));
+    await openImport();
+    const summary = await page.textContent('#erpSummary');
+    if (!/^4 /.test(summary) || !summary.includes('2 ') || !/1 (to choose|మీరు)/.test(summary) || !/1 (not in catalog|కేటలాగ్)/.test(summary) || !/1 (repeated|రెండుసార్లు)/.test(summary)) throw new Error('import summary: ' + summary);
+    if (!(await page.textContent('#erpUnmapped')).includes('Remarks')) throw new Error('unmapped column not shown');
+    if ((await page.inputValue('#erpSup')) !== 'Sri Sai Pharma' || (await page.inputValue('#erpNo')) !== 'SS/901' || (await page.inputValue('#erpDate')) !== '2026-12-20') throw new Error('bill header not read');
+    // Zifi: pack differs (15 vs catalog 10) -> must be chosen; unknown medicine stays out
+    if (await page.isChecked('[data-eline="2"] [data-ef=include]')) throw new Error('unsure line included without a pick');
+    if (!(await page.isDisabled('[data-eline="3"] [data-ef=include]'))) throw new Error('unknown medicine can be stocked');
+    await shot('40-erp-import-review');
+    await page.selectOption('[data-eline="2"] [data-ef=sku]', 'sku-zifi'); await page.waitForSelector('[data-eline="2"] [data-ef=include]:checked');
+    const before = { stock: stock.length, lines: purchaseLines.length, money: money.length };
+    await page.click('#erpSave'); await page.waitForSelector('.notice.good');
+    const added = stock.slice(before.stock);
+    const units = Object.fromEntries(added.map((b) => [b.sku_id, b.stock_units]));
+    if (added.length !== 3 || units['sku-dolo'] !== 60 || units['sku-azee'] !== 6 || units['sku-zifi'] !== 10) throw new Error('import stock ' + JSON.stringify(added));
+    const dolo = added.find((b) => b.sku_id === 'sku-dolo');
+    if (dolo.expiry !== '2029-03-31' || dolo.batch_no !== 'DX9' || dolo.mrp_paise !== 3091) throw new Error('import batch ' + JSON.stringify(dolo));
+    const pl = purchaseLines.slice(before.lines);
+    if (pl.length !== 3 || pl.some((r) => r.source !== 'bill' || r.invoice_no !== 'SS/901')) throw new Error('import purchase lines ' + JSON.stringify(pl));
+    const bill = money.slice(before.money).find((m) => m.kind === 'distributor_bill');
+    if (!bill || bill.amount_paise !== 30828 || bill.note !== 'SS/901') throw new Error('import distributor bill ' + JSON.stringify(money.slice(before.money)));
+    if (!shopAliases.some((a) => a.alias_key === 'zifi200tab|15s' && a.sku_id === 'sku-zifi' && a.source === 'marg_erp')) throw new Error('alias not remembered ' + JSON.stringify(shopAliases));
+    step('file import (Marg sample): 2 auto-matched, Zifi pack differs -> chosen by hand, unknown kept out, duplicate skipped; 3 lines stocked, distributor bill ₹308.28 booked, purchase history saved');
+    // same file again: Zifi now matches by itself from the shop's remembered name
+    await openImport();
+    const again = await page.textContent('#erpSummary');
+    if (!/3 (matched|సరిపోయాయి)/.test(again)) throw new Error('alias not used on re-import: ' + again);
+    if (!(await page.isChecked('[data-eline="2"] [data-ef=include]'))) throw new Error('remembered line not ticked');
+    step('re-import: the pharmacist\'s earlier pick is remembered for the shop (3 matched)');
+    await page.click('#erpAgain'); await page.waitForSelector('#erpFile');
+    { const w = await page.evaluate(() => document.documentElement.scrollWidth); if (w > 390) throw new Error('import screen overflow ' + w); }
+  }
+
   // ---- Distributor stock list (plan step 4): distributor publishes and shares; chemist sees dated list, no rates ----
   { const me = businesses.find((b) => members.some((m) => m.business_id === b.id && m.user_id === users['owner@test.local'].id));
     const origType = me.business_type;
@@ -942,6 +1003,7 @@ const errorsRef = [];
     const sheet = XL.utils.sheet_to_json(XL.read(fs.readFileSync(await xl.path())).Sheets.Stock, { header: 1 });
     if (sheet[0].join() !== 'Product,Pack,Batch,Expiry,Qty,Loose units,MRP,Rate' || !sheet.some((r) => r[0] === 'Dolo 650')) throw new Error('stock xlsx ' + JSON.stringify(sheet.slice(0, 3)));
     step(`distributor: shared ${appRows.length} lines from app stock (no rates), stock downloaded as Excel with owner rates`);
+    distPublished.splice(fromApp); // the chemist checks below read the CSV list, so make it the latest again
     await page.click('#dsGrants [data-dsstop]'); await page.waitForFunction(() => document.querySelector('#dsGrants') && !document.querySelector('#dsGrants [data-dsstop]'));
     if (!distGrants[0].revoked_at) throw new Error('grant not revoked');
     // chemist side (same mocked shop, business back to its own type)

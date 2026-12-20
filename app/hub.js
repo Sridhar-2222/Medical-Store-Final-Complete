@@ -76,6 +76,7 @@ function wireGo() {
     const go = el.dataset.go;
     if (go === 'bill' && !state.bill) state.bill = newBillState();
     if (go === 'stockin') state.stockIn = null;
+    if (go === 'erpimport') state.erp = null;
     if (go === 'newmed') state.newMed = { name: '', returnTo: 'stockhub' };
     if (go === 'pbills') { state.photos = { kind: 'purchase_bill', back: state.view === 'ddues' ? 'ddues' : undefined }; state.view = 'photos'; return render(); }
     state.view = go;
@@ -110,6 +111,7 @@ function renderPurchaseHub() {
   const ctx = hubCtx(); if (!ctx) return;
   app.innerHTML = `${hubHead(t('h_purchase'))}
     ${canBill(ctx.b) ? hrow('pbills', '📖', 'r_aiBill') : hrow('pbills', '📸', 'r_pbill')}
+    ${canBill(ctx.b) ? hrow('erpimport', '📥', 'r_erpImport') : ''}
     ${canBill(ctx.b) ? hrow('stockin', '✍️', 'r_manualEntry') : ''}
     ${hrow('ddues', '🏢', 'r_distributors')}
     ${navBar('stockhub')}`;

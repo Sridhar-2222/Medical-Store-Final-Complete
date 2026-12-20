@@ -229,6 +229,8 @@
 <script src="photos.js"></script>
 <script src="circle.js"></script>
 <script src="pbill.js"></script>
+<script src="../lib/erpFormats.js"></script>
+<script src="erpimport.js"></script>
 <script>
 'use strict';
 
@@ -288,7 +290,7 @@ const TEXT = {
   },
 };
 
-for (const l of ['te', 'en']) Object.assign(TEXT[l], BILL_TEXT[l], MANAGE_TEXT[l], HUB_TEXT[l], PHOTO_TEXT[l], CIRCLE_TEXT[l], PB_TEXT[l], DIST_TEXT[l]);
+for (const l of ['te', 'en']) Object.assign(TEXT[l], BILL_TEXT[l], MANAGE_TEXT[l], HUB_TEXT[l], PHOTO_TEXT[l], CIRCLE_TEXT[l], PB_TEXT[l], DIST_TEXT[l], ERP_TEXT[l]);
 let lang = localStorage.getItem('bharose_lang') || 'te';
 const t = (k) => (TEXT[lang] && TEXT[lang][k]) || TEXT.en[k] || k;
 
@@ -444,8 +446,8 @@ function render() {
   if (state.selected && state.view === 'summary') return renderSummary();
   if (state.selected && state.view === 'staff') return renderStaff();
   if (state.selected && state.view === 'settings') return renderSettings();
-  if (state.selected && state.inbox.length && !['photos', 'photo', 'ids', 'pbbatch', 'pbreview', 'newmed'].includes(state.view)) return renderInbox();
-  const hub = { sales: renderSalesHub, purchase: renderPurchaseHub, stockhub: renderStockHub, distmine: renderDistMine, distshare: renderDistShare, accounts: renderAccountsHub, more: renderMore, cashbook: renderCashBook, cdues: renderCustomerDues, ddues: renderDistributorDues, expenses: renderExpenses, shortage: renderShortage, patients: renderPatients, patient: renderPatient, schedule: renderSchedule, photos: renderPhotos, photo: renderPhoto, pbreview: renderPbReview, pbbatch: renderPbBatch, ...SHOP_CIRCLE_VIEWS }[state.view];
+  if (state.selected && state.inbox.length && !['photos', 'photo', 'ids', 'pbbatch', 'pbreview', 'newmed', 'erpimport'].includes(state.view)) return renderInbox();
+  const hub = { sales: renderSalesHub, purchase: renderPurchaseHub, stockhub: renderStockHub, distmine: renderDistMine, distshare: renderDistShare, accounts: renderAccountsHub, more: renderMore, cashbook: renderCashBook, cdues: renderCustomerDues, ddues: renderDistributorDues, expenses: renderExpenses, shortage: renderShortage, patients: renderPatients, patient: renderPatient, schedule: renderSchedule, photos: renderPhotos, photo: renderPhoto, pbreview: renderPbReview, pbbatch: renderPbBatch, erpimport: renderErpImport, ...SHOP_CIRCLE_VIEWS }[state.view];
   if (state.selected && hub) return hub();
   if (state.view === 'business' && state.selected) return renderBusiness();
   return renderHome();
@@ -915,6 +917,7 @@ async function renderHelpdesk() {
 // Start
 // ---------------------------------------------------------------------------
 async function onSession(session) {
+  const wasSignedIn = !!state.session;
   state.session = session;
   if (!session) {
     state.memberships = [];
@@ -922,7 +925,8 @@ async function onSession(session) {
     state.view = 'home';
     state.selected = null;
     state.authTab = 'otp';
-    state.otp = null;
+    // Keep a mobile number the chatbot button filled in (#m=); clear it only on log-out.
+    if (wasSignedIn) state.otp = null;
     return render();
   }
   app.innerHTML = `<p class="muted">${esc(t('loading'))}</p>`;
