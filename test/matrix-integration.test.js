@@ -14,7 +14,9 @@ test('existing roles and stock/owner constraints',()=>{
  assert.ok(!views('chemist',{stockOnly:true}).includes('sales'));
  assert.ok(!views('distributor',{}).includes('distmine'));
  assert.ok(!views('chemist',{}).includes('distshare'));
- assert.deepEqual(views('patient',{connected:false}),['cfiles','cfind']);
+ assert.deepEqual(views('patient',{connected:false}),['cfiles','cknowledge','cfind']);
+ assert.ok(!views('patient',{owner:true}).includes('researchbank'));
+ assert.ok(!views('distributor',{owner:true}).some(v=>['cknowledge','medknowledge','researchbank'].includes(v)));
 });
 test('page help stays honest, bilingual, and limited to screen descriptions',()=>{
  assert.match(describe('distmine','en'),/not live stock/);
