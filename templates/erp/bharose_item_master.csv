@@ -1,0 +1,2 @@
+sku_id,formulation_id,item_code,brand,company,salt,strength,dosage_form,pack,pack_units,hsn,gst_pct,batch,expiry,mfg_date,mrp,ptr,pts,rate,qty,free_qty,disc_pct,schedule,banned_flag,supplier,invoice_no,invoice_date
+,,EX001,EXAMPLE PARACETAMOL 650 TAB,Example Pharma,Paracetamol 650mg,650mg,tablet,1x15,15,30049099,5,EXB001,2028-03-31,2026-04-30,30,21.43,19.29,21.43,10,1,0,,,Example Distributors,EX/0001,2026-12-20
