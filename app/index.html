@@ -676,6 +676,7 @@ function renderRegister() {
       if (error) throw error;
       const certs = await uploadAndVerifyCerts(data, (name) => { btn.textContent = `${t('checking')} ${name}`; });
       await loadMemberships();
+      if (!certs.failed.length && menuReturn()) return;
       state.selected = data;
       state.view = 'business';
       state.flash = certs.failed.length ? { kind: 'warn', text: `${t('registered')} · ${certs.failed.join(' · ')}` }
@@ -748,6 +749,7 @@ async function renderBusiness() {
       ${tile('patients', '👥', 'రోగుల వివరాలు', 'Patients')}
       ${tile('photos', '📸', 'ప్రిస్క్రిప్షన్ ఫోటోలు', 'Prescription photos')}
       ${tile('sorders', '🛵', 'కస్టమర్ ఆర్డర్లు', 'Customer orders')}
+      ${menuTiles(b)}
       ${owner ? tile('schedule', '⚕️', 'షెడ్యూల్ మందులు', 'Schedule drugs') : ''}
     </div>`;
   app.innerHTML = `
@@ -760,6 +762,7 @@ async function renderBusiness() {
   const back = app.querySelector('#backBtn');
   if (back) back.addEventListener('click', () => { state.view = 'home'; state.selected = null; render(); });
   wireNav();
+  wireMenuTiles();
   app.querySelectorAll('[data-go]').forEach((el) => el.addEventListener('click', () => {
     if (el.dataset.go === 'photos') state.photos = { kind: 'prescription' };
     state.view = el.dataset.go;
@@ -930,6 +933,7 @@ async function onSession(session) {
     await loadMemberships();
     await claimCircles().catch(() => {});
     await loadCircles().catch(() => {});
+    if (menuReturn()) return;
     if (state.joinId) state.view = 'cjoin';
     else if (state.openView) {
       if (!state.selected && state.memberships.length === 1) state.selected = state.memberships[0].business.id;
@@ -982,7 +986,7 @@ window.addEventListener('hashchange', () => {
 });
 { const q = new URLSearchParams(location.search); const j = q.get('join'); if (j && /^[0-9a-f-]{36}$/i.test(j)) state.joinId = j;
   // Direct links from WhatsApp / the chatbot: ?open=billing etc. Only these names are accepted.
-  const OPEN = { billing: 'bill', sales: 'sales', purchase: 'purchase', stock: 'stock', stockin: 'stockin', alerts: 'alerts', shortage: 'shortage', accounts: 'accounts', patients: 'patients', photos: 'photos', summary: 'summary', circle: 'scircle', orders: 'sorders' };
+  const OPEN = { billing: 'bill', sales: 'sales', purchase: 'purchase', stock: 'stock', stockin: 'stockin', alerts: 'alerts', shortage: 'shortage', accounts: 'accounts', patients: 'patients', photos: 'photos', summary: 'summary', circle: 'scircle', orders: 'sorders', stocklist: 'distshare' };
   const o = q.get('open'); if (o && OPEN[o]) state.openView = OPEN[o];
   // Keep the destination through sign-in (page reloads, email links) for 30 minutes.
   try {

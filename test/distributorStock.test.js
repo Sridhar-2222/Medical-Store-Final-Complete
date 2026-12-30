@@ -152,14 +152,14 @@ test('app stock: whole packs, loose units are low, expired left out, no rate', (
 test('app stock sheet: rates only for the owner, and it reads back as a stock list', () => {
   const rows = [{ batch_no: 'DL1', expiry: '2027-08-31', mrp_paise: 3091, cost_paise: 2200, stock_units: 158, sku: { brand_name: 'Dolo 650', pack_label: '15 Tab', pack_size: 15 } }];
   const staff = D.stockSheetRows(rows);
-  assert.ok(!staff[0].includes('Rate'));
+  assert.ok(!staff[0].includes('Cost'));
   assert.deepEqual(staff[1], ['Dolo 650', '15 Tab', 'DL1', '2027-08-31', 10, 8, 30.91]);
   const owner = D.stockSheetRows(rows, { withRates: true });
-  assert.equal(owner[0].at(-1), 'Rate');
+  assert.equal(owner[0].at(-1), 'Cost');
   assert.equal(owner[1].at(-1), 22);
   const back = D.toItems(owner);
   assert.equal(back.items.length, 1);
   assert.equal(back.items[0].qty, 10);
   assert.equal(back.items[0].batch, 'DL1');
-  assert.equal(back.items[0].rate_paise, 2200);
+  assert.equal(back.items[0].rate_paise, null); // the buying price is never read back as a rate shops could be shown
 });

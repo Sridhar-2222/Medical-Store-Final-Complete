@@ -62,6 +62,19 @@ Read this first when continuing in a new session. Also read `docs/feature-regist
      Files: `lib/distributorStock.js`, `app/distributor.js`, `app/vendor/xlsx.mini.min.js` (SheetJS, Apache-2.0),
      `lib/bharoseFunctions.js` (5 actions), `supabase-bharose-distributor-stock.sql`.
    - Only the distributor's own data, sent by them. No copying from other apps (e.g. ValueMedi).
+   - **QR menu (Scan, Tick, Send), 30 Dec 2026: built, NOT live.** Waiting for the owner's test and yes.
+     - Holding the QR shows names and In / Out only. Prices and Send need a signed-in chemist shop, and prices
+       show only when the distributor's owner turns them on in My QR (off by default).
+     - Scanning while signed in puts the shop in the distributor's "Shops that can see my stock"; Stop there also
+       stops prices and orders, and scanning again does not undo it.
+     - Login is Mobile + PIN on the page. One-tap WhatsApp login needs a change in the bot (bot session's work).
+     - To go live, in this order: (1) run `supabase-bharose-distributor-stock.sql` again (a list may now have 10,000
+       lines, was 5,000), (2) run `supabase-bharose-distributor-menu.sql`, (3) merge the branch, (4) one distributor
+       and one shop try it on real phones, camera included.
+     - Tests: `npm test`, `sh tools/test-menu-sql.sh` (local PostgreSQL), `node tools/menu-ui.cjs` (needs jsdom).
+       Trial page with made-up data: `node tools/build-menu-trial.cjs out.html`.
+     - Known: the older "Distributor stock" screen asks the API for rows, which stops at 1,000 by default. The menu
+       does not have this limit.
 5. **Workspaces, step 3** (this app):
    - a per-shop setting: Full app / Shortage book only / Patients only;
    - "Shortage book only" shows the shortage book plus stock-in;

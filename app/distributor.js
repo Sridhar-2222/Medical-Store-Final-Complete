@@ -6,7 +6,7 @@
 // Lists are dated snapshots, never live inventory. Prices never reach chemists.
 
 const DIST_TEXT = { te: {
-  dsLine: 'లైన్',
+  dsLine: 'లైన్', h_distMenu: 'డిస్ట్రిబ్యూటర్ మెనూ', h_myQr: 'నా QR', h_distOrders: 'వచ్చిన ఆర్డర్లు',
   dsDownload: 'స్టాక్ Excel డౌన్‌లోడ్', dsFromApp: 'యాప్ స్టాక్ నుంచి పంపు', dsFromAppName: 'యాప్ స్టాక్',
   dsExpiredLeft: 'ఎక్స్‌పైరీ బ్యాచ్‌లు వదిలేశాం', dsNoAppStock: 'యాప్‌లో ఇంకా స్టాక్ లేదు', dsOr: 'లేదా ఫైల్ ఎంచుకోండి',
   h_distStock: 'డిస్ట్రిబ్యూటర్ స్టాక్', h_distShare: 'నా స్టాక్ లిస్ట్ పంపు',
@@ -16,7 +16,7 @@ const DIST_TEXT = { te: {
   dsAsOf: 'స్టాక్ తేదీ', dsSharedOn: 'పంపిన తేదీ', dsSearch: 'మందు వెతుకు',
   dsAddShort: '+ షార్టేజ్', dsAdded: 'షార్టేజ్ బుక్‌లో చేర్చాం',
   dsIn: 'ఉంది', dsLow: 'తక్కువ', dsOut: 'లేదు', dsUnknown: 'చెప్పలేదు',
-  dsPick: 'ఫైల్ ఎంచుకోండి (Excel లేదా CSV)', dsFileBig: 'ఫైల్ 2 MB కంటే పెద్దది',
+  dsPick: 'ఫైల్ ఎంచుకోండి (Excel లేదా CSV)', dsFileBig: 'ఫైల్ 4 MB కంటే పెద్దది',
   dsFileBad: 'Excel (.xlsx) లేదా CSV (.csv) మాత్రమే', dsNoExcel: 'Excel చదవడానికి ఈ యాప్ సిద్ధంగా లేదు. CSV లో సేవ్ చేయండి.',
   dsNoName: 'Product / name కాలమ్ కనబడలేదు', dsLines: 'లైన్లు', dsDupes: 'డూప్లికేట్లు (వదిలేశాం)',
   dsBadLines: 'సరిగా లేని లైన్లు', dsAsOfLabel: 'ఈ లిస్ట్ తేదీ', dsPublish: 'పంపు', dsPublished: 'లిస్ట్ పంపాం',
@@ -24,9 +24,9 @@ const DIST_TEXT = { te: {
   dsShops: 'స్టాక్ చూడగల షాపులు', dsMyShops: 'నా షాపులు', dsOther: 'వేరే షాప్', dsShopHint: 'షాప్ కోడ్ లేదా మొబైల్ నంబర్', dsShare: 'షేర్ చెయ్యి',
   dsShared: 'షేర్ చేశాం', dsStop: 'ఆపు', dsStopped: 'ఆపేశాం', dsConfirmStop: 'ఈ షాపుతో షేరింగ్ ఆపాలా?',
   dsOwnerOnly: 'స్టాక్ పంపడానికి యజమాని లేదా అనుమతి ఉన్న వ్యక్తి మాత్రమే', dsNotDist: 'ఇది డిస్ట్రిబ్యూటర్ షాప్ కాదు',
-  dsCsvHelp: 'కాలమ్‌లు: Product, Strength, Pack, Qty, Status (Rate ఐచ్ఛికం; షాపులకు కనబడదు)',
+  dsCsvHelp: 'కాలమ్‌లు: Product, Strength, Pack, Qty, Status (Rate ఐచ్ఛికం; నా QR లో ధరలు ఆన్ చేస్తేనే షాపులకు కనబడుతుంది)',
 }, en: {
-  dsLine: 'Line',
+  dsLine: 'Line', h_distMenu: 'Distributor menu', h_myQr: 'My QR', h_distOrders: 'Orders received',
   dsDownload: 'Download stock as Excel', dsFromApp: 'Share from my app stock', dsFromAppName: 'App stock',
   dsExpiredLeft: 'expired batches left out', dsNoAppStock: 'No stock in the app yet', dsOr: 'or pick a file',
   h_distStock: 'Distributor stock', h_distShare: 'Share my stock list',
@@ -36,7 +36,7 @@ const DIST_TEXT = { te: {
   dsAsOf: 'Stock as of', dsSharedOn: 'Shared on', dsSearch: 'Search medicine',
   dsAddShort: '+ Shortage', dsAdded: 'Added to shortage book',
   dsIn: 'In stock', dsLow: 'Low', dsOut: 'Out', dsUnknown: 'Not stated',
-  dsPick: 'Choose a file (Excel or CSV)', dsFileBig: 'File is bigger than 2 MB',
+  dsPick: 'Choose a file (Excel or CSV)', dsFileBig: 'File is bigger than 4 MB',
   dsFileBad: 'Only Excel (.xlsx) or CSV (.csv)', dsNoExcel: 'Excel reading is not ready in this app. Save the file as CSV.',
   dsNoName: 'No Product / name column found', dsLines: 'lines', dsDupes: 'duplicates (skipped)',
   dsBadLines: 'lines with problems', dsAsOfLabel: 'Date of this list', dsPublish: 'Publish', dsPublished: 'List published',
@@ -44,10 +44,35 @@ const DIST_TEXT = { te: {
   dsShops: 'Shops that can see my stock', dsMyShops: 'My own shops', dsOther: 'Another shop', dsShopHint: 'Shop code or mobile number', dsShare: 'Share',
   dsShared: 'Shared', dsStop: 'Stop', dsStopped: 'Stopped', dsConfirmStop: 'Stop sharing with this shop?',
   dsOwnerOnly: 'Only the owner or a staff member who can operate may publish', dsNotDist: 'This is not a distributor shop',
-  dsCsvHelp: 'Columns: Product, Strength, Pack, Qty, Status (Rate optional; never shown to shops)',
+  dsCsvHelp: 'Columns: Product, Strength, Pack, Qty, Status (Rate optional; shops see it only if you turn on prices in My QR)',
 } };
 
-const DS_MAX_BYTES = 2 * 1024 * 1024;
+// ---------------------------------------------------------------------------
+// The distributor QR menu is its own light page (menu.html). These open it for the shop on
+// screen, and bring a person back to it after they signed in or registered here.
+// ---------------------------------------------------------------------------
+function openMenuPage(my) {
+  localStorage.setItem('bharose_lang', lang);
+  location.href = `menu.html?${my ? `my=${my}&` : ''}b=${encodeURIComponent(state.selected)}`;
+}
+function menuTiles(b) {
+  const one = (my, icon, key) => `<button class="tile" type="button" data-menu="${my}"><span class="ti" aria-hidden="true">${icon}</span><b>${esc(t(key))}</b></button>`;
+  return b.business_type === 'distributor' ? one('qr', '🔳', 'h_myQr') + one('orders', '📥', 'h_distOrders') : b.business_type === 'pharmacy' ? one('', '🔳', 'h_distMenu') : '';
+}
+function wireMenuTiles() { app.querySelectorAll('[data-menu]').forEach((el) => el.addEventListener('click', () => openMenuPage(el.dataset.menu))); }
+// True when it leaves for the menu. Kept for a day: email sign-up needs a confirmation first.
+function menuReturn() {
+  let k = null;
+  try { k = JSON.parse(localStorage.getItem('bhMenuBack') || 'null'); } catch (_) { /* not ours */ }
+  if (!k) return false;
+  const ok = Date.now() - k.at < 24 * 3600 * 1000 && /^(\?d=[0-9a-f]{32}|\?my=(qr|orders))?$/.test(k.q);
+  if (ok && !(state.memberships || []).some((m) => ['pharmacy', 'distributor'].includes(m.business.business_type) && canBill(m.business))) return false;
+  localStorage.removeItem('bhMenuBack');
+  if (ok) location.replace(`menu.html${k.q}`);
+  return ok;
+}
+
+const DS_MAX_BYTES = 4 * 1024 * 1024;
 const dsState = { preview: null, msg: '', err: '' };
 
 function dsAvail(a) { return t({ in: 'dsIn', low: 'dsLow', out: 'dsOut', unknown: 'dsUnknown' }[a] || 'dsUnknown'); }

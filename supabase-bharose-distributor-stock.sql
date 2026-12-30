@@ -106,8 +106,8 @@ begin
     raise exception 'Items must be a list' using errcode = '22023';
   end if;
   n := jsonb_array_length(p_items);
-  if n = 0 or n > 5000 then
-    raise exception 'A list needs between 1 and 5000 lines' using errcode = '22023';
+  if n = 0 or n > 10000 then
+    raise exception 'A list needs between 1 and 10000 lines' using errcode = '22023';
   end if;
 
   insert into public.distributor_stock_snapshots (distributor_id, as_of, source, file_name, row_count)
