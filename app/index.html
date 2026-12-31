@@ -195,6 +195,11 @@
     .card.printable { border:0; padding:0; background:#fff; }
     pre.receipt { font-size:11px; padding:0; }
   }
+  .micbox { position:relative; display:block; flex:1; min-width:0; }
+  .micbox > input, .micbox > textarea { padding-right:50px; }
+  .micbtn { position:absolute; right:3px; top:3px; width:44px; height:42px; border:0; border-radius:9px; background:transparent; font-size:19px; cursor:pointer; }
+  .micbtn.on { background:#b91c1c; }
+  .audionote { position:fixed; left:12px; right:12px; bottom:84px; z-index:40; max-width:536px; margin:0 auto; background:var(--amberbg); color:var(--amber); border:1px solid #92400e; border-radius:12px; padding:12px 14px; font-size:15px; }
   footer { text-align:center; color:var(--muted); font-size:12px; padding:20px 0 40px; }
 </style>
 </head>
@@ -205,10 +210,12 @@
     <div class="brand-copy"><h1 id="brandName">Mega Pharmacy</h1><small id="brandTagline">Billing Centre · బిల్లుల నిర్వహణ</small></div>
   </div>
   <div class="hbtns">
+    <button id="soundBtn" type="button" class="hidden">🔊</button>
     <button id="langBtn" type="button" aria-label="Change language">English</button>
     <button id="logoutBtn" type="button" class="hidden" data-t="logout"></button>
   </div>
 </header>
+<div id="audioNote" class="audionote hidden" role="status"></div>
 <main id="app" aria-live="polite"></main>
 
 
@@ -1009,5 +1016,6 @@ db.auth.onAuthStateChange((event, session) => {
   }
 });
 </script>
+<script src="audio.js"></script>
 </body>
 </html>
